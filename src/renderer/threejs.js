@@ -113,7 +113,7 @@ var AXIAL_TILT = {
   pluto: 119.51,
 };
 
-// ── Moons — visual-only circular orbits around their parent ──────────────────
+// ── Moons: visual-only circular orbits around their parent ──────────────────
 // a in AU, T in days (negative = retrograde: Triton, Phoebe), r = physical
 // radius in AU. Phases are NOT ephemeris positions: each moon starts from a
 // fixed convention (see moonLocalPos). Sizes, periods and planes are real.
@@ -1580,7 +1580,7 @@ class ThreeJSRenderer {
     this._cometPos = new THREE.Vector3();   // scratch for CometTail.update
     this._sunOrigin = new THREE.Vector3(0, 0, 0);
     this._vpMat = new THREE.Matrix4();
-    // Shared view-projection matrix (column-major) — the page's ws() reads it.
+    // Shared view-projection matrix (column-major); the page's ws() reads it.
     // Float64 on purpose: projecting a point a few thousand km from a camera
     // that sits 30 AU from the origin cancels two ~30 AU terms, and float32
     // matrix elements leave errors as large as the distance itself (labels and
@@ -1948,7 +1948,7 @@ class ThreeJSRenderer {
       group.rotation.y = moonPlaneTilt(data);
       self.scene.add(group);
 
-      // Orbit ring baked at radius a in the moon's orbital plane —
+      // Orbit ring baked at radius a in the moon's orbital plane,
       // recentred on the parent every frame
       var N = 96, pts = new Float32Array(N * 3), op = {};
       for (var k = 0; k < N; k++) {
