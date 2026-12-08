@@ -105,20 +105,43 @@ var SIDEREAL_DAY = {
   jupiter: 0.41354, saturn: 0.44401, uranus: -0.71833, neptune: 0.67125,
 };
 
-// Axial tilt relative to the ecliptic, degrees
+// Axial tilt relative to the ecliptic, degrees. Pluto is here only for
+// Charon's orbital plane (see moonPlaneTilt): obliquity 119.51° [NSSDCA].
 var AXIAL_TILT = {
   mercury: 0.034, venus: 177.4, earth:  23.44, mars:    25.19,
   jupiter: 3.13,  saturn: 26.73, uranus: 97.77, neptune: 28.32,
+  pluto: 119.51,
 };
 
-// ── Moons — visual-only circular orbits around their parent planets ──────────
-// a in AU, T in days (negative = retrograde: Triton), i in degrees vs the
-// ecliptic (simplified), r = physical radius in AU (radius_km / 1.496e8).
+// ── Moons: visual-only circular orbits around their parent ──────────────────
+// a in AU, T in days (negative = retrograde: Triton, Phoebe), r = physical
+// radius in AU. Phases are NOT ephemeris positions: each moon starts from a
+// fixed convention (see moonLocalPos). Sizes, periods and planes are real.
+//
+// i is the inclination to the PARENT'S EQUATOR, and the orbit is drawn in
+// that plane: the equator the planet's mesh (and Saturn's rings) are tilted
+// to. Regular moons really do orbit there, which is why Uranus's system
+// stands almost upright. ecl:true marks the two exceptions whose i is taken
+// against the ecliptic: Earth's Moon and the captured irregular Phoebe.
+//
+//   minor:true  small inner moon: labelled only when the camera is close
+//   lead: deg   trojan moon: fixed angle ahead (+) or behind (−) of the
+//               moon it shares an orbit with (same T, so it never drifts)
+//
+// The 17 entries written with _km()/_rMean() are from the NASA NSSDCA
+// satellite fact sheets (Jovian 2023-12-06, Saturnian 2025-07-22, Neptunian
+// 2024-03-11, Pluto 2024-01-11): semi-major axis and triaxial radii in km,
+// exactly as published. Trojan points (Telesto L4, Calypso L5, Helene L4)
+// from Wikipedia "Trojan moon". They are the moons that already had a shape
+// model in /assets/models and no place on the map.
 // Shared with the page: classic scripts share the global scope, so radar.ejs
 // reads MOONS / MOONS_BY_ID / moonLocalPos for hit tests and focus follow.
+function _km(km) { return km / 1.495979e8; }
+// Radius of the sphere with the same volume as an a × b × c ellipsoid (semi-axes)
+function _rMean(a, b, c) { return Math.cbrt(a * b * c); }
 var MOONS = [
   // Earth
-  { id:'moon',      parent:'earth',   a:0.00257,  T:27.3217, i:5.145, r:1.161e-5, name:'Moon',      tidal:true },
+  { id:'moon',      parent:'earth',   a:0.00257,  T:27.3217, i:5.145, r:1.161e-5, name:'Moon',      tidal:true, ecl:true },
   // Mars
   { id:'phobos',    parent:'mars',    a:6.267e-5, T:0.3189,  i:1.093, r:7.41e-8,  name:'Phobos',    tidal:true },
   { id:'deimos',    parent:'mars',    a:1.568e-4, T:1.2624,  i:1.788, r:4.14e-8,  name:'Deimos',    tidal:true },
@@ -127,6 +150,9 @@ var MOONS = [
   { id:'europa',    parent:'jupiter', a:4.486e-3, T:3.5512,  i:0.466, r:1.043e-5, name:'Europa',    tidal:true },
   { id:'ganymede',  parent:'jupiter', a:7.155e-3, T:7.1546,  i:0.177, r:1.761e-5, name:'Ganymede',  tidal:true },
   { id:'callisto',  parent:'jupiter', a:1.259e-2, T:16.689,  i:0.192, r:1.611e-5, name:'Callisto',  tidal:true },
+  // Jupiter, inner (inside Io's orbit)
+  { id:'amalthea',  parent:'jupiter', a:_km(181400),  T:0.498179, i:0.38, r:_km(_rMean(125, 73, 64)), name:'Amalthea', tidal:true, minor:true },
+  { id:'thebe',     parent:'jupiter', a:_km(221900),  T:0.6745,   i:1.08, r:_km(_rMean(58, 49, 42)),  name:'Thebe',    tidal:true, minor:true },
   // Saturn
   { id:'mimas',     parent:'saturn',  a:1.243e-3, T:0.9424,  i:1.574, r:1.325e-6, name:'Mimas',     tidal:true },
   { id:'enceladus', parent:'saturn',  a:1.593e-3, T:1.3702,  i:0.009, r:1.685e-6, name:'Enceladus', tidal:true },
@@ -135,6 +161,25 @@ var MOONS = [
   { id:'rhea',      parent:'saturn',  a:3.523e-3, T:4.5175,  i:0.333, r:5.106e-6, name:'Rhea',      tidal:true },
   { id:'titan',     parent:'saturn',  a:8.168e-3, T:15.945,  i:0.349, r:1.721e-5, name:'Titan',     tidal:true },
   { id:'iapetus',   parent:'saturn',  a:2.381e-2, T:79.330,  i:15.47, r:4.910e-6, name:'Iapetus',   tidal:true },
+  // Saturn, ring moons: Pan and Daphnis orbit INSIDE gaps of the A ring (Encke
+  // and Keeler), Atlas skims its outer edge, Prometheus and Pandora flank the
+  // F ring, Janus and Epimetheus share one orbit
+  { id:'pan',        parent:'saturn', a:_km(133583), T:0.5750, i:0.0,  r:_km(_rMean(17, 16, 10)),    name:'Pan',        tidal:true, minor:true },
+  { id:'daphnis',    parent:'saturn', a:_km(136500), T:0.594,  i:0.0,  r:_km(_rMean(4.3, 4.1, 3.2)), name:'Daphnis',    tidal:true, minor:true },
+  { id:'atlas',      parent:'saturn', a:_km(137670), T:0.6019, i:0.3,  r:_km(_rMean(20, 18, 9)),     name:'Atlas',      tidal:true, minor:true },
+  { id:'prometheus', parent:'saturn', a:_km(139353), T:0.6130, i:0.0,  r:_km(_rMean(68, 40, 30)),    name:'Prometheus', tidal:true, minor:true },
+  { id:'pandora',    parent:'saturn', a:_km(141700), T:0.6285, i:0.0,  r:_km(_rMean(52, 41, 32)),    name:'Pandora',    tidal:true, minor:true },
+  { id:'epimetheus', parent:'saturn', a:_km(151422), T:0.6942, i:0.34, r:_km(_rMean(65, 57, 53)),    name:'Epimetheus', tidal:true, minor:true },
+  { id:'janus',      parent:'saturn', a:_km(151472), T:0.6945, i:0.14, r:_km(_rMean(102, 93, 76)),   name:'Janus',      tidal:true, minor:true },
+  // Saturn, trojan moons: they share a bigger moon's orbit, 60° ahead (L4) or
+  // behind (L5). Same period as that moon, so `lead` holds for all time.
+  { id:'telesto',    parent:'saturn', a:_km(294720), T:1.8878, i:1.158, r:_km(_rMean(16, 12, 10)),   name:'Telesto',    tidal:true, minor:true, lead:60 },   // Tethys L4
+  { id:'calypso',    parent:'saturn', a:_km(294720), T:1.8878, i:1.473, r:_km(_rMean(15, 12, 7)),    name:'Calypso',    tidal:true, minor:true, lead:-60 },  // Tethys L5
+  { id:'helene',     parent:'saturn', a:_km(377440), T:2.7369, i:0.0,   r:_km(_rMean(22, 19, 13)),   name:'Helene',     tidal:true, minor:true, lead:60 },   // Dione L4
+  // Saturn, outer: Hyperion tumbles chaotically (no tidal lock), Phoebe is a
+  // captured body on a distant retrograde orbit, spinning every 0.4 days
+  { id:'hyperion',   parent:'saturn', a:_km(1500930),  T:21.276609, i:0.43,  r:_km(_rMean(180, 133, 103)), name:'Hyperion', tidal:false },
+  { id:'phoebe',     parent:'saturn', a:_km(12944000), T:-548,      i:174.8, r:_km(_rMean(109, 109, 102)), name:'Phoebe',   tidal:false, ecl:true },
   // Uranus
   { id:'miranda',   parent:'uranus',  a:8.711e-4, T:1.4135,  i:4.338, r:1.576e-6, name:'Miranda',   tidal:true },
   { id:'ariel',     parent:'uranus',  a:1.276e-3, T:2.5204,  i:0.041, r:3.870e-6, name:'Ariel',     tidal:true },
@@ -143,7 +188,27 @@ var MOONS = [
   { id:'oberon',    parent:'uranus',  a:3.910e-3, T:13.463,  i:0.068, r:5.090e-6, name:'Oberon',    tidal:true },
   // Neptune
   { id:'triton',    parent:'neptune', a:2.371e-3, T:-5.877,  i:156.8, r:9.047e-6, name:'Triton',    tidal:true },
+  // Neptune, inner
+  { id:'larissa',   parent:'neptune', a:_km(73548),  T:0.554654, i:0.20, r:_km(_rMean(108, 102, 84)),  name:'Larissa', tidal:true, minor:true },
+  { id:'proteus',   parent:'neptune', a:_km(117647), T:1.122315, i:0.04, r:_km(_rMean(220, 208, 202)), name:'Proteus', tidal:true, minor:true },
+  // Pluto (parent is a DWARF planet: see _moonParentFrame / _moonWorldPos).
+  // Half Pluto's diameter; the pair is mutually tidally locked.
+  { id:'charon',    parent:'pluto',   a:_km(19596),  T:6.3872,   i:0.0,  r:_km(606),                   name:'Charon',  tidal:true },
 ];
+
+// Moon maps are <id>.jpg unless listed in one of the two tables below.
+// Maps that live under another file name. Charon points at a 4096 px copy: the
+// 12693 px original would take about 300 MB of video memory.
+var MOON_TEX_FILE = {
+  epimetheus: 'epimetheus_stooke.jpg',
+  phoebe: 'phoebe_grayscale.jpg',
+  charon: 'charon_grayscale_2017_4k.jpg',
+};
+// No map at all: skip the request (it would only 404) and keep the flat color.
+var MOON_NO_TEX = {
+  amalthea: 1, thebe: 1, pan: 1, daphnis: 1, atlas: 1, prometheus: 1, pandora: 1,
+  janus: 1, telesto: 1, calypso: 1, helene: 1, hyperion: 1, larissa: 1, proteus: 1,
+};
 
 var MOONS_BY_ID = {};
 for (var _mn = 0; _mn < MOONS.length; _mn++) MOONS_BY_ID[MOONS[_mn].id] = MOONS[_mn];
@@ -173,6 +238,72 @@ var DWARF_PLANETS = [
     M: 14.53, T: 90560.0,
     r: 7.94e-6,            // 1188 km / 1.496e8
     color: 0xc8b89a, minPx: 3,
+  },
+  // ── Trans-Neptunian dwarf planets ─────────────────────────────────────────
+  // Heliocentric osculating elements, each at its OWN epoch_jd (propagated to
+  // the sim epoch by radar.ejs _elemsFromEpoch, same as the comets).
+  // Sources, read 2026-11-10 (JPL itself was not reachable from the build box):
+  //   [S] JPL Small-Body Database elements as republished by TheSkyLive
+  //   [W] Wikipedia infobox, which cites JPL SBDB
+  // Cross-check: heliocentric distance on 1 Jan 2026 vs the JPL Horizons values
+  // quoted in Wikipedia's list of most distant objects: Eris 95.53 vs 95.5 AU,
+  // Gonggong 89.70 vs 89.7, Sedna 83.03 vs 83.0. Haumea, Makemake, Quaoar and
+  // Orcus have NO independent check yet.
+  // r = mean radius. Colors are artistic approximations of the published
+  // spectral slopes (neutral/white vs red), not measured RGB. No shape models:
+  // all render as spheres (Haumea is really a triaxial ellipsoid with a ring).
+  {
+    id: 'eris', name: 'Eris', body: 'eris', epoch_jd: 2460800.5,       // [S] 4 May 2025
+    a: 68.05060149, e: 0.43567548, i: 43.82162477, node: 36.046036082, w: 150.714363559,
+    M: 211.032077671, T: 205043.676,
+    r: 7.77e-6,            // 1163 km
+    color: 0xd9d9d6, minPx: 3,
+  },
+  {
+    id: 'haumea', name: 'Haumea', body: 'haumea', epoch_jd: 2461200.5, // [S] 8 Jun 2026
+    a: 43.06029024, e: 0.19444301, i: 28.20847393, node: 121.786056133, w: 240.690547251,
+    M: 223.210411881, T: 103208.1173,
+    r: 5.16e-6,            // 1544 km mean diameter / 2
+    color: 0xd2d6da, minPx: 3,
+  },
+  {
+    id: 'makemake', name: 'Makemake', body: 'makemake', epoch_jd: 2460600.5, // [S] 16 Oct 2024
+    a: 45.38390777, e: 0.16353397, i: 29.03373563, node: 79.260520400, w: 296.753831617,
+    M: 168.416838182, T: 111673.7908,
+    r: 4.78e-6,            // 715 km
+    color: 0xc49a7a, minPx: 3,
+  },
+  {
+    id: 'gonggong', name: 'Gonggong', body: 'gonggong', epoch_jd: 2461000.5, // [W] 21 Nov 2025
+    a: 66.895, e: 0.50318, i: 30.8664, node: 336.8401, w: 206.6442,
+    M: 111.384, T: 199837.0,
+    r: 4.11e-6,            // 615 km
+    color: 0xb0624a, minPx: 3,
+  },
+  {
+    id: 'quaoar', name: 'Quaoar', body: 'quaoar', epoch_jd: 2459000.5, // [W] 31 May 2020
+    a: 43.694, e: 0.04106, i: 7.9895, node: 188.927, w: 147.480,
+    M: 301.104, T: 105495.0,
+    r: 3.67e-6,            // 1097.6 km volume-equivalent diameter / 2
+    color: 0xa87860, minPx: 3,
+  },
+  {
+    id: 'orcus', name: 'Orcus', body: 'orcus', epoch_jd: 2459000.5,   // [W] 31 May 2020
+    a: 39.174, e: 0.22701, i: 20.592, node: 268.799, w: 72.310,
+    M: 181.735, T: 89557.0,
+    r: 3.04e-6,            // 910 km / 2
+    color: 0x9aa0a8, minPx: 3,
+  },
+  // Sedna: heliocentric osculating elements of an a≈500 AU orbit wobble with
+  // the Sun's motion about the barycenter (a = 506 AU at one epoch, 532 at
+  // another), so two-body propagation is only trustworthy near the epoch. This
+  // set gives perihelion in ~2075 (published: ≈ July 2076).
+  {
+    id: 'sedna', name: 'Sedna', body: 'sedna', epoch_jd: 2460000.5,   // [S] 24 Feb 2023
+    a: 532.30647040, e: 0.85650695, i: 11.93034, node: 144.258477640, w: 310.868790093,
+    M: 358.469407879, T: 4485812.0,                                  // 12,281.48 yr
+    r: 3.03e-6,            // 906 km / 2 (thermal; occultation chord gives ~1025 km)
+    color: 0xb4553c, minPx: 3,
   },
 ];
 
@@ -225,15 +356,36 @@ function moonLocalPos(data, simTime) {
   var Tabs = Math.abs(data.T);
   var phase0 = ((9643 % Tabs) / Tabs) * 2 * Math.PI;
   var sign = data.T < 0 ? -1 : 1;
-  var angle = phase0 + sign * (simTime / Tabs) * 2 * Math.PI;
+  var angle = phase0 + sign * (simTime / Tabs) * 2 * Math.PI + (data.lead || 0) * Math.PI / 180;
+  var out = moonOrbitPoint(data, angle, {});
+  out.angle = angle;
+  return out;
+}
+
+// Tilt of a moon's reference plane away from the ecliptic (rad): the parent's
+// obliquity, applied about scene Y exactly like the planet mesh
+// (group.rotation.y), so orbit, rings and globe share one equator.
+function moonPlaneTilt(data) {
+  return data.ecl ? 0 : (AXIAL_TILT[data.parent] || 0) * Math.PI / 180;
+}
+
+// Point of a moon's orbit at orbital angle `angle`, relative to the parent
+// (AU, scene axes). Also what the orbit rings are baked from.
+function moonOrbitPoint(data, angle, out) {
   var iRad = data.i * Math.PI / 180;
   var sa = Math.sin(angle);
-  return {
-    x: data.a * Math.cos(angle),
-    y: data.a * sa * Math.cos(iRad),
-    z: data.a * sa * Math.sin(iRad),
-    angle: angle,
-  };
+  var x = data.a * Math.cos(angle);
+  var y = data.a * sa * Math.cos(iRad);
+  var z = data.a * sa * Math.sin(iRad);
+  var tilt = moonPlaneTilt(data);
+  if (tilt) {
+    var ct = Math.cos(tilt), st = Math.sin(tilt);
+    var x2 = x * ct + z * st;
+    z = -x * st + z * ct;
+    x = x2;
+  }
+  out.x = x; out.y = y; out.z = z;
+  return out;
 }
 
 /* ── Seeded PRNG + string hash (deterministic asteroid shapes) ───────────── */
@@ -858,6 +1010,527 @@ class CometTail {
   }
 }
 
+/* ── Magnetospheres ──────────────────────────────────────────────────────── */
+// Focus-mode overlay for bodies with an intrinsic magnetic field. Two layers,
+// both in REAL scale (units = body radii, never inflated by the min-px floor):
+//
+//   1. Field lines of the body's dipole, traced numerically through
+//      B ∝ [3(m̂·r̂)r̂ − m̂] / r³, tilted and offset as published. They rotate
+//      with the body.
+//   2. The magnetopause: the empirical surface r(θ) = r0·(2/(1+cos θ))^α of
+//      Shue et al. (1997, JGR 102, 9497), θ measured from the Sun direction,
+//      r0 = observed subsolar standoff distance.
+//
+// What this is NOT: a model of the compressed dayside / stretched nightside
+// field (Tsyganenko-class). The lines are pure dipole and are only drawn out
+// to `shells`' last value, always inside the magnetopause.
+//
+// Sources (read 2026-11-10):
+//   [F] NASA NSSDCA planetary fact sheets: dipole strength, tilt, offset
+//   [W] Wikipedia "Magnetopause", table of observed standoff distances
+//   [M] Winslow et al. 2013, JGR 118, 2213: Mercury r0 = 1.45 (1.35–1.55),
+//       α = 0.5. Wicht & Heyner 2017 (arXiv:1701.05060): tilt < 0.8°,
+//       dipole 480 km (0.2 radii) north of centre, axial dipole 190 nT
+//   [E] Lu et al. 2011 as quoted in arXiv:1709.01407: Earth α ≈ 0.55
+//   [J] Wikipedia "Magnetosphere of Jupiter": magnetopause 45–100 radii,
+//       tail up to 7000 radii, dipolar inside ~10 radii, polarity opposite
+//       to Earth's
+//   [S] Wikipedia "Magnetosphere of Saturn": r0 ≈ 22 (16–27), dipole 0.037
+//       radii north, mostly dipolar inside ~6 radii, polarity as Jupiter.
+//       Kanani et al. 2010, JGR 115, A06207: α = 0.73
+//   [U] Wikipedia "Uranus" / "Neptune", magnetosphere sections
+//   [G] Wikipedia "Ganymede (moon)": 719 nT at the equator, moment tilted
+//       176° from the rotation axis, ambient Jovian field ≈ 120 nT
+//
+// tilt  = angle between the rotation axis (north) and the magnetic MOMENT, in
+//         degrees. Earth's moment points south: 180 − 9.35 ([F], geocentric
+//         dipole at 80.65° N).
+// polarityKnown = false where none of the sources state the sense of the
+//         moment (Mercury, Uranus, Neptune). The lines are then drawn
+//         without the direction-of-field animation instead of guessing it.
+// offN  = dipole centre offset along the rotation axis, body radii (+ north).
+//         Earth (0.076), Jupiter (0.119) and Neptune (0.485) have published
+//         offsets too [F], but with no direction in these sources: not applied.
+// alpha = magnetopause flaring. alphaAssumed = no published fit found for
+//         that planet in these sources, a generic 0.6 is used.
+// eqField = equatorial surface field of the dipole term, µT ([F]: 1 G = 100 µT).
+var MAGNETOSPHERES = {
+  mercury: {
+    tilt: 0, tiltShown: '< 0.8°', polarityKnown: false, offN: 0.2,
+    eqField: 0.19, r0: 1.45, r0lo: 1.35, r0hi: 1.55, alpha: 0.5, tail: 5,
+    shells: [1.08, 1.16, 1.23, 1.30], lon: 12,
+    tailNote: 'REAL TAIL: 10–100 RADII',
+    note: 'The planet fills most of its own magnetosphere. Dipole sits 480 km north of the centre.',
+  },
+  earth: {
+    tilt: 170.65, tiltShown: '9.4°', polarityKnown: true, offN: 0,
+    eqField: 30.6, r0: 10, r0lo: 8, r0hi: 12, alpha: 0.55, tail: 3.5,
+    shells: [1.5, 2, 3, 4, 5.5, 7, 8.5], lon: 10,
+    tailNote: null,
+    note: 'Field lines leave the southern hemisphere and enter the northern one.',
+  },
+  jupiter: {
+    tilt: 9.4, polarityKnown: true, offN: 0,
+    eqField: 430, r0: 75, r0lo: 45, r0hi: 100, alpha: 0.6, alphaAssumed: true, tail: 3,
+    shells: [2, 3, 4.5, 6, 8, 11, 15], lon: 10,
+    tailNote: 'REAL TAIL: UP TO 7000 RADII, PAST SATURN\'S ORBIT',
+    note: 'Polarity opposite to Earth\'s. Beyond ~10 radii the real field stretches into a disc; lines shown are pure dipole.',
+  },
+  saturn: {
+    tilt: 0, tiltShown: '< 0.5°', polarityKnown: true, offN: 0.038,
+    eqField: 21.5, r0: 22, r0lo: 16, r0hi: 27, alpha: 0.73, tail: 3,
+    shells: [1.5, 2.2, 3, 4, 5.5, 7, 9], lon: 10,
+    tailNote: 'REAL TAIL: HUNDREDS OF RADII',
+    note: 'Almost perfectly aligned with the spin axis. Polarity opposite to Earth\'s. Mostly dipolar inside ~6 radii.',
+  },
+  uranus: {
+    tilt: 58.6, polarityKnown: false, offN: -0.33,
+    eqField: 22.8, r0: 18, r0lo: null, r0hi: null, alpha: 0.6, alphaAssumed: true, tail: 3,
+    shells: [2, 3, 4.5, 6.5, 9, 12, 16], lon: 10,
+    tailNote: 'REAL TAIL: TWISTED INTO A CORKSCREW BY THE ROTATION',
+    note: 'Dipole tilted 59° and shifted a third of a radius off-centre. Strong quadrupole: a dipole is a rough sketch here.',
+  },
+  neptune: {
+    tilt: 46.9, polarityKnown: false, offN: 0,
+    eqField: 14.2, r0: 24.5, r0lo: 23, r0hi: 26.5, alpha: 0.6, alphaAssumed: true, tail: 3,
+    shells: [2, 3, 4.5, 6.5, 9, 13, 18, 22], lon: 10,
+    tailNote: 'REAL TAIL: AT LEAST 72 RADII',
+    note: 'Dipole tilted 47° and offset ~0.5 radii (direction not modelled). A dipole is a rough sketch here.',
+  },
+  // Ganymede sits INSIDE Jupiter's magnetosphere: no solar wind, no bullet-
+  // shaped magnetopause. The field drawn is its dipole plus Jupiter's local
+  // field treated as uniform and parallel to Ganymede's moment (ext = 120/719).
+  // That superposition has a neutral ring at (719/120)^(1/3) = 1.82 radii and
+  // puts the last closed field line at 29.2° latitude, matching the published
+  // "closed below 30°" [G]: a check of the model, not an input to it.
+  ganymede: {
+    tilt: 176, polarityKnown: true, offN: 0,
+    eqField: 0.719, ext: 120 / 719, noShell: true,
+    r0: 1.82, tail: 0,
+    closed: [1.12, 1.25, 1.38, 1.52, 1.66, 1.77], openColat: [10, 22, 34, 46, 56], rOut: 3.6, lon: 12,
+    tailNote: null,
+    note: 'The only moon with its own magnetosphere, a bubble inside Jupiter\'s. Polar lines are open: they connect to Jupiter.',
+  },
+};
+
+// Bodies with no intrinsic global field: the toggle explains instead of drawing
+var NO_MAGNETOSPHERE = {
+  venus: 'NO INTRINSIC GLOBAL FIELD. The solar wind is held off by the ionosphere instead (induced magnetosphere).',
+  mars:  'NO GLOBAL DIPOLE TODAY. Only patches of magnetised crust remain.',
+  moon:  'NO GLOBAL FIELD. Only weak patches of magnetised crust.',
+  _moon: 'NO INTRINSIC FIELD KNOWN. Ganymede is the only moon known to have its own magnetosphere.',
+};
+
+// Fastest the field cage may visibly turn (rad per real second). In live mode
+// it tracks the planet's true rotation; under time acceleration a 59°-tilted
+// dipole spinning 20× a second would only strobe.
+var MAG_SPIN_CAP = 0.5;
+
+// Dipole (+ optional uniform field along the moment) in the dipole frame:
+// moment along +Z, lengths in body radii, field in units of the equatorial
+// surface field. At the magnetic equator B = −ẑ/r³ (+ ext·ẑ).
+function _magField(ext, p, out) {
+  var x = p[0], y = p[1], z = p[2];
+  var r2 = x * x + y * y + z * z, r5 = r2 * r2 * Math.sqrt(r2);
+  out[0] = 3 * z * x / r5;
+  out[1] = 3 * z * y / r5;
+  out[2] = (3 * z * z - r2) / r5 + ext;
+  return out;
+}
+
+// One field line through `seed`, followed along +B (sign 1) or −B (sign −1)
+// with RK4 until it enters the body, leaves the rOut sphere or runs out of
+// steps. `body` = body centre in the dipole frame (non-zero for offset dipoles).
+function _magTrace(ext, seed, sign, body, rOut, maxSteps) {
+  var pts = [seed[0], seed[1], seed[2]];
+  var p = [seed[0], seed[1], seed[2]];
+  var k1 = [0, 0, 0], k2 = [0, 0, 0], k3 = [0, 0, 0], k4 = [0, 0, 0], q = [0, 0, 0];
+  function dir(at, out) {
+    _magField(ext, at, out);
+    var n = sign / (Math.hypot(out[0], out[1], out[2]) || 1e-12);
+    out[0] *= n; out[1] *= n; out[2] *= n;
+    return out;
+  }
+  var open = false;
+  for (var s = 0; s < maxSteps; s++) {
+    var h = Math.max(0.004, 0.03 * Math.hypot(p[0], p[1], p[2]));
+    dir(p, k1);
+    q[0] = p[0] + k1[0] * h / 2; q[1] = p[1] + k1[1] * h / 2; q[2] = p[2] + k1[2] * h / 2;
+    dir(q, k2);
+    q[0] = p[0] + k2[0] * h / 2; q[1] = p[1] + k2[1] * h / 2; q[2] = p[2] + k2[2] * h / 2;
+    dir(q, k3);
+    q[0] = p[0] + k3[0] * h; q[1] = p[1] + k3[1] * h; q[2] = p[2] + k3[2] * h;
+    dir(q, k4);
+    p[0] += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+    p[1] += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    p[2] += h / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
+    pts.push(p[0], p[1], p[2]);
+    var bx = p[0] - body[0], by = p[1] - body[1], bz = p[2] - body[2];
+    if (bx * bx + by * by + bz * bz < 1) break;          // inside the body (it occludes the stub)
+    if (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > rOut * rOut) { open = true; break; }
+  }
+  return { pts: pts, open: open };
+}
+
+function _magReverse(pts) {
+  var out = new Array(pts.length);
+  for (var i = 0, n = pts.length / 3; i < n; i++) {
+    out[i * 3] = pts[(n - 1 - i) * 3];
+    out[i * 3 + 1] = pts[(n - 1 - i) * 3 + 1];
+    out[i * 3 + 2] = pts[(n - 1 - i) * 3 + 2];
+  }
+  return out;
+}
+
+function _magSmooth(a, b, x) {
+  var t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+// Append a polyline (ordered along +B) to a LineSegments accumulator.
+// aT = normalised arc length (drives the flow animation), aFade = per-vertex
+// alpha: fadeStart / fadeEnd soften an open end, fadeFn overrides both.
+function _magAppend(acc, pts, fadeStart, fadeEnd, fadeFn) {
+  var n = pts.length / 3;
+  if (n < 2) return;
+  var len = new Array(n), total = 0;
+  len[0] = 0;
+  for (var i = 1; i < n; i++) {
+    total += Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2], pts[i * 3 + 2] - pts[i * 3 - 1]);
+    len[i] = total;
+  }
+  if (!(total > 0)) return;
+  function push(j) {
+    var t = len[j] / total, f = 1;
+    if (fadeFn) f = fadeFn(pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2]);
+    else {
+      if (fadeStart) f *= _magSmooth(0, 0.4, t);
+      if (fadeEnd) f *= 1 - _magSmooth(0.6, 1, t);
+    }
+    acc.pos.push(pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2]);
+    acc.t.push(t);
+    acc.fade.push(f);
+  }
+  for (var k = 0; k < n - 1; k++) { push(k); push(k + 1); }
+}
+
+function _magLinesGeometry(acc) {
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(acc.pos), 3));
+  geo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(acc.t), 1));
+  geo.setAttribute('aFade', new THREE.BufferAttribute(new Float32Array(acc.fade), 1));
+  return geo;
+}
+
+// Field lines of a (possibly offset) dipole: one line per L-shell and
+// longitude, seeded on the magnetic equator and traced to both footpoints.
+function _magBuildDipole(def) {
+  var acc = { pos: [], t: [], fade: [] };
+  var tau = def.tilt * Math.PI / 180, off = def.offN || 0;
+  // Body centre seen from the dipole centre, in the dipole frame (= body frame
+  // rotated about X by the tilt; the offset lies along the body's Z).
+  var body = [0, -off * Math.sin(tau), -off * Math.cos(tau)];
+  var rOut = def.shells[def.shells.length - 1] * 1.5 + 2;
+  for (var s = 0; s < def.shells.length; s++) {
+    var L = def.shells[s];
+    for (var k = 0; k < def.lon; k++) {
+      var phi = 2 * Math.PI * (k + (s % 2) * 0.5) / def.lon;      // stagger alternate shells
+      var seed = [L * Math.cos(phi), L * Math.sin(phi), 0];
+      var south = _magTrace(0, seed, 1, body, rOut, 4000);         // +B: toward the −moment pole
+      var north = _magTrace(0, seed, -1, body, rOut, 4000);
+      _magAppend(acc, _magReverse(north.pts).concat(south.pts.slice(3)), false, false);
+    }
+  }
+  return _magLinesGeometry(acc);
+}
+
+// Ganymede: dipole + uniform Jovian field. Closed lines are seeded on the
+// magnetic equator inside the neutral ring; open ones on the surface,
+// poleward of the last closed line, and traced outward until rOut.
+function _magBuildEmbedded(def) {
+  var acc = { pos: [], t: [], fade: [] };
+  var body = [0, 0, 0], ext = def.ext;
+  var k, phi;
+  for (var s = 0; s < def.closed.length; s++) {
+    for (k = 0; k < def.lon; k++) {
+      phi = 2 * Math.PI * (k + (s % 2) * 0.5) / def.lon;
+      var seed = [def.closed[s] * Math.cos(phi), def.closed[s] * Math.sin(phi), 0];
+      var a = _magTrace(ext, seed, 1, body, def.rOut, 4000);
+      var b = _magTrace(ext, seed, -1, body, def.rOut, 4000);
+      _magAppend(acc, _magReverse(b.pts).concat(a.pts.slice(3)), b.open, a.open);
+    }
+  }
+  var tmp = [0, 0, 0];
+  for (var c = 0; c < def.openColat.length; c++) {
+    for (var hemi = 0; hemi < 2; hemi++) {
+      var th = def.openColat[c] * Math.PI / 180;
+      if (hemi) th = Math.PI - th;
+      for (k = 0; k < def.lon; k++) {
+        phi = 2 * Math.PI * (k + (c % 2) * 0.5) / def.lon;
+        var sd = [1.002 * Math.sin(th) * Math.cos(phi), 1.002 * Math.sin(th) * Math.sin(phi), 1.002 * Math.cos(th)];
+        _magField(ext, sd, tmp);
+        var outward = tmp[0] * sd[0] + tmp[1] * sd[1] + tmp[2] * sd[2] > 0 ? 1 : -1;
+        var tr = _magTrace(ext, sd, outward, body, def.rOut, 4000);
+        if (outward > 0) _magAppend(acc, tr.pts, false, tr.open);          // surface → far, along +B
+        else _magAppend(acc, _magReverse(tr.pts), tr.open, false);         // far → surface, along +B
+      }
+    }
+  }
+  return _magLinesGeometry(acc);
+}
+
+function _magShue(r0, alpha, theta) {
+  return r0 * Math.pow(2 / (1 + Math.cos(theta)), alpha);
+}
+
+// Magnetopause surface of revolution about +X (the Sun direction), cut where
+// it reaches x = −tail·r0, plus cross-section rings and meridians for depth.
+function _magBuildShell(def) {
+  var r0 = def.r0, alpha = def.alpha, tailX = def.tail * r0;
+  function xAt(th) { return _magShue(r0, alpha, th) * Math.cos(th); }
+  function thetaForX(x) {                       // x(θ) falls monotonically from r0
+    var lo = 0, hi = Math.PI - 1e-4;
+    for (var i = 0; i < 60; i++) {
+      var mid = (lo + hi) / 2;
+      if (xAt(mid) > x) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  var thMax = thetaForX(-tailX);
+  var NT = 80, NP = 56;
+  var pos = new Float32Array((NT + 1) * NP * 3), idx = [];
+  var i, j;
+  for (i = 0; i <= NT; i++) {
+    var th = thMax * i / NT, r = _magShue(r0, alpha, th);
+    var x = r * Math.cos(th), rho = r * Math.sin(th);
+    for (j = 0; j < NP; j++) {
+      var ph = 2 * Math.PI * j / NP, o = (i * NP + j) * 3;
+      pos[o] = x; pos[o + 1] = rho * Math.cos(ph); pos[o + 2] = rho * Math.sin(ph);
+    }
+  }
+  for (i = 0; i < NT; i++) {
+    for (j = 0; j < NP; j++) {
+      var a = i * NP + j, b = i * NP + (j + 1) % NP, c = a + NP, d = b + NP;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  var mesh = new THREE.BufferGeometry();
+  mesh.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  mesh.setIndex(idx);
+  mesh.computeVertexNormals();
+
+  var acc = { pos: [], t: [], fade: [] };
+  function fade(x) { return _magSmooth(-tailX, -0.3 * tailX, x); }
+  var RINGS = 11, SEG = 96, pts, m;
+  for (var q = 0; q < RINGS; q++) {
+    var rx = r0 * 0.72 - (r0 * 0.72 + tailX * 0.96) * q / (RINGS - 1);
+    var rth = thetaForX(rx), rr = _magShue(r0, alpha, rth) * Math.sin(rth);
+    pts = [];
+    for (m = 0; m <= SEG; m++) {
+      var ang = 2 * Math.PI * m / SEG;
+      pts.push(rx, rr * Math.cos(ang), rr * Math.sin(ang));
+    }
+    _magAppend(acc, pts, false, false, fade);
+  }
+  for (var mer = 0; mer < 12; mer++) {
+    var mph = 2 * Math.PI * mer / 12;
+    pts = [];
+    for (m = 0; m <= 96; m++) {
+      var mt = thMax * m / 96, mr = _magShue(r0, alpha, mt);
+      pts.push(mr * Math.cos(mt), mr * Math.sin(mt) * Math.cos(mph), mr * Math.sin(mt) * Math.sin(mph));
+    }
+    _magAppend(acc, pts, false, false, fade);
+  }
+  return { mesh: mesh, lines: _magLinesGeometry(acc), tailX: tailX };
+}
+
+// Both shaders carry the logdepthbuf chunks: the renderer runs a logarithmic
+// depth buffer, and without them these would not be occluded by the planet.
+var MAG_LINE_VERT = [
+  'attribute float aT;',
+  'attribute float aFade;',
+  'varying float vT;',
+  'varying float vFade;',
+  '#include <common>',
+  '#include <logdepthbuf_pars_vertex>',
+  'void main() {',
+  '  vT = aT;',
+  '  vFade = aFade;',
+  '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+  '  #include <logdepthbuf_vertex>',
+  '}',
+].join('\n');
+
+// uFlow = 1: bright pulses travel along +B (three per line), so the sense of
+// the field is visible. uFlow = 0: steady line (polarity not sourced, or not
+// a field line at all).
+var MAG_LINE_FRAG = [
+  'uniform vec3 uColor;',
+  'uniform float uOpacity;',
+  'uniform float uTime;',
+  'uniform float uFlow;',
+  'varying float vT;',
+  'varying float vFade;',
+  '#include <common>',
+  '#include <logdepthbuf_pars_fragment>',
+  'void main() {',
+  '  #include <logdepthbuf_fragment>',
+  '  float p = fract(vT * 3.0 - uTime * 0.30);',
+  '  float pulse = 0.34 + 0.66 * pow(1.0 - p, 2.5);',
+  '  float b = mix(0.70, pulse, uFlow);',
+  '  gl_FragColor = vec4(uColor * b, vFade * uOpacity);',
+  '  #include <encodings_fragment>',
+  '}',
+].join('\n');
+
+var MAG_SHELL_VERT = [
+  'varying vec3 vN;',
+  'varying vec3 vV;',
+  'varying float vX;',
+  '#include <common>',
+  '#include <logdepthbuf_pars_vertex>',
+  'void main() {',
+  '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+  '  vN = normalize(normalMatrix * normal);',
+  '  vV = normalize(-mv.xyz);',
+  '  vX = position.x;',
+  '  gl_Position = projectionMatrix * mv;',
+  '  #include <logdepthbuf_vertex>',
+  '}',
+].join('\n');
+
+// Fresnel-style: nearly invisible face-on, glowing at the limb, so the shell
+// reads as a surface without hiding the planet. Fades out down the tail (the
+// real one keeps going).
+var MAG_SHELL_FRAG = [
+  'uniform vec3 uColor;',
+  'uniform float uOpacity;',
+  'uniform float uTail;',
+  'varying vec3 vN;',
+  'varying vec3 vV;',
+  'varying float vX;',
+  '#include <common>',
+  '#include <logdepthbuf_pars_fragment>',
+  'void main() {',
+  '  #include <logdepthbuf_fragment>',
+  '  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);',
+  '  float fade = smoothstep(-uTail, -0.3 * uTail, vX);',
+  '  gl_FragColor = vec4(uColor, (0.03 + 0.40 * fres) * fade * uOpacity);',
+  '  #include <encodings_fragment>',
+  '}',
+].join('\n');
+
+class MagnetosphereView {
+  constructor(scene, def) {
+    this.def = def;
+    this.opacity = 0;
+    this.phase = 0;
+    this._mats = [];
+    this._geos = [];
+    this._v = new THREE.Vector3();
+    this._v2 = new THREE.Vector3();
+    this._q = new THREE.Quaternion();
+
+    this.root = new THREE.Group();          // at the body, scaled to its real radius
+    this.root.visible = false;
+    scene.add(this.root);
+    this.spin = new THREE.Group();          // body frame: axial tilt × rotation
+    this.root.add(this.spin);
+    this.dip = new THREE.Group();           // dipole frame: moment along +Z
+    this.dip.rotation.x = def.tilt * Math.PI / 180;
+    this.dip.position.set(0, 0, def.offN || 0);
+    this.spin.add(this.dip);
+
+    var flow = !!def.polarityKnown;
+    this._addLines(this.dip, def.ext ? _magBuildEmbedded(def) : _magBuildDipole(def), 0x58d0ff, flow, 0.95);
+
+    // Axes: magnetic (amber, through the dipole centre) vs rotation (white)
+    var top = def.noShell ? 2.6 : Math.max(2.2, def.shells[0] * 1.5);
+    this._addLines(this.dip, this._axisGeo(top), 0xffc857, false, 0.9);
+    this._addLines(this.spin, this._axisGeo(top * 0.86), 0xe6ecff, false, 0.45);
+
+    this.shell = null;
+    if (!def.noShell) {
+      var sh = _magBuildShell(def);
+      this.shell = new THREE.Group();       // +X aimed at the Sun every frame
+      this.root.add(this.shell);
+      var mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(0x7d8dff).convertSRGBToLinear() },
+          uOpacity: { value: 0 }, uTail: { value: sh.tailX },
+        },
+        vertexShader: MAG_SHELL_VERT, fragmentShader: MAG_SHELL_FRAG,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      });
+      mat.userData.gain = 1;
+      var mesh = new THREE.Mesh(sh.mesh, mat);
+      mesh.frustumCulled = false;
+      this.shell.add(mesh);
+      this._mats.push(mat);
+      this._geos.push(sh.mesh);
+      this._addLines(this.shell, sh.lines, 0x8c9bff, false, 0.34);
+    }
+  }
+
+  _axisGeo(half) {
+    var acc = { pos: [], t: [], fade: [] };
+    _magAppend(acc, [0, 0, -half, 0, 0, 0, 0, 0, half], true, true);
+    return _magLinesGeometry(acc);
+  }
+
+  _addLines(parent, geo, colorHex, flow, gain) {
+    var mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(colorHex).convertSRGBToLinear() },
+        uOpacity: { value: 0 }, uTime: { value: 0 }, uFlow: { value: flow ? 1 : 0 },
+      },
+      vertexShader: MAG_LINE_VERT, fragmentShader: MAG_LINE_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    mat.userData.gain = gain;
+    var lines = new THREE.LineSegments(geo, mat);
+    lines.frustumCulled = false;
+    parent.add(lines);
+    this._mats.push(mat);
+    this._geos.push(geo);
+    return lines;
+  }
+
+  /** @param pos       THREE.Vector3 body centre (AU)
+   *  @param radiusAU  real body radius
+   *  @param bodyQuat  body-frame orientation WITHOUT the rotation phase (axial tilt)
+   *  @param phase     rotation angle about the body's +Z (rad)
+   *  @param time      seconds, drives the flow pulses */
+  update(pos, radiusAU, bodyQuat, phase, time) {
+    this.root.visible = this.opacity > 0.002;
+    if (!this.root.visible) return;
+    this.root.position.copy(pos);
+    this.root.scale.setScalar(radiusAU);
+    this._q.setFromAxisAngle(this._v.set(0, 0, 1), phase);
+    this.spin.quaternion.copy(bodyQuat).multiply(this._q);
+    if (this.shell) {
+      // The Sun sits at the origin: +X of the shell looks back down the radius
+      var L = pos.length() || 1;
+      this._q.setFromUnitVectors(this._v.set(1, 0, 0), this._v2.set(-pos.x / L, -pos.y / L, -pos.z / L));
+      this.shell.quaternion.copy(this._q);
+      // The standoff distance is measured from the dipole, not the body centre
+      this.shell.position.set(0, 0, this.def.offN || 0).applyQuaternion(this.spin.quaternion);
+    }
+    for (var i = 0; i < this._mats.length; i++) {
+      var u = this._mats[i].uniforms;
+      u.uOpacity.value = this.opacity * this._mats[i].userData.gain;
+      if (u.uTime) u.uTime.value = time;
+    }
+  }
+
+  dispose() {
+    if (this.root.parent) this.root.parent.remove(this.root);
+    this._geos.forEach(function (g) { g.dispose(); });
+    this._mats.forEach(function (m) { m.dispose(); });
+  }
+}
+
 /* ── Renderer ────────────────────────────────────────────────────────────── */
 
 class ThreeJSRenderer {
@@ -921,8 +1594,12 @@ class ThreeJSRenderer {
     this._cometPos = new THREE.Vector3();   // scratch for CometTail.update
     this._sunOrigin = new THREE.Vector3(0, 0, 0);
     this._vpMat = new THREE.Matrix4();
-    // Shared view-projection matrix (column-major) — the page's ws() reads it
-    this._vpArray = new Float32Array(16);
+    // Shared view-projection matrix (column-major); the page's ws() reads it.
+    // Float64 on purpose: projecting a point a few thousand km from a camera
+    // that sits 30 AU from the origin cancels two ~30 AU terms, and float32
+    // matrix elements leave errors as large as the distance itself (labels and
+    // hit tests jitter). Nothing uploads this array to the GPU.
+    this._vpArray = new Float64Array(16);
     this._wpp1 = 1;   // world units per pixel at distance 1 (set per frame)
 
     // Cinematic lighting: the Sun is the only real source. distance=0 keeps
@@ -1219,8 +1896,14 @@ class ThreeJSRenderer {
         // RingGeometry lies in the local XY plane — with the pole baked onto
         // +Z that IS the planet's equatorial plane; the group's axial tilt
         // (rotation.y above) tips ring and globe together.
-        var ringGeo = new THREE.RingGeometry(1.4, 2.4, 64);
-        self._remapRingUVs(ringGeo, 1.4, 2.4);
+        // Main rings, real extent: inner edge of the C ring (74,658 km) to
+        // the outer edge of the A ring (136,780 km), in units of Saturn's
+        // equatorial radius, 60,268 km [NASA NSSDCA Saturnian Rings Fact
+        // Sheet]. With these the ring moons land where they belong: Pan and
+        // Daphnis inside the A ring's outer rim, Atlas just beyond its edge.
+        var RING_IN = 74658 / 60268, RING_OUT = 136780 / 60268;
+        var ringGeo = new THREE.RingGeometry(RING_IN, RING_OUT, 128);
+        self._remapRingUVs(ringGeo, RING_IN, RING_OUT);
         var ringMat = new THREE.MeshBasicMaterial({
           color: self._col('#d4c79c'),
           transparent: true,
@@ -1255,6 +1938,10 @@ class ThreeJSRenderer {
     this._planetIdxByKey = {};
     this.planets.forEach(function (p, i) { self._planetIdxByKey[p.def.key] = i; });
 
+    // …or dwarf-planet id → index into frame.dwarfPlanets (Charon → Pluto)
+    this._dwarfIdxById = {};
+    (this.opts.dwarfPlanets || []).forEach(function (dd, i) { self._dwarfIdxById[dd.def.id] = i; });
+
     this._moonGeoShared = new THREE.SphereGeometry(1, 24, 16);
     this._moons = {};
     MOONS.forEach(function (data) {
@@ -1270,17 +1957,17 @@ class ThreeJSRenderer {
       var group = new THREE.Group();
       group.add(mesh);
       group.visible = false;
+      // The moon's own pole follows its orbital plane (the parent's equator):
+      // the tidal-lock yaw below then turns it about the right axis
+      group.rotation.y = moonPlaneTilt(data);
       self.scene.add(group);
 
-      // Orbit ring baked at radius a in the moon's orbital plane (tilt i) —
+      // Orbit ring baked at radius a in the moon's orbital plane,
       // recentred on the parent every frame
-      var N = 64, pts = new Float32Array(N * 3);
-      var iRad = data.i * Math.PI / 180, ci = Math.cos(iRad), si = Math.sin(iRad);
+      var N = 96, pts = new Float32Array(N * 3), op = {};
       for (var k = 0; k < N; k++) {
-        var a2 = (k / N) * Math.PI * 2, s2 = Math.sin(a2);
-        pts[k * 3]     = data.a * Math.cos(a2);
-        pts[k * 3 + 1] = data.a * s2 * ci;
-        pts[k * 3 + 2] = data.a * s2 * si;
+        moonOrbitPoint(data, (k / N) * Math.PI * 2, op);
+        pts[k * 3] = op.x; pts[k * 3 + 1] = op.y; pts[k * 3 + 2] = op.z;
       }
       var ogeo = new THREE.BufferGeometry();
       ogeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
@@ -1486,7 +2173,8 @@ class ThreeJSRenderer {
 
     Object.keys(this._moons).forEach(function (id) {
       var m = self._moons[id];
-      load(id + '.jpg', function (tex) {
+      if (MOON_NO_TEX[id]) return;
+      load(MOON_TEX_FILE[id] || id + '.jpg', function (tex) {
         m.mesh.material.map = tex;
         m.mesh.material.color.set(0xffffff);
         m.mesh.material.needsUpdate = true;
@@ -1546,6 +2234,11 @@ class ThreeJSRenderer {
 
     this.camera.aspect = this.W / this.H;
     this.camera.updateProjectionMatrix();
+
+    if (this._ship) {
+      this._ship.cam.aspect = this.W / this.H;
+      this._ship.cam.updateProjectionMatrix();
+    }
 
     this._starMaterial.size = 1.2 * this.DPR;
     if (this._mpcPoints) this._mpcPoints.material.size = 1.0 * this.DPR;
@@ -1622,8 +2315,15 @@ class ThreeJSRenderer {
       this._loadModel(key, function (inst) {
         if (!inst || self._promoMesh !== group) return;   // failed or stale
         // Manifest GLBs ship obj2gltf's default material and no UVs — dress
-        // them in the shared PBR rock set (curated NASA GLBs keep their own)
-        if (!MODEL_NOTICE[key]) {
+        // them in the shared PBR rock set. Curated NASA GLBs keep their own
+        // material when it carries a texture; an untextured one (Apophis) is
+        // glTF's default metal (metalness 1), which has no diffuse term and
+        // renders near-black without an environment map: rock set for it too.
+        var textured = false;
+        inst.traverse(function (child) {
+          if (child.isMesh && child.material && child.material.map) textured = true;
+        });
+        if (!MODEL_NOTICE[key] || !textured) {
           self._ensureSphericalUVs(inst);
           var rockMat = self._getRockMaterial(seed);
           inst.traverse(function (child) {
@@ -1765,6 +2465,19 @@ class ThreeJSRenderer {
     this._gltfLoader.load('/assets/models/' + key + '.glb', function (gltf) {
       try {
         var root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
+        // Lighting needs real vertex normals. For meshes without them
+        // GLTFLoader falls back to flatShading, i.e. normals from screen-space
+        // derivatives of the view position, and those underflow float32 when
+        // a km-sized body is seen at true scale from a few km away (pilot
+        // mode): the model turns solid black. Compute them once instead.
+        root.traverse(function (child) {
+          if (!child.isMesh || !child.geometry) return;
+          if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
+          var mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach(function (m) {
+            if (m && m.flatShading) { m.flatShading = false; m.needsUpdate = true; }
+          });
+        });
         var sph = new THREE.Box3().setFromObject(root)
           .getBoundingSphere(new THREE.Sphere());
         root.position.sub(sph.center);
@@ -1914,10 +2627,10 @@ class ThreeJSRenderer {
       self._loadModel(entry.slug, function (inst) {
         if (!inst || m.model) return;
         self._ensureSphericalUVs(inst);
-        // id.jpg is already requested for the sphere — same URL, so the
-        // browser serves it from cache (the manifest textures are the multi-
-        // MB enhanced-color scans; the equirect id.jpg reads the same here).
-        self._applyManifestMaterial(inst, self._textureBase + id + '.jpg',
+        // Same file the sphere already requested, so the browser serves it from
+        // cache (the manifest textures are the multi-MB scans, not used here).
+        var texFile = MOON_TEX_FILE[id] || id + '.jpg';
+        self._applyManifestMaterial(inst, MOON_NO_TEX[id] ? null : self._textureBase + texFile,
           MOON_FALLBACK[id] != null ? MOON_FALLBACK[id] : 0x999999);
         m.model = inst;
         m.group.add(inst);
@@ -1968,20 +2681,40 @@ class ThreeJSRenderer {
 
   /** Position the camera from the page-owned spherical state (frame.cam) and
    *  refresh the shared view-projection matrix the page's ws() reads. */
-  _updateCamera(cam) {
-    var cp = Math.cos(cam.phi), sp = Math.sin(cam.phi);
-    this.camera.position.set(
-      cam.tx + cam.dist * cp * Math.sin(cam.theta),
-      cam.ty + cam.dist * cp * Math.cos(cam.theta),
-      cam.tz + cam.dist * sp
-    );
-    this.camera.up.set(0, 0, 1);
-    this.camera.lookAt(cam.tx, cam.ty, cam.tz);
-    this.camera.updateMatrixWorld(true);
-    this._camPos.copy(this.camera.position);
-    // Camera-riding fill: lights whatever face the user is looking at
-    this._fillLight.position.copy(this.camera.position);
-    this._fillLight.target.position.set(cam.tx, cam.ty, cam.tz);
+  _updateCamera(cam, ship) {
+    var piloting = !!(ship && ship.active);
+    // Pilot mode flies within metres of km-sized bodies, so it brings its own
+    // near plane; the map/focus camera keeps the 1e-6 AU default.
+    var near = piloting ? ship.near : 1e-6;
+    if (this.camera.near !== near) {
+      this.camera.near = near;
+      this.camera.updateProjectionMatrix();
+    }
+    if (piloting) {
+      // The page owns the ship: position + (lagged) camera orientation arrive
+      // solved, the renderer only applies them.
+      this.camera.position.set(ship.x, ship.y, ship.z);
+      this.camera.quaternion.set(ship.cqx, ship.cqy, ship.cqz, ship.cqw);
+      this.camera.updateMatrixWorld(true);
+      this._camPos.copy(this.camera.position);
+      this._fillLight.position.copy(this.camera.position);
+      var fe = this.camera.matrixWorld.elements;        // column 2 = local +Z (backward)
+      this._fillLight.target.position.set(ship.x - fe[8], ship.y - fe[9], ship.z - fe[10]);
+    } else {
+      var cp = Math.cos(cam.phi), sp = Math.sin(cam.phi);
+      this.camera.position.set(
+        cam.tx + cam.dist * cp * Math.sin(cam.theta),
+        cam.ty + cam.dist * cp * Math.cos(cam.theta),
+        cam.tz + cam.dist * sp
+      );
+      this.camera.up.set(0, 0, 1);
+      this.camera.lookAt(cam.tx, cam.ty, cam.tz);
+      this.camera.updateMatrixWorld(true);
+      this._camPos.copy(this.camera.position);
+      // Camera-riding fill: lights whatever face the user is looking at
+      this._fillLight.position.copy(this.camera.position);
+      this._fillLight.target.position.set(cam.tx, cam.ty, cam.tz);
+    }
     this._vpMat.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this._vpArray.set(this._vpMat.elements);
     // AU per pixel at distance 1 — multiply by a body's camera distance
@@ -2062,7 +2795,10 @@ class ThreeJSRenderer {
     for (var id in this._moons) {
       var m = this._moons[id];
       var pIdx = this._planetIdxByKey[m.data.parent];
-      var pf = pIdx != null ? frame.planets[pIdx] : null;
+      var dIdx = this._dwarfIdxById[m.data.parent];
+      var pf = pIdx != null ? frame.planets[pIdx]
+        : dIdx != null ? frame.dwarfPlanets[dIdx] : null;
+      var pz = pf && pIdx == null ? (pf.z || 0) : 0;      // planets live in the ecliptic plane
       var visible = !!(pf && pf.visible);
       m.group.visible = visible;
       m.orbit.visible = false;
@@ -2070,7 +2806,7 @@ class ThreeJSRenderer {
       if (!visible) { m.screen = null; continue; }
 
       var lp = moonLocalPos(m.data, state.simTime);
-      var mx = pf.x + lp.x, my = pf.y + lp.y, mz = lp.z;
+      var mx = pf.x + lp.x, my = pf.y + lp.y, mz = pz + lp.z;
       m.group.position.set(mx, my, mz);
 
       // NEO-sized min-px dot from afar, true physical radius up close
@@ -2098,15 +2834,19 @@ class ThreeJSRenderer {
       // Screen cache for page hit tests + labels. sep = on-screen distance to
       // the parent's centre (page skips moons buried inside the parent disc).
       var s = this._ws(mx, my, mz);
-      var ps = this._ws(pf.x, pf.y, 0);
+      var ps = this._ws(pf.x, pf.y, pz);
       var sep = (s && ps) ? Math.hypot(s.x - ps.x, s.y - ps.y) : 1e9;
       m.screen = s ? { x: s.x, y: s.y, r: Math.max(3, r / wpp), sep: sep } : null;
 
       // Orbit ring + label only while the camera is inside the parent system
-      var nearParent = this._camDist(pf.x, pf.y, 0) < 1;
-      m.orbit.visible = !!state.showOrbits && nearParent;
-      if (m.orbit.visible) m.orbit.position.set(pf.x, pf.y, 0);
-      m.labelOn = nearParent && !!s && sep > 14;
+      var parentDist = this._camDist(pf.x, pf.y, pz);
+      var nearParent = parentDist < 1;
+      // Small inner moons: ring and label only once the camera is well inside
+      // the system, or Saturn would wear a dozen overlapping names from afar
+      var inSystem = !m.data.minor || parentDist < m.data.a * 40;
+      m.orbit.visible = !!state.showOrbits && nearParent && inSystem;
+      if (m.orbit.visible) m.orbit.position.set(pf.x, pf.y, pz);
+      m.labelOn = nearParent && inSystem && !!s && sep > 14;
     }
   }
 
@@ -2262,7 +3002,8 @@ class ThreeJSRenderer {
     // Hidden while focused: at focus dolly distances the wide translucent
     // ribbon (orange when the selection is risky) slices through the frustum
     // and washes the whole close-up in its color.
-    this.cone.visible = !!(c && c.active && !state.focusTarget);
+    // Same reason in pilot mode: the ship flies right through it.
+    this.cone.visible = !!(c && c.active && !state.focusTarget && !(frame.ship && frame.ship.active));
     if (!this.cone.visible) return;
     var N = Math.min(this._coneN, c.count);
     var pos = this.cone.geometry.attributes.position;
@@ -2334,6 +3075,401 @@ class ThreeJSRenderer {
     if (this._mcPoints) this._mcPoints.visible = active;
   }
 
+  /* ── Magnetosphere (focus mode toggle) ─────────────────────────────────── */
+
+  // frame.mag = { key, kind } names the body whose field is on (key into
+  // MAGNETOSPHERES; kind 'planet' | 'moon'), or key = null. Views are built on
+  // first use and cached; they cross-fade when the focus hops between bodies.
+  _drawMagnetosphere(state, frame, dt) {
+    var mag = frame.mag;
+    var want = mag && mag.key && MAGNETOSPHERES[mag.key] ? mag.key : null;
+    if (!this._magViews) {
+      if (!want) return;
+      this._magViews = {};
+      this._magTime = 0;
+      this._magIdentity = new THREE.Quaternion();
+    }
+    this._magTime += dt;
+    if (want && !this._magViews[want]) {
+      this._magViews[want] = new MagnetosphereView(this.scene, MAGNETOSPHERES[want]);
+      this._magViews[want].kind = mag.kind;
+    }
+    this._magLabel = null;
+    for (var key in this._magViews) {
+      var v = this._magViews[key];
+      var target = key === want ? 1 : 0;
+      v.opacity += (target - v.opacity) * Math.min(1, dt * 4);
+      if (target === 0 && v.opacity < 0.004) v.opacity = 0;
+
+      var pos = null, radius = 0, quat = this._magIdentity, trueAngle = 0, period = 0;
+      if (v.kind === 'planet') {
+        var p = this.planets[this._planetIdxByKey[key]];
+        if (p && p.group.visible) {
+          pos = p.group.position; radius = REAL_RADIUS_AU[key];
+          quat = p.group.quaternion; trueAngle = p.sphere.rotation.z; period = SIDEREAL_DAY[key];
+        }
+      } else {
+        var m = this._moons[key];
+        if (m && m.group.visible) { pos = m.group.position; radius = m.data.r; quat = m.group.quaternion; }
+      }
+      if (!pos) { v.opacity = 0; v.root.visible = false; continue; }
+
+      // Rotation: locked to the real spin while it is slow enough to follow
+      // (always in live mode), otherwise turning at the cap in the true sense
+      var w = period ? (2 * Math.PI / period) * (frame.simRate || 0) : 0;
+      if (Math.abs(w) <= MAG_SPIN_CAP) v.phase = trueAngle;
+      else v.phase += (w > 0 ? 1 : -1) * MAG_SPIN_CAP * dt;
+
+      v.update(pos, radius, quat, v.phase, this._magTime);
+      if (key === want && v.shell) {
+        this._magLabel = { view: v, pos: pos, radius: radius };
+      }
+    }
+  }
+
+  // Two words on the 2D overlay so the shape reads at a glance
+  _drawMagLabels(g) {
+    var ml = this._magLabel;
+    if (!ml || ml.view.opacity < 0.05) return;
+    var def = ml.view.def, p = ml.pos;
+    var L = Math.hypot(p.x, p.y, p.z) || 1;
+    var sx = -p.x / L, sy = -p.y / L, sz = -p.z / L;          // unit vector to the Sun
+    var nose = def.r0 * ml.radius, tail = def.tail * def.r0 * ml.radius * 0.62;
+    var a = this._ws(p.x + sx * nose, p.y + sy * nose, p.z + sz * nose);
+    var b = this._ws(p.x - sx * tail, p.y - sy * tail, p.z - sz * tail);
+    g.save();
+    g.font = '9px "JetBrains Mono", monospace';
+    g.globalAlpha = Math.min(1, ml.view.opacity) * 0.85;
+    g.fillStyle = 'rgba(170, 182, 255, 1)';
+    if (a && a.x > 0 && a.x < this.W && a.y > 0 && a.y < this.H) {
+      g.fillText('MAGNETOPAUSE', a.x + 8, a.y - 6);
+      g.beginPath(); g.arc(a.x, a.y, 2, 0, Math.PI * 2); g.fill();
+    }
+    if (b && b.x > 0 && b.x < this.W && b.y > 0 && b.y < this.H) {
+      g.fillText('MAGNETOTAIL', b.x + 8, b.y - 6);
+    }
+    g.restore();
+  }
+
+  /* ── Pilot mode: the player's ship ─────────────────────────────────────── */
+
+  // The ship lives in its OWN scene with its own camera, drawn after the main
+  // pass with the depth buffer cleared in between. A ~30 m craft cannot share
+  // a world scale or a depth range with planets, and this keeps it the same
+  // size on screen whether it is skimming a 300 m asteroid or leaving Jupiter.
+  // The overlay scene's axes ARE the main camera's local axes, so the key
+  // light is aimed along the true Sun direction: the hull is lit from where
+  // the Sun really is. Ship axes: forward = −Z, up = +Y, right = +X (same as a
+  // camera). Built lazily on the first pilot frame.
+  _buildShip() {
+    var self = this;
+    var scene = new THREE.Scene();
+    var cam = new THREE.PerspectiveCamera(36, this.W / Math.max(1, this.H), 0.05, 80);
+    // Behind and ~18° above the hull, so the payload bay and wing tops show
+    // (dead astern an orbiter is mostly engine bells), and far enough back
+    // that it sits in the lower quarter of the view: the scene is the subject.
+    cam.position.set(0, 3.6, 11.0);
+    cam.lookAt(0, 2.05, 0);
+
+    var sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+    scene.add(sun);
+    scene.add(sun.target);
+    scene.add(new THREE.HemisphereLight(0x9db4dc, 0x10131c, 0.42));
+
+    var root = new THREE.Group();     // attitude relative to the camera (page-solved)
+    var bank = new THREE.Group();     // cosmetic bank/pitch from the turn rates
+    root.add(bank);
+    scene.add(root);
+    // The ship is NASA's Space Shuttle orbiter (loaded below). Everything
+    // built into `proc` is a stand-in that only shows if that file fails.
+    var proc = new THREE.Group();
+    proc.visible = false;
+    bank.add(proc);
+
+    function mat(hex, rough, extra) {
+      var o = { color: self._col(hex), roughness: rough, metalness: 0.18, flatShading: true };
+      if (extra) for (var k in extra) o[k] = extra[k];
+      return new THREE.MeshStandardMaterial(o);
+    }
+    var hullMat   = mat(0xaeb7c9, 0.55);
+    var darkMat   = mat(0x2b3242, 0.65);
+    var accentMat = mat(0x1a6cf6, 0.45, { emissive: this._col(0x1a6cf6), emissiveIntensity: 0.30 });
+    var glassMat  = mat(0x0c1a33, 0.12, { metalness: 0.6, flatShading: false,
+                                          emissive: this._col(0x1c4a8c), emissiveIntensity: 0.55 });
+    function add(geo, m, x, y, z) {
+      var mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(x || 0, y || 0, z || 0);
+      proc.add(mesh);
+      return mesh;
+    }
+    // Flat plate from a 2D outline: outline +y → ship forward, thickness → up
+    function plate(points, depth) {
+      var sh = new THREE.Shape();
+      sh.moveTo(points[0][0], points[0][1]);
+      for (var k = 1; k < points.length; k++) sh.lineTo(points[k][0], points[k][1]);
+      sh.closePath();
+      var g = new THREE.ExtrudeGeometry(sh, { depth: depth, bevelEnabled: false });
+      g.translate(0, 0, -depth / 2);
+      g.rotateX(-Math.PI / 2);
+      return g;
+    }
+
+    // Hull: lathe profile (radius, station) listed tail → nose so faces point out
+    var prof = [[0, -1.60], [0.25, -1.60], [0.31, -1.20], [0.34, -0.60], [0.31, 0.15],
+                [0.24, 0.85], [0.15, 1.40], [0.06, 1.80], [0, 1.95]];
+    var hullGeo = new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 12);
+    hullGeo.rotateX(-Math.PI / 2);
+    hullGeo.scale(1, 0.70, 1);
+    add(hullGeo, hullMat);
+    // Dark tail cap: the chase camera looks straight at the hull's flat rear
+    // end, which otherwise reads as a third, white-hot engine
+    var capGeo = new THREE.CircleGeometry(0.262, 14);
+    capGeo.scale(1, 0.70, 1);
+    add(capGeo, darkMat, 0, 0, 1.603);
+
+    // Canopy + dorsal accent stripe
+    var canopyGeo = new THREE.SphereGeometry(0.2, 14, 10);
+    canopyGeo.scale(0.85, 0.62, 2.1);
+    add(canopyGeo, glassMat, 0, 0.155, -0.78);
+    add(new THREE.BoxGeometry(0.09, 0.03, 1.55), accentMat, 0, 0.232, 0.40);
+
+    // Swept wings (slight anhedral) with accent tips
+    var wingR = [[0.24, 0.45], [1.85, -1.05], [1.85, -1.38], [1.25, -1.30], [0.24, -1.30]];
+    var wingL = wingR.map(function (p) { return [-p[0], p[1]]; });
+    add(plate(wingR, 0.06), hullMat, 0, -0.03, 0).rotation.z = -0.06;
+    add(plate(wingL, 0.06), hullMat, 0, -0.03, 0).rotation.z = 0.06;
+    add(new THREE.BoxGeometry(0.07, 0.08, 0.40), accentMat, 1.86, -0.14, 1.21);
+    add(new THREE.BoxGeometry(0.07, 0.08, 0.40), accentMat, -1.86, -0.14, 1.21);
+
+    // Twin canted tail fins
+    function fin(sign) {
+      var g = plate([[0, -0.70], [0.62, -1.50], [0.62, -1.70], [0, -1.58]], 0.05);
+      g.rotateZ(Math.PI / 2);                  // outline +x → up, thickness → sideways
+      var m = add(g, darkMat, sign * 0.27, 0.10, 0);
+      m.rotation.z = -sign * 0.32;
+    }
+    fin(1); fin(-1);
+
+    // Engines: nacelle + intake cone + glowing nozzle, flame and halo
+    var flames = [], halos = [];
+    var nacelleGeo = new THREE.CylinderGeometry(0.16, 0.19, 1.0, 10);
+    nacelleGeo.rotateX(Math.PI / 2);
+    var intakeGeo = new THREE.ConeGeometry(0.16, 0.36, 10);
+    intakeGeo.rotateX(-Math.PI / 2);
+    var nozzleGeo = new THREE.CircleGeometry(0.135, 14);
+    var flameGeo = new THREE.ConeGeometry(0.125, 1, 10, 1, true);
+    flameGeo.rotateX(Math.PI / 2);
+    flameGeo.translate(0, 0, 0.5);             // base at the nozzle, tip trailing (+Z)
+    var nozzleMat = new THREE.MeshBasicMaterial({ color: this._col(0x9fdcff) });
+    [1, -1].forEach(function (sign) {
+      var x = sign * 0.56;
+      add(nacelleGeo, darkMat, x, -0.05, 1.08);
+      add(intakeGeo, darkMat, x, -0.05, 0.40);
+      add(nozzleGeo, nozzleMat, x, -0.05, 1.585);
+      var flame = add(flameGeo, new THREE.MeshBasicMaterial({
+        color: self._col(0x62b4ff), transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }), x, -0.05, 1.59);
+      flames.push(flame);
+      var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: self._glowTexture, color: self._col(0x7fc8ff),
+        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+      }));
+      halo.position.set(x, -0.05, 1.66);
+      proc.add(halo);
+      halos.push(halo);
+    });
+
+    // Navigation lights, aviation convention: red to port, green to starboard
+    var navs = [];
+    [[-1.9, 0xff3b30], [1.9, 0x30ff6a]].forEach(function (n) {
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: self._glowTexture, color: self._col(n[1]),
+        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+      }));
+      sp.position.set(n[0], -0.14, 1.2);
+      sp.scale.setScalar(0.34);
+      proc.add(sp);
+      navs.push(sp);
+    });
+
+    var sh = this._ship = {
+      scene: scene, cam: cam, sun: sun, root: root, bank: bank,
+      flames: flames, halos: halos, navs: navs,
+      idleFlame: 0.12, idleHalo: 0.45,       // the stand-in's engines idle with a glow
+      bankZ: 0, pitchX: 0, burn: 0, t: 0,
+    };
+    this._shipQ = new THREE.Quaternion();     // inverse camera orientation (scratch)
+    this._shipV = new THREE.Vector3();
+
+    // ── The real hull: NASA Space Shuttle orbiter ──
+    // /assets/models/ship_shuttle.glb is NASA 3D Resources' "Space Shuttle (D)"
+    // set (body, payload bay doors, engine bells) assembled into one file, in
+    // the on-orbit configuration: doors open, radiators out. Nose −Z, up +Y.
+    // The exhaust hangs off the two OMS engines, the ones an orbiter actually
+    // manoeuvres with in space: the three main engines only ran during ascent,
+    // fed by the external tank, so their bells stay dark.
+    var SHIP_SCALE = 2.9;                    // hull length ≈ 4.7 overlay units
+    this._loadModel('ship_shuttle', function (inst) {
+      if (!inst) { proc.visible = true; return; }          // file missing: fly the stand-in
+      var maxAniso = Math.min(4, self.renderer.capabilities.getMaxAnisotropy());
+      var exits = [];
+      inst.traverse(function (o) {
+        if (o.isMesh && o.material && o.material.map) o.material.map.anisotropy = maxAniso;
+        if (o.name === 'oms_exit_port' || o.name === 'oms_exit_stbd') exits.push(o);
+      });
+      var model = new THREE.Group();
+      model.add(inst);
+      model.scale.setScalar(SHIP_SCALE);
+      model.position.y = 0.53;               // fuselage axis on the bank pivot (the fin makes the bounds top-heavy)
+      bank.add(model);
+
+      // Exhaust at each OMS exit plane. The marker's frame is the engine's
+      // (inches, +X toward the nose): turn the plume's +Z to −X and undo the
+      // model's scale so the geometry below keeps its overlay-unit size.
+      var k = 0.36 / (SHIP_SCALE * inst.scale.x);
+      var newFlames = [], newHalos = [];
+      exits.forEach(function (marker) {
+        var holder = new THREE.Group();
+        holder.rotation.y = -Math.PI / 2;
+        holder.scale.setScalar(k);
+        marker.add(holder);
+        var flame = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({
+          color: self._col(0xbfe0ff), transparent: true, opacity: 0.4,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        }));
+        holder.add(flame);
+        newFlames.push(flame);
+        var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: self._glowTexture, color: self._col(0xcfe6ff),
+          blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+        }));
+        halo.position.set(0, 0, 0.1);
+        holder.add(halo);
+        newHalos.push(halo);
+      });
+      bank.remove(proc);
+      sh.flames = newFlames; sh.halos = newHalos; sh.navs = [];
+      sh.idleFlame = 0; sh.idleHalo = 0;     // a real engine is dark when it is not burning
+    });
+  }
+
+  _drawShip(frame, dt) {
+    if (!this._ship) this._buildShip();
+    var sh = this._ship, s = frame.ship;
+    sh.t += dt;
+
+    sh.root.quaternion.set(s.rqx, s.rqy, s.rqz, s.rqw);
+    // Bank into turns and lift the nose with pitch: pure cosmetics, eased
+    var k = Math.min(1, dt * 6);
+    var wantBank = Math.max(-0.6, Math.min(0.6, s.yaw * 0.38));
+    var wantPitch = Math.max(-0.22, Math.min(0.22, s.pitch * 0.12));
+    sh.bankZ += (wantBank - sh.bankZ) * k;
+    sh.pitchX += (wantPitch - sh.pitchX) * k;
+    sh.bank.rotation.set(sh.pitchX, 0, sh.bankZ);
+
+    // Key light from the real Sun direction, expressed in camera space. It
+    // dims with heliocentric distance but never to black (the hull would
+    // vanish beyond Jupiter under a true inverse-square falloff).
+    this._shipQ.copy(this.camera.quaternion).invert();
+    var v = this._shipV.set(-s.x, -s.y, -s.z);
+    var d = v.length() || 1;
+    v.multiplyScalar(1 / d).applyQuaternion(this._shipQ);
+    sh.sun.position.copy(v).multiplyScalar(10);
+    sh.sun.intensity = 0.55 + 1.0 / (1 + 0.35 * Math.sqrt(d));
+
+    // Engines follow the throttle (boost burns longer and brighter)
+    var want = Math.min(1, Math.abs(s.throttle)) * (s.boost > 1 ? 1.6 : 1);
+    sh.burn += (want - sh.burn) * Math.min(1, dt * 5);
+    var flick = 0.92 + 0.08 * Math.sin(sh.t * 41) * Math.sin(sh.t * 17);
+    for (var i = 0; i < sh.flames.length; i++) {
+      sh.flames[i].scale.set(1, 1, Math.max(1e-4, sh.idleFlame + 1.7 * sh.burn * flick));
+      sh.flames[i].material.opacity = 0.18 + 0.42 * Math.min(1, sh.burn);
+      sh.halos[i].scale.setScalar(Math.max(1e-4, sh.idleHalo + 1.15 * sh.burn * flick));
+      sh.halos[i].material.opacity = 0.35 + 0.5 * Math.min(1, sh.burn);
+    }
+    var blink = 0.55 + 0.45 * Math.max(0, Math.sin(sh.t * 2.4));
+    for (var n = 0; n < sh.navs.length; n++) sh.navs[n].material.opacity = blink;
+  }
+
+  // Camera-relative projection in double precision (CSS px). Pilot-mode HUD
+  // marks use this instead of _ws(): the target can be a few km away.
+  _projectRel(x, y, z, out) {
+    var v = this._shipV.set(x - this._camPos.x, y - this._camPos.y, z - this._camPos.z)
+      .applyQuaternion(this._shipQ);
+    var f = (this.H / 2) / Math.tan(FOV_DEG * Math.PI / 360);
+    out.front = v.z < 0;
+    out.cx = v.x; out.cy = v.y; out.depth = -v.z;
+    if (out.front) {
+      out.x = this.W / 2 + (v.x / -v.z) * f;
+      out.y = this.H / 2 - (v.y / -v.z) * f;
+    }
+    out.f = f;
+    return out;
+  }
+
+  _drawShipOverlay(frame, g) {
+    var s = frame.ship, W = this.W, H = this.H, cx = W / 2, cy = H / 2;
+    g.save();
+    // Crosshair: where the nose points
+    g.strokeStyle = 'rgba(200,215,255,0.55)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(cx - 14, cy); g.lineTo(cx - 5, cy);
+    g.moveTo(cx + 5, cy);  g.lineTo(cx + 14, cy);
+    g.moveTo(cx, cy - 14); g.lineTo(cx, cy - 5);
+    g.moveTo(cx, cy + 5);  g.lineTo(cx, cy + 14);
+    g.stroke();
+
+    if (s.hasTarget) {
+      var p = this._projectRel(s.tx, s.ty, s.tz, this._shipProj || (this._shipProj = {}));
+      var col = s.auto ? 'rgba(111,180,255,' : 'rgba(79,143,255,';
+      var pulse = s.auto ? 0.7 + 0.3 * Math.sin(this._ship.t * 5) : 0.9;
+      g.strokeStyle = col + pulse + ')';
+      g.fillStyle = col + '0.95)';
+      g.lineWidth = 1.4;
+      g.font = '10px "JetBrains Mono", monospace';
+      var onScreen = p.front && p.x > 24 && p.x < W - 24 && p.y > 24 && p.y < H - 24;
+      var rpx = p.front && p.depth > 0 ? p.f * s.tr / p.depth : 0;
+      if (onScreen && rpx + 8 > Math.min(W, H) * 0.40) {
+        // The body fills the view: brackets would only clutter it
+      } else if (onScreen) {
+        // Corner brackets hugging the body's apparent disc
+        var b = Math.max(12, Math.min(Math.min(W, H) * 0.42, rpx + 8)), c = Math.max(5, b * 0.3);
+        g.beginPath();
+        for (var qx = -1; qx <= 1; qx += 2) for (var qy = -1; qy <= 1; qy += 2) {
+          g.moveTo(p.x + qx * b, p.y + qy * (b - c));
+          g.lineTo(p.x + qx * b, p.y + qy * b);
+          g.lineTo(p.x + qx * (b - c), p.y + qy * b);
+        }
+        g.stroke();
+        // Centred under the brackets: the map's own label already sits to the
+        // right of the body, and the Sun / catalog asteroids have none
+        // …unless that lands on the hull (lower middle of the view): then above
+        g.textAlign = 'center';
+        var below = p.y + b + 15;
+        var onHull = below > H * 0.60 && Math.abs(p.x - W / 2) < W * 0.24;
+        g.fillText(s.tName + ' · ' + s.tDist, p.x, onHull ? p.y - b - 9 : below);
+      } else {
+        // Off screen (or behind): arrow on a ring pointing the shortest turn
+        var ax = p.cx, ay = p.cy, al = Math.hypot(ax, ay);
+        if (al < 1e-12) { ax = 0; ay = -1; al = 1; }
+        ax /= al; ay /= al;
+        var R = Math.min(W, H) * 0.40;
+        var px = cx + ax * R, py = cy - ay * R, ang = Math.atan2(-ay, ax);
+        g.beginPath();
+        g.moveTo(px + 9 * Math.cos(ang), py + 9 * Math.sin(ang));
+        g.lineTo(px - 7 * Math.cos(ang - 0.6), py - 7 * Math.sin(ang - 0.6));
+        g.lineTo(px - 7 * Math.cos(ang + 0.6), py - 7 * Math.sin(ang + 0.6));
+        g.closePath();
+        g.fill();
+        g.textAlign = ax > 0.3 ? 'right' : ax < -0.3 ? 'left' : 'center';
+        g.fillText(s.tName + ' · ' + s.tDist, px - ax * 16, py + ay * 16 + 3);
+      }
+    }
+    g.restore();
+  }
+
   /* ── Overlay (text, dashed lines, pulse rings) ─────────────────────────── */
 
   _drawOverlay(state, frame) {
@@ -2388,6 +3524,7 @@ class ThreeJSRenderer {
     }
 
     this._drawConjunctions(state, frame, g);
+    this._drawMagLabels(g);
 
     // Jupiter Δv vector
     var jv = frame.jup;
@@ -2411,13 +3548,17 @@ class ThreeJSRenderer {
     // Labels dos 47 NEOs — só no modo radar, não no focus. É um guard INLINE
     // (não um `return`): sair do método aqui também mataria os labels de
     // planeta/lua e os demais elementos do overlay no modo radar.
-    if (!frame.focusMode && frame.neos && frame.cam.dist < 15) {
+    // Pilot mode has no camera-target distance: label only the NEOs within
+    // 2 AU of the ship instead (47 names at once would bury the view).
+    var pilotLabels = !!(frame.ship && frame.ship.active);
+    if (!frame.focusMode && frame.neos && (pilotLabels || frame.cam.dist < 15)) {
       g.save();
       for (var ni = 0; ni < this.neos.length; ni++) {
         // O selecionado/hover ganham label maior logo abaixo; o focado é
         // nomeado pelo HUD de foco — pular para não duplicar.
         if (ni === frame.selIdx || ni === frame.hovIdx || ni === frame.focusNeoIdx) continue;
         var nn = frame.neos[ni];
+        if (pilotLabels && this._camDist(nn.x, nn.y, nn.z || 0) > 2) continue;
         var nsp = this._ws(nn.x, nn.y, nn.z || 0);
         if (!nsp) continue;
         if (nsp.x < 0 || nsp.x > this.W || nsp.y < 0 || nsp.y > this.H) continue;
@@ -2543,7 +3684,8 @@ class ThreeJSRenderer {
     var dt = Math.min(0.1, (now - this._lastNow) / 1000);
     this._lastNow = now;
 
-    this._updateCamera(frame.cam);
+    var piloting = !!(frame.ship && frame.ship.active);
+    this._updateCamera(frame.cam, frame.ship);
     this._drawSun();
     this._drawPlanets(state, frame, dt);
     this._drawMoons(state, frame);
@@ -2553,6 +3695,7 @@ class ThreeJSRenderer {
     this._drawConeMesh(state, frame);
     this._drawMPCAsteroids(state, frame);
     this._drawPromotedObject(state, frame, dt);
+    this._drawMagnetosphere(state, frame, dt);
 
     // Stars live at infinity: copy ONLY the rotation, never the translation
     this.starCamera.quaternion.copy(this.camera.quaternion);
@@ -2562,7 +3705,15 @@ class ThreeJSRenderer {
     this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
 
+    // Pilot mode: the ship is a third pass on a cleared depth buffer
+    if (piloting) {
+      this._drawShip(frame, dt);
+      this.renderer.clearDepth();
+      this.renderer.render(this._ship.scene, this._ship.cam);
+    }
+
     this._drawOverlay(state, frame);
+    if (piloting) this._drawShipOverlay(frame, this.octx);
   }
 }
 
