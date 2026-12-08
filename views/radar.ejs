@@ -2349,7 +2349,11 @@ function renderAlignments() {
     </div>
   `).join('');
   list.querySelectorAll('[data-simday]').forEach(btn=>{
-    btn.addEventListener('click',()=>{ state.simTime=parseFloat(btn.dataset.simday); });
+    btn.addEventListener('click',()=>{
+      // Live mode pins the clock to now on every frame, so leave it first
+      if(!state.playing) _handleLive();
+      state.simTime=parseFloat(btn.dataset.simday);
+    });
     // Hover colour, bound here because the CSP blocks inline on* attributes
     btn.addEventListener('mouseover',()=>{ btn.style.color='var(--ink)'; });
     btn.addEventListener('mouseout',()=>{ btn.style.color='var(--ink-3)'; });
