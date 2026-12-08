@@ -2345,11 +2345,14 @@ function renderAlignments() {
     <div style="padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,0.01);">
       <div style="font-family:var(--font-display);font-weight:500;font-size:13px;margin-bottom:4px;">${al.bodies.join(' ↔ ')}</div>
       <div style="font-family:var(--font-mono);font-size:10px;color:var(--ink-3);">${al.date} · ${al.minSeparation}° sep${al.type==='triple'?' · triple':''}</div>
-      <button data-simday="${al.simDay}" style="margin-top:8px;padding:3px 10px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink-3);font-family:var(--font-mono);font-size:10px;cursor:pointer;transition:all 160ms;" onmouseover="this.style.color='var(--ink)'" onmouseout="this.style.color='var(--ink-3)'">Jump →</button>
+      <button data-simday="${al.simDay}" style="margin-top:8px;padding:3px 10px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink-3);font-family:var(--font-mono);font-size:10px;cursor:pointer;transition:all 160ms;">Jump →</button>
     </div>
   `).join('');
   list.querySelectorAll('[data-simday]').forEach(btn=>{
     btn.addEventListener('click',()=>{ state.simTime=parseFloat(btn.dataset.simday); });
+    // Hover colour, bound here because the CSP blocks inline on* attributes
+    btn.addEventListener('mouseover',()=>{ btn.style.color='var(--ink)'; });
+    btn.addEventListener('mouseout',()=>{ btn.style.color='var(--ink-3)'; });
   });
 }
 
