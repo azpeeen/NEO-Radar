@@ -196,8 +196,8 @@ var MOONS = [
   { id:'charon',    parent:'pluto',   a:_km(19596),  T:6.3872,   i:0.0,  r:_km(606),                   name:'Charon',  tidal:true },
 ];
 
-// Moons with no equirect map in public/assets/textures: skip the id.jpg
-// request (it would only 404) and keep the flat color.
+// No <id>.jpg for these moons: skip the request (it would only 404).
+// Charon, Epimetheus and Phoebe have maps under other names, not wired up yet.
 var MOON_NO_TEX = {
   amalthea: 1, thebe: 1, pan: 1, daphnis: 1, atlas: 1, prometheus: 1, pandora: 1,
   epimetheus: 1, janus: 1, telesto: 1, calypso: 1, helene: 1, hyperion: 1, phoebe: 1,
