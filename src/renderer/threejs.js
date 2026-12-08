@@ -196,6 +196,14 @@ var MOONS = [
   { id:'charon',    parent:'pluto',   a:_km(19596),  T:6.3872,   i:0.0,  r:_km(606),                   name:'Charon',  tidal:true },
 ];
 
+// Moons with no equirect map in public/assets/textures: skip the id.jpg
+// request (it would only 404) and keep the flat color.
+var MOON_NO_TEX = {
+  amalthea: 1, thebe: 1, pan: 1, daphnis: 1, atlas: 1, prometheus: 1, pandora: 1,
+  epimetheus: 1, janus: 1, telesto: 1, calypso: 1, helene: 1, hyperion: 1, phoebe: 1,
+  larissa: 1, proteus: 1, charon: 1,
+};
+
 var MOONS_BY_ID = {};
 for (var _mn = 0; _mn < MOONS.length; _mn++) MOONS_BY_ID[MOONS[_mn].id] = MOONS[_mn];
 
@@ -2159,6 +2167,7 @@ class ThreeJSRenderer {
 
     Object.keys(this._moons).forEach(function (id) {
       var m = self._moons[id];
+      if (MOON_NO_TEX[id]) return;
       load(id + '.jpg', function (tex) {
         m.mesh.material.map = tex;
         m.mesh.material.color.set(0xffffff);
@@ -2615,7 +2624,7 @@ class ThreeJSRenderer {
         // id.jpg is already requested for the sphere — same URL, so the
         // browser serves it from cache (the manifest textures are the multi-
         // MB enhanced-color scans; the equirect id.jpg reads the same here).
-        self._applyManifestMaterial(inst, self._textureBase + id + '.jpg',
+        self._applyManifestMaterial(inst, MOON_NO_TEX[id] ? null : self._textureBase + id + '.jpg',
           MOON_FALLBACK[id] != null ? MOON_FALLBACK[id] : 0x999999);
         m.model = inst;
         m.group.add(inst);
