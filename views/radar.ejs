@@ -3117,6 +3117,13 @@ function enterPilot() {
   var startTg = state.focusTarget
     ? Object.assign({}, state.focusTarget)
     : { type: 'planet', idx: PLANETS.findIndex(function (p) { return p.key === 'earth'; }) };
+  // The camera to come back to on exit. With a focus active, state.cam is the
+  // close-up of that object (a point in space, far smaller than a planet), so
+  // we take the view the user had before focusing, and fall back to the whole
+  // system if there is none. Must be read before exitFocusSilent() clears it.
+  var camBase = state.focusTarget
+    ? (state._camBeforeFocus || { tx: 0, ty: 0, tz: 0, dist: 7, theta: state.cam.theta, phi: state.cam.phi })
+    : state.cam;
   if (state.focusTarget) exitFocusSilent();
   closeMPCDossier();
   if (!_pilotV) {
@@ -3126,7 +3133,7 @@ function enterPilot() {
     P.bodies = _pilotBuildBodies();
     _pilotBuildChips();
   }
-  state._camBeforePilot = Object.assign({}, state.cam);
+  state._camBeforePilot = Object.assign({}, camBase);
   P.active = true;
   _pilotKeys = {}; _pilotDrag = null;
   P.yawRate = P.pitchRate = P.rollRate = P.dragYaw = P.dragPitch = P.visYaw = P.visPitch = 0;
