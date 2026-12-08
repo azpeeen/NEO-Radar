@@ -388,6 +388,19 @@ function moonOrbitPoint(data, angle, out) {
   return out;
 }
 
+// Spin (rad) about a tidally locked moon's pole that turns its longitude 0 (the
+// centre of its map) toward the parent. It comes from the actual moon-to-parent
+// vector in the parent's equatorial frame (the frame of the moon's group), so
+// retrograde, inclined or eccentric orbits need no special case. Synchronous
+// rotation, with no libration in longitude. `local` is the moon's position
+// relative to the parent, in scene axes.
+function moonSpinAngle(data, local) {
+  var tilt = moonPlaneTilt(data);
+  // Undo the tilt about scene Y that moonOrbitPoint applies
+  var x = local.x * Math.cos(tilt) - local.z * Math.sin(tilt);
+  return Math.atan2(-local.y, -x);
+}
+
 /* ── Seeded PRNG + string hash (deterministic asteroid shapes) ───────────── */
 
 function _mulberry32(a) {
@@ -2822,13 +2835,13 @@ class ThreeJSRenderer {
       }
       m.group.scale.setScalar(r);
 
-      // Tidally locked: the same face keeps pointing at the parent.
-      // Math.PI − angle turns the texture near side toward the planet.
-      // GLB shape models spin about +Z (their native spin axis — no sphere
-      // pole bake), so the same lock angle goes on rotation.z there.
+      // Tidally locked: the same face keeps pointing at the parent. The sphere
+      // spins about its baked pole (rotation.y) and GLB shape models about
+      // their native +Z (rotation.z), by the same angle.
       if (m.data.tidal) {
-        m.mesh.rotation.y = Math.PI - lp.angle;
-        if (m.model) m.model.rotation.z = Math.PI - lp.angle;
+        var spin = moonSpinAngle(m.data, lp);
+        m.mesh.rotation.y = spin;
+        if (m.model) m.model.rotation.z = spin;
       }
 
       // Screen cache for page hit tests + labels. sep = on-screen distance to
