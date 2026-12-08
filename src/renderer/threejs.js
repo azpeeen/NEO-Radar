@@ -196,12 +196,18 @@ var MOONS = [
   { id:'charon',    parent:'pluto',   a:_km(19596),  T:6.3872,   i:0.0,  r:_km(606),                   name:'Charon',  tidal:true },
 ];
 
-// No <id>.jpg for these moons: skip the request (it would only 404).
-// Charon, Epimetheus and Phoebe have maps under other names, not wired up yet.
+// Moon maps are <id>.jpg unless listed in one of the two tables below.
+// Maps that live under another file name. Charon points at a 4096 px copy: the
+// 12693 px original would take about 300 MB of video memory.
+var MOON_TEX_FILE = {
+  epimetheus: 'epimetheus_stooke.jpg',
+  phoebe: 'phoebe_grayscale.jpg',
+  charon: 'charon_grayscale_2017_4k.jpg',
+};
+// No map at all: skip the request (it would only 404) and keep the flat color.
 var MOON_NO_TEX = {
   amalthea: 1, thebe: 1, pan: 1, daphnis: 1, atlas: 1, prometheus: 1, pandora: 1,
-  epimetheus: 1, janus: 1, telesto: 1, calypso: 1, helene: 1, hyperion: 1, phoebe: 1,
-  larissa: 1, proteus: 1, charon: 1,
+  janus: 1, telesto: 1, calypso: 1, helene: 1, hyperion: 1, larissa: 1, proteus: 1,
 };
 
 var MOONS_BY_ID = {};
@@ -2168,7 +2174,7 @@ class ThreeJSRenderer {
     Object.keys(this._moons).forEach(function (id) {
       var m = self._moons[id];
       if (MOON_NO_TEX[id]) return;
-      load(id + '.jpg', function (tex) {
+      load(MOON_TEX_FILE[id] || id + '.jpg', function (tex) {
         m.mesh.material.map = tex;
         m.mesh.material.color.set(0xffffff);
         m.mesh.material.needsUpdate = true;
@@ -2621,10 +2627,10 @@ class ThreeJSRenderer {
       self._loadModel(entry.slug, function (inst) {
         if (!inst || m.model) return;
         self._ensureSphericalUVs(inst);
-        // id.jpg is already requested for the sphere — same URL, so the
-        // browser serves it from cache (the manifest textures are the multi-
-        // MB enhanced-color scans; the equirect id.jpg reads the same here).
-        self._applyManifestMaterial(inst, MOON_NO_TEX[id] ? null : self._textureBase + id + '.jpg',
+        // Same file the sphere already requested, so the browser serves it from
+        // cache (the manifest textures are the multi-MB scans, not used here).
+        var texFile = MOON_TEX_FILE[id] || id + '.jpg';
+        self._applyManifestMaterial(inst, MOON_NO_TEX[id] ? null : self._textureBase + texFile,
           MOON_FALLBACK[id] != null ? MOON_FALLBACK[id] : 0x999999);
         m.model = inst;
         m.group.add(inst);
