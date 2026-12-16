@@ -3,8 +3,13 @@
 const { Router } = require('express');
 const { getCatalog, getById } = require('../src/data/catalog');
 const { G, BODIES } = require('../src/physics/bodies');
+const SBDB = require('../src/data/sbdb_moid.json');
 
 const router = Router();
+
+// Show JPL's published MOID alongside ours once they differ by more than this.
+const SBDB_NOTE_THRESHOLD = 0.10;
+const AU_KM_SBDB = 149597870.7;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -83,10 +88,22 @@ function keplerAt(el, mu, dt) {
   return [0, 1, 2].map((k) => el.P[k] * x + el.Q[k] * y);
 }
 
-router.get('/:id?', (req, res) => {
+// Accept either the numeric MPC id or a name slug, ignoring case and
+// punctuation: 99942, apophis, 2023-bu and kamooalewa all resolve. Anything
+// that matches nothing falls through to the site 404 rather than silently
+// rendering the first object in the catalogue.
+const slugKey = (v) => String(v).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function resolveNeo(catalog, raw) {
+  const key = slugKey(raw);
+  if (!key) return null;
+  return catalog.find((n) => slugKey(n.id) === key || slugKey(n.name) === key) || null;
+}
+
+router.get('/:id?', (req, res, next) => {
   const catalog = getCatalog();
-  const id  = req.params.id || '99942';
-  const neo = getById(id) || catalog[0];
+  const neo = req.params.id ? resolveNeo(catalog, req.params.id) : getById('99942');
+  if (!neo) return next();
   let perturbData = perturbCache.get(neo.id) || null;
   if (!perturbData) {
     try {
@@ -96,6 +113,24 @@ router.get('/:id?', (req, res) => {
       console.warn(`[asteroid] perturbation diff failed for ${neo.id}:`, err.message);
     }
   }
+  // JPL's published Earth MOID for this object, at JPL's own solution epoch.
+  // Our moid_au is computed for today, so for near-tangent orbits the two
+  // legitimately differ: MOID drifts as the node and apse precess. Surface the
+  // published value whenever the gap is material.
+  const sb = SBDB.objects[neo.id] || null;
+  let sbdbMoid = null;
+  if (sb) {
+    const relDiff = Math.abs(neo.moid_au - sb.moid_au) / sb.moid_au;
+    if (relDiff >= SBDB_NOTE_THRESHOLD) {
+      sbdbMoid = {
+        moid_au:  sb.moid_au,
+        moid_km:  Math.round(sb.moid_au * AU_KM_SBDB),
+        epoch_jd: sb.epoch_jd,
+        epochISO: new Date((sb.epoch_jd - 2440587.5) * 864e5).toISOString().slice(0, 10),
+      };
+    }
+  }
+
   res.render('asteroid', {
     page:        'asteroid',
     title:       `${neo.name} · Asteroid Dossier — NEO Radar`,
@@ -103,6 +138,7 @@ router.get('/:id?', (req, res) => {
     neos:        catalog,
     perturbData,
     jplData:     { epochJD: neo.epochJD, source: 'MPC_DE421' },
+    sbdbMoid,
     seedSource:  'MPC_DE421',
   });
 });

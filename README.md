@@ -191,10 +191,10 @@ Open source and free to use, modify, and learn from.
 | Runtime | Node.js 20+ | Server |
 | Framework | Express 4 | Routing, middleware |
 | Views | EJS | Server-side templating |
-| Physics | Vanilla JS (`src/physics/`) | Kepler, RK4, uncertainty — zero DOM deps |
-| Renderer | Canvas 2D (`src/renderer/`) | Heliocentric canvas — zero physics deps |
+| Physics | Vanilla JS (`src/physics/`) | Kepler, Bulirsch-Stoer N-body, MOID, zero DOM deps |
+| Renderer | Three.js (`src/renderer/`) | WebGL solar system, zero physics deps |
 | Cache | SQLite (`better-sqlite3`) | Ephemeris cache, 14h TTL |
-| Data | NASA NeoWs + JPL Horizons | Catalog metadata + precision ephemeris |
+| Data | JPL DE421, MPC, JPL Horizons, NASA NeoWs | Planet ephemeris, orbits, validation, live feed |
 | Security | Helmet | CSP, security headers |
 | Deploy | — | — |
 

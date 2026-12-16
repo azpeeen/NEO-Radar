@@ -39,8 +39,8 @@ function earthOrbit() {
   const day = Math.floor(Date.now() / 864e5);
   if (_earthCache && _earthDay === day) return _earthCache;
   const t = (Date.now() + 69184) / 864e5 + 2440587.5 - 2451545;
-  const { r, v } = helioState('emb', t);
-  const mu = GM_SUN_AU_D * (1 + 3.04e-6);
+  const { r, v } = helioState('earth', t);
+  const mu = GM_SUN_AU_D * (1 + 3.0035e-6);
   const rm = Math.hypot(...r), v2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2;
   const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], hm = Math.hypot(...h);
   const rv = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
