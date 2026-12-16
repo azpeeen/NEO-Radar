@@ -167,6 +167,24 @@ const router = Router();
 
 // ── GET /api/asteroids/bulk ───────────────────────────────────────────────────
 // Query params: limit (default 2000, max 50000), offset, min_a, max_a, max_H
+// The 47 tracked objects already fly on their N-body trajectories: leave their
+// MPC copies out of the dot cloud, or each would be drawn twice
+let _trackedNames = null;
+function trackedNames() {
+  if (_trackedNames) return _trackedNames;
+  const { NEAS } = require('../src/data/objects');
+  _trackedNames = new Set();
+  for (const o of NEAS) {
+    _trackedNames.add(/^\d+$/.test(o.id) ? '(' + o.id + ')' : o.mpc);
+  }
+  return _trackedNames;
+}
+function isTracked(row) {
+  const nm = String(row.name || '');
+  const m = nm.match(/^\(\d+\)/);
+  return trackedNames().has(m ? m[0] : nm.trim());
+}
+
 router.get('/asteroids/bulk', (req, res) => {
   const limit  = Math.min(50000, Math.max(1, parseInt(req.query.limit,  10) || 2000));
   const offset = Math.max(0,               parseInt(req.query.offset, 10) || 0);
@@ -190,7 +208,7 @@ router.get('/asteroids/bulk', (req, res) => {
       const asteroids = db.prepare(
         `SELECT designation, name, H, a, e, i, M, w, node, epoch_jd
          FROM asteroids_mpc ${where} LIMIT ? OFFSET ?`
-      ).all(...filterParams, limit, offset);
+      ).all(...filterParams, limit, offset).filter((r) => !isTracked(r));
       return res.json({ total, returned: asteroids.length, asteroids });
     } catch (err) {
       return res.status(500).json({ error: err.message });
@@ -209,7 +227,7 @@ router.get('/asteroids/bulk', (req, res) => {
   if (max_H !== null && !isNaN(max_H)) filtered = filtered.filter(a => a.H <= max_H);
 
   const total     = filtered.length;
-  const asteroids = filtered.slice(offset, offset + limit);
+  const asteroids = filtered.slice(offset, offset + limit).filter((r) => !isTracked(r));
   return res.json({ total, returned: asteroids.length, asteroids });
 });
 
@@ -303,6 +321,69 @@ function validateKofiPayload(payload) {
   return { name, amount, currency: payload.currency, message, kofi_id: kofiId };
 }
 
+// ── Solar wind upstream of Earth (for the magnetic field view) ──────────────
+// NOAA SWPC real-time solar wind (DSCOVR, ACE as backup) at L1, 5-min values.
+// The magnetosphere model sizes Earth's magnetopause with the measured
+// pressure and IMF instead of the climatology. Cached for 5 minutes; any
+// failure answers 503 and the page keeps the climatological wind.
+const SWPC_PLASMA = 'https://services.swpc.noaa.gov/products/solar-wind/plasma-5-minute.json';
+const SWPC_MAG    = 'https://services.swpc.noaa.gov/products/solar-wind/mag-5-minute.json';
+const SW_TTL = 5 * 60 * 1000;
+let _swCache = null;
+
+function getJSON(url) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { timeout: 8000, headers: { 'User-Agent': 'NEO-Radar (magnetosphere view)' } }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); reject(new Error('HTTP ' + res.statusCode)); return; }
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', c => { body += c; if (body.length > 2e6) req.destroy(new Error('too large')); });
+      res.on('end', () => { try { resolve(JSON.parse(body)); } catch (e) { reject(e); } });
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+
+// Latest row whose listed columns are all numbers: { time, values... } or null
+function latestRow(table, cols) {
+  if (!Array.isArray(table) || table.length < 2) return null;
+  const head = table[0], idx = cols.map(c => head.indexOf(c));
+  if (idx.some(i => i < 0)) return null;
+  for (let r = table.length - 1; r >= 1; r--) {
+    const row = table[r], vals = idx.map(i => parseFloat(row[i]));
+    if (vals.every(Number.isFinite)) return { time: row[head.indexOf('time_tag')], vals };
+  }
+  return null;
+}
+
+/** Parse SWPC plasma + mag tables into the shape the page wants (exported for tests). */
+function parseSolarWind(plasma, mag) {
+  const p = latestRow(plasma, ['density', 'speed', 'temperature']);
+  const m = latestRow(mag, ['bx_gsm', 'by_gsm', 'bz_gsm']);
+  if (!p || !(p.vals[0] > 0) || !(p.vals[1] > 100)) return null;
+  const iso = (t) => (t ? String(t).replace(' ', 'T').replace(/(\.\d+)?$/, 'Z') : null);
+  return {
+    time: iso(p.time), n: p.vals[0], v: p.vals[1], T: p.vals[2],
+    Bgsm: m ? m.vals : null, magTime: m ? iso(m.time) : null,
+    source: 'NOAA SWPC real-time solar wind (DSCOVR/ACE, L1)',
+  };
+}
+
+router.get('/solarwind', async (req, res) => {
+  if (_swCache && Date.now() - _swCache.ts < SW_TTL) return res.json(_swCache.data);
+  try {
+    const [plasma, mag] = await Promise.all([getJSON(SWPC_PLASMA), getJSON(SWPC_MAG).catch(() => null)]);
+    const data = parseSolarWind(plasma, mag);
+    if (!data) throw new Error('no valid solar wind rows');
+    _swCache = { ts: Date.now(), data };
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json(data);
+  } catch (e) {
+    res.status(503).json({ error: 'solar wind unavailable', detail: e.message });
+  }
+});
+
 const webhookLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 20,
@@ -337,3 +418,4 @@ router.post(
 );
 
 module.exports = router;
+module.exports.parseSolarWind = parseSolarWind;

@@ -15,14 +15,17 @@ const { planetPositions } = require('./ephemeris');
 const SIM_EPOCH_J2000 = 9643;
 
 const NAME_TO_KEY = {
+  Mercury: 'mercury',
+  Venus:   'venus',
   Earth:   'earth',
+  Mars:    'mars',
   Jupiter: 'jupiter',
   Saturn:  'saturn',
   Uranus:  'uranus',
   Neptune: 'neptune',
 };
 
-const ALL_PLANET_NAMES = ['Earth', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
+const ALL_PLANET_NAMES = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'];
 
 function angularSep(r1, r2) {
   const dot = r1[0]*r2[0] + r1[1]*r2[1] + r1[2]*r2[2];
@@ -127,15 +130,10 @@ function findNextAlignment(startJ2000Day, bodyNames, threshold = 10, maxDays = 3
  * @returns {Array<{bodies,date,j2000Day,simDay,minSeparation,type}>}
  */
 function findUpcomingAlignments(startJ2000Day, numDays = 365, threshold = 15) {
-  const PAIRS = [
-    ['Earth',   'Jupiter'],
-    ['Earth',   'Saturn'],
-    ['Jupiter', 'Saturn'],
-    ['Jupiter', 'Uranus'],
-    ['Saturn',  'Uranus'],
-    ['Jupiter', 'Neptune'],
-    ['Uranus',  'Neptune'],
-  ];
+  // Every pair of planets (heliocentric conjunctions), plus two classic triples
+  const PAIRS = [];
+  for (let i = 0; i < ALL_PLANET_NAMES.length; i++)
+    for (let j = i + 1; j < ALL_PLANET_NAMES.length; j++) PAIRS.push([ALL_PLANET_NAMES[i], ALL_PLANET_NAMES[j]]);
 
   const TRIPLES = [
     ['Jupiter', 'Saturn', 'Uranus'],
@@ -143,6 +141,10 @@ function findUpcomingAlignments(startJ2000Day, numDays = 365, threshold = 15) {
   ];
 
   const results = [];
+  // One ephemeris evaluation per day, shared by every pair
+  const day = [];
+  for (let d = 0; d < numDays; d++) day.push(planetPositions(startJ2000Day + d));
+  const planetPositionsCached = (t) => day[Math.round(t - startJ2000Day)];
 
   for (const pair of PAIRS) {
     let inConj = false;
@@ -151,7 +153,7 @@ function findUpcomingAlignments(startJ2000Day, numDays = 365, threshold = 15) {
 
     for (let d = 0; d < numDays; d++) {
       const t   = startJ2000Day + d;
-      const pos = planetPositions(t);
+      const pos = planetPositionsCached(t);
       const p1  = pos[NAME_TO_KEY[pair[0]]];
       const p2  = pos[NAME_TO_KEY[pair[1]]];
       if (!p1 || !p2) break;
@@ -190,7 +192,7 @@ function findUpcomingAlignments(startJ2000Day, numDays = 365, threshold = 15) {
   for (const triple of TRIPLES) {
     for (let d = 0; d < numDays; d++) {
       const t   = startJ2000Day + d;
-      const pos = planetPositions(t);
+      const pos = planetPositionsCached(t);
       const pts = triple.map(name => pos[NAME_TO_KEY[name]]);
       if (pts.some(p => !p)) break;
 

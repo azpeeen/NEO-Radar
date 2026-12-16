@@ -19,23 +19,26 @@ const { solveKepler, trueAnomaly } = require('./kepler');
 
 const DAYS_PER_YEAR = 365.25;
 
-// G = 4π² in AU³ M☉⁻¹ yr⁻², converted to days
-const G = (4 * Math.PI * Math.PI) / (DAYS_PER_YEAR * DAYS_PER_YEAR);
+// G in AU³ M☉⁻¹ day⁻²: the square of the Gaussian gravitational constant
+// k = 0.01720209895 (IAU), i.e. GM☉ exactly as JPL's ephemerides use it.
+// (4π²/365.25² is 0.005 % larger and makes orbits run ~0.08° a decade fast.)
+const G = 0.01720209895 * 0.01720209895;
 
 /**
- * Gravitational bodies included in N-body integration.
- * Masses in solar masses. Sun+Earth+Jupiter+Saturn cover >99.6% of cumulative Δv
- * for 50-year propagation of typical NEO orbits.
- * Uranus and Neptune are included for visual completeness;
- * their combined gravitational Δv contribution is < 0.1% over 50yr for typical NEOs.
+ * Gravitational bodies in the N-body integration: the Sun, the eight planets
+ * and the Moon. Masses in solar masses, from the JPL DE421 GM values.
  */
 const BODIES = {
-  sun:     { name: 'Sun',     mass: 1.0,          color: '#f5c542' },
-  earth:   { name: 'Earth',   mass: 3.00e-6,      color: '#1a6cf6' },
-  jupiter: { name: 'Jupiter', mass: 9.55e-4,      color: '#d8a26a' },
-  saturn:  { name: 'Saturn',  mass: 2.86e-4,      color: '#c9b079' },
-  uranus:  { name: 'Uranus',  mass: 4.366e-5,     color: '#7de8e8' },
-  neptune: { name: 'Neptune', mass: 5.151e-5,     color: '#4b6eff' },
+  sun:     { name: 'Sun',     mass: 1.0,               color: '#f5c542' },
+  mercury: { name: 'Mercury', mass: 1.6601141530543e-7, color: '#b5b5b5' },
+  venus:   { name: 'Venus',   mass: 2.4478382877847e-6, color: '#e8cda0' },
+  earth:   { name: 'Earth',   mass: 3.0034896149157e-6, color: '#1a6cf6' },
+  moon:    { name: 'Moon',    mass: 3.6942989e-8,       color: '#cccccc' },
+  mars:    { name: 'Mars',    mass: 3.2271514450538e-7, color: '#e07050' },
+  jupiter: { name: 'Jupiter', mass: 9.5479191521e-4,    color: '#d8a26a' },
+  saturn:  { name: 'Saturn',  mass: 2.8588567098e-4,    color: '#c9b079' },
+  uranus:  { name: 'Uranus',  mass: 4.366244043e-5,     color: '#7de8e8' },
+  neptune: { name: 'Neptune', mass: 5.151384939e-5,     color: '#4b6eff' },
 };
 
 const DEG2RAD = Math.PI / 180;

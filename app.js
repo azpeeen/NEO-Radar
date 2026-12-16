@@ -42,6 +42,7 @@ const crypto = require('crypto');
 const fs     = require('fs');
 const ASSET_FILES = {
   '/js/renderer3d.js': path.join(__dirname, 'src', 'renderer', 'threejs.js'),
+  '/js/magphysics.js': path.join(__dirname, 'src', 'physics', 'magnetosphere.js'),
 };
 const _assetCache = new Map();
 app.locals.asset = function asset(url) {
@@ -154,6 +155,11 @@ app.use(express.static(path.join(__dirname, 'public'), {
 // code stays in the renderer layer) but is served as a classic script here.
 app.get('/js/renderer3d.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'renderer', 'threejs.js'));
+});
+// Magnetic-field physics (pure module, UMD): the page loads it for orientation
+// and HUD numbers, the field-line worker (public/js/magworker.js) imports it
+app.get('/js/magphysics.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'physics', 'magnetosphere.js'));
 });
 
 app.use('/',            require('./routes/index'));

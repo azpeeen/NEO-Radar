@@ -693,7 +693,7 @@
     </button>
     <div class="right">
       <span class="live-dot">Live Data</span>
-      <span class="jpl-badge subtle">Data · JPL Horizons</span>
+      <span class="jpl-badge subtle">Data · MPC · JPL DE421</span>
     </div>
   </div>
 
@@ -706,7 +706,7 @@
     <div class="canvas-overlay corner-overlay" style="top:0;right:0;text-align:right;">
       <div id="hud-tracking-line">TRACKING · <span class="v" id="hud-count"><%= neos.length %> HIGH-FIDELITY</span></div>
       <div id="hud-catalog-line" style="margin-top:2px;display:none;">CATALOG · <span class="v" id="hud-catalog-count">—</span></div>
-      <div style="margin-top:4px;">PERTURBERS · <span class="v" id="pert-val">Sun · Jupiter · Saturn · Uranus · Neptune</span></div>
+      <div style="margin-top:4px;">PERTURBERS · <span class="v" id="pert-val">Sun · 8 planets · Moon · Pluto</span></div>
       <div id="hud-promoted-line" style="margin-top:4px;display:none;" class="hud-promoted">PROMOTED · <span id="hud-promoted-name">—</span> · N-BODY ACTIVE</div>
     </div>
     <div class="legend">
@@ -779,20 +779,17 @@
         <section class="fh-rule"></section>
         <button class="fh-toggle" id="fh-mag-btn" type="button" aria-pressed="false"><span class="kbd-esc">M</span>MAGNETIC FIELD<span class="fh-sw" id="fh-mag-sw">OFF</span></button>
         <section class="fh-mag-info" id="fh-mag-info" hidden>
-          <section id="fh-mag-rows">
-            <section class="fh-kv"><span class="k" id="fh-mag-k1">MAGNETOPAUSE</span><span class="v" id="fh-mag-v1">—</span></section>
-            <section class="fh-kv" id="fh-mag-r2"><span class="k">VARIES</span><span class="v" id="fh-mag-v2">—</span></section>
-            <section class="fh-kv"><span class="k">DIPOLE TILT</span><span class="v" id="fh-mag-v3">—</span></section>
-            <section class="fh-kv"><span class="k">EQUATOR FIELD</span><span class="v" id="fh-mag-v4">—</span></section>
-            <section class="fh-kv" id="fh-mag-r5"><span class="k">POLARITY</span><span class="v" id="fh-mag-v5">—</span></section>
-          </section>
+          <section id="fh-mag-rows"></section>
           <p class="fh-note" id="fh-mag-note"></p>
           <p class="fh-note caps" id="fh-mag-tail"></p>
           <section class="fh-legend" id="fh-mag-legend">
-            <span><i style="background:#58d0ff"></i>FIELD LINES</span>
+            <span><i style="background:#5cd4ff"></i>CLOSED FIELD</span>
+            <span><i style="background:#cc8fff"></i>OPEN FIELD</span>
+            <span id="fh-mag-lg-ft"><i style="background:#9dff7a"></i>MOON FLUX TUBE</span>
+            <span id="fh-mag-lg-mp"><i style="background:#8c9bff"></i>MAGNETOPAUSE</span>
+            <span id="fh-mag-lg-bs"><i style="background:#ffb37a"></i>BOW SHOCK</span>
             <span><i style="background:#ffc857"></i>MAGNETIC AXIS</span>
             <span><i style="background:#e6ecff;opacity:.55"></i>SPIN AXIS</span>
-            <span id="fh-mag-lg-mp"><i style="background:#8c9bff"></i>MAGNETOPAUSE</span>
           </section>
         </section>
       </section>
@@ -951,7 +948,7 @@
     </div>
 
     <div class="sb-section sel-card" id="sel-card">
-      <div class="sb-h"><span>Selected Object</span><span class="jpl-badge subtle" style="padding:4px 9px;font-size:9px;">Data · JPL Horizons</span></div>
+      <div class="sb-h"><span>Selected Object</span><span class="jpl-badge subtle" style="padding:4px 9px;font-size:9px;">MPC · DE421 N-body</span></div>
       <div class="title-row">
         <div>
           <div class="name" id="sel-name">Apophis</div>
@@ -960,9 +957,9 @@
         <span class="risk caution" id="sel-risk">Caution</span>
       </div>
       <div class="approach">
-        <div class="top">Next Close Approach</div>
-        <div class="figure" id="sel-figure">31,800<small>km</small></div>
-        <div class="sub" id="sel-sub">2029·04·13 — 0.083 LD — Δv 7.42 km/s</div>
+        <div class="top" id="sel-top">Next Close Approach</div>
+        <div class="figure" id="sel-figure">—<small>km</small></div>
+        <div class="sub" id="sel-sub">—</div>
       </div>
       <div class="elements">
         <div class="cell"><div class="k">Semi-major</div><div class="v" id="el-a">0.922 <small>AU</small></div></div>
@@ -1010,8 +1007,7 @@
         <input id="dt-slider" type="range" min="0" max="100" value="50" />
         <div class="ticks"><span>0.001 d</span><span>0.1 d</span><span>10 d</span><span>1 yr</span></div>
       </div>
-      <div class="control"><div class="label"><span class="t">Jupiter Perturbation</span><span class="d">Enable outer-planet gravity</span></div><div class="toggle on" id="tg-jup"></div></div>
-      <div class="control"><div class="label"><span class="t">Saturn Perturbation</span><span class="d">Δv contribution &lt; 0.4 %</span></div><div class="toggle on" id="tg-sat"></div></div>
+      <div class="control"><div class="label"><span class="t">Jupiter Pull</span><span class="d">Direction of its perturbing acceleration</span></div><div class="toggle on" id="tg-jup"></div></div>
       <div class="control"><div class="label"><span class="t">Uncertainty Cone</span><span class="d">Widens near gravitational keyholes</span></div><div class="toggle on" id="tg-unc"></div></div>
       <div class="control"><div class="label"><span class="t">Orbit Trails</span><span class="d">Persistent path history</span></div><div class="toggle on" id="tg-trail"></div></div>
       <div class="control"><div class="label"><span class="t">All Planets</span><span class="d">Show/hide planet layer</span></div><div class="toggle on" id="tg-planets"></div></div>
@@ -1056,10 +1052,10 @@
     </div>
 
     <div class="sb-section" style="border-bottom:none;">
-      <div class="sb-h"><span>Integrator</span><span>Adaptive</span></div>
+      <div class="sb-h"><span>Integrator</span><span>N-body · build time</span></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:6px;"><div style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.14em;color:var(--ink-4);text-transform:uppercase;margin-bottom:6px;">Method</div><div style="font-family:var(--font-mono);font-size:12px;">RK4</div></div>
-        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:6px;"><div style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.14em;color:var(--ink-4);text-transform:uppercase;margin-bottom:6px;">CPU · 60 s</div><div style="font-family:var(--font-mono);font-size:12px;color:#6fb4ff;">1.2 %</div></div>
+        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:6px;"><div style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.14em;color:var(--ink-4);text-transform:uppercase;margin-bottom:6px;">Method</div><div style="font-family:var(--font-mono);font-size:12px;">Bulirsch-Stoer</div></div>
+        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:6px;"><div style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.14em;color:var(--ink-4);text-transform:uppercase;margin-bottom:6px;">Planets</div><div style="font-family:var(--font-mono);font-size:12px;color:#6fb4ff;">JPL DE421</div></div>
       </div>
     </div>
   </aside>
@@ -1089,7 +1085,13 @@
      Fetched by scripts/downloadAsteroidModels.js — if absent, the renderer
      detects the missing THREE.GLTFLoader and uses procedural meshes only. -->
 <script src="<%= asset('/js/GLTFLoader.js') %>"></script>
+<!-- astronomy-engine (MIT, Don Cross): VSOP87/ELP planetary and lunar theory,
+     Pluto by numerical integration, Galilean moons (L1.2). trajectory.js plays
+     back the DE421 N-body trajectories of the tracked objects. -->
+<script src="<%= asset('/js/vendor/astronomy.browser.min.js') %>"></script>
+<script src="<%= asset('/js/trajectory.js') %>"></script>
 <script src="<%= asset('/js/renderer3d.js') %>"></script>
+<script src="<%= asset('/js/magphysics.js') %>"></script>
 
 <script>
 // ─── Load screen controller ──────────────────────────────────────────────────
@@ -1196,20 +1198,27 @@ const NEOS = <%- JSON.stringify(neos.map(n => ({
   nextDate: n.nextDate,
   nextKm:   n.nextKm,
   vel:      n.velocity_kms,
+  U:        n.uncertaintyU,
+  nextKind: n.nextApproachKind,
+  lastObs:  n.lastObs,
 }))) %>;
 
 // Deep-link initial state
 const _FOCUS_ID   = <%- JSON.stringify(focusId) %>;
 const _FOCUS_DATE = <%- JSON.stringify(focusDate) %>;
+// Planets: real positions every frame from astronomy-engine (ephem key,
+// truncated VSOP87, ~1,000-3,000 km for the inner planets against JPL DE421),
+// inclinations included. a/e/w/om/phase stay only as rough figures for code
+// that wants an orbit size (labels, camera framing).
 const PLANETS = [
-  { name:'Mercury', a:0.387,  e:0.206, phase:1.50, color:'#b5b5b5', r:3, key:'mercury', inner:true  },
-  { name:'Venus',   a:0.723,  e:0.007, phase:4.20, color:'#e8cda0', r:3, key:'venus',   inner:true  },
-  { name:'Earth',   a:1.000,  e:0.017, phase:2.60, color:'#4f8fff', r:4, key:'earth',   inner:false, glow:true },
-  { name:'Mars',    a:1.524,  e:0.093, phase:0.80, color:'#e07050', r:3, key:'mars',    inner:true  },
-  { name:'Jupiter', a:5.204,  e:0.048, phase:5.70, color:'#c79b6e', r:7, key:'jupiter', inner:false, glow:true },
-  { name:'Saturn',  a:9.583,  e:0.054, phase:1.30, color:'#c9b079', r:6, key:'saturn',  inner:false, ring:true },
-  { name:'Uranus',  a:19.218, e:0.047, phase:4.45, color:'#7de8e8', r:5, key:'uranus',  inner:false },
-  { name:'Neptune', a:30.070, e:0.009, phase:5.48, color:'#4b6eff', r:5, key:'neptune', inner:false },
+  { name:'Mercury', a:0.38710,  e:0.20564, phase:0.64879, w:29.202,  om:48.298,  color:'#b5b5b5', r:3, key:'mercury', ephem:'mercury', inner:true  },
+  { name:'Venus',   a:0.72334,  e:0.00677, phase:0.34418, w:54.997,  om:76.607,  color:'#e8cda0', r:3, key:'venus', ephem:'venus',   inner:true  },
+  { name:'Earth',   a:1.00000,  e:0.01670, phase:2.47261, w:103.023, om:0,       color:'#4f8fff', r:4, key:'earth', ephem:'earth',   inner:false, glow:true },
+  { name:'Mars',    a:1.52372,  e:0.09341, phase:0.56762, w:286.691, om:49.482,  color:'#e07050', r:3, key:'mars', ephem:'mars',    inner:true  },
+  { name:'Jupiter', a:5.20286,  e:0.04835, phase:1.75961, w:274.257, om:100.528, color:'#c79b6e', r:7, key:'jupiter', ephem:'jupiter', inner:false, glow:true },
+  { name:'Saturn',  a:9.53635,  e:0.05373, phase:4.89072, w:338.902, om:113.586, color:'#c9b079', r:6, key:'saturn', ephem:'saturn',  inner:false, ring:true },
+  { name:'Uranus',  a:19.18865, e:0.04725, phase:4.45583, w:97.034,  om:74.028,  color:'#7de8e8', r:5, key:'uranus', ephem:'uranus',  inner:false },
+  { name:'Neptune', a:30.06999, e:0.00860, phase:5.54449, w:273.097, om:131.783, color:'#4b6eff', r:5, key:'neptune', ephem:'neptune', inner:false },
 ];
 
 // Alignment data from server
@@ -1260,7 +1269,46 @@ function solveKepler(M, e) {
   for (let k=0; k<20; k++) { const dE=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E)); E-=dE; if(Math.abs(dE)<1e-10)break; }
   return E;
 }
+// ─── Ephemerides ─────────────────────────────────────────────────────────────
+// simTime counts UTC days from 2026-05-27 12:00 (J2000 + 9643 d); ephemerides
+// run on TT = UTC + 69.184 s (the 69 s are 2,000 km of Earth's motion).
+const _TT_DAYS = 69.184 / 86400;
+function _tJ(t) { return 9643 + t + _TT_DAYS; }                  // days since J2000 (TT)
+const _OBLQ = 23.4392911 * Math.PI / 180, _cOb = Math.cos(_OBLQ), _sOb = Math.sin(_OBLQ);
+const _AE_BODY = { mercury:'Mercury', venus:'Venus', earth:'Earth', mars:'Mars', jupiter:'Jupiter',
+                   saturn:'Saturn', uranus:'Uranus', neptune:'Neptune', pluto:'Pluto' };
+const _ephMemo = new Map();
+// Heliocentric ecliptic-J2000 position (AU) of a planet or Pluto at TT day tj
+function ephHelio(key, tj) {
+  const k = key + tj;
+  let p = _ephMemo.get(k);
+  if (p) return p;
+  if (_ephMemo.size > 4096) _ephMemo.clear();
+  const v = Astronomy.HelioVector(Astronomy.Body[_AE_BODY[key]], Astronomy.AstroTime.FromTerrestrialTime(tj));
+  p = { x: v.x, y: _cOb * v.y + _sOb * v.z, z: -_sOb * v.y + _cOb * v.z };
+  _ephMemo.set(k, p);
+  return p;
+}
+function _earthArr(tj) { const e = ephHelio('earth', tj); return [e.x, e.y, e.z]; }
+const _trajOut = [0, 0, 0];
+// The real path of a planet: one orbital period of positions centred on t
+function planetPathPts(key, t, n) {
+  const P = Astronomy.PlanetOrbitalPeriod(Astronomy.Body[_AE_BODY[key]]);
+  const pts = new Float32Array(n * 3), tj0 = _tJ(t);
+  for (let k = 0; k < n; k++) {
+    const p = ephHelio(key, tj0 + (k / n - 0.5) * P);
+    pts[k * 3] = p.x; pts[k * 3 + 1] = p.y; pts[k * 3 + 2] = p.z;
+  }
+  return pts;
+}
+// Osculating ellipse (elements in degrees) as orbit points, true 3D
+function ellipsePts(el, n) {
+  return buildOrbitPts({ a: el.a, e: el.e, i: el.i || 1e-9, om: el.node, w: el.w, phase: 0 }, n);
+}
+
 function orbitPos(o, t) {
+  if (o.ephem) { const p = ephHelio(o.ephem, _tJ(t)); return { x: p.x, y: p.y, z: p.z }; }
+  if (o.traj)  { const p = o.traj.position(_tJ(t), _earthArr, _trajOut); return { x: p[0], y: p[1], z: p[2] }; }
   const period=Math.pow(o.a,1.5), M=((t/365.25)/period)*2*Math.PI+(o.phase||0), E=solveKepler(M,o.e);
   const x=o.a*(Math.cos(E)-o.e), y=o.a*Math.sqrt(1-o.e*o.e)*Math.sin(E);
   if (o.i) {
@@ -1294,8 +1342,9 @@ function _moonWorldPos(id, t) {                                  // heliocentric
   return { x: pp.x + lp.x, y: pp.y + lp.y, z: (pp.z || 0) + lp.z, parentIdx: pIdx, parentPos: pp };
 }
 // Circular-orbit speed around the parent, km/s
+// Current orbital speed of a moon around its parent (its real, elliptical motion)
 function _moonOrbSpeedKms(md) {
-  return (2 * Math.PI * md.a * 1.496e8) / (Math.abs(md.T) * 86400);
+  return _speedKms(function (tt) { return moonLocalPos(md, tt); }, state.simTime);
 }
 
 // ─── MPC asteroid layer (Layer 2 — Keplerian + Laplace-Lagrange secular) ─────
@@ -1432,7 +1481,8 @@ async function loadMPCAsteroids() {
     // Update HUD catalog count
     var el = document.getElementById('hud-catalog-count');
     var el2 = document.getElementById('hud-catalog-line');
-    if (el) el.textContent = _mpcAsteroids.length.toLocaleString();
+    // MPC dots plus the tracked objects (their MPC copies are not drawn twice)
+    if (el) el.textContent = (_mpcAsteroids.length + NEOS.length).toLocaleString();
     if (el2) el2.style.display = '';
   } catch (e) {
     console.warn('[MPC] Failed to load asteroids:', e.message);
@@ -1635,11 +1685,12 @@ function _renderDossierStatic(data) {
     const hiro = d.impact_vs_hiroshima;
     const tung = d.impact_vs_tunguska;
     if (hiro < 0.1) impCmp = '< 0.1× Hiroshima';
-    else if (hiro < 1) impCmp = (hiro * 1000).toFixed(0) + '× Hiroshima bomb';
+    else if (hiro < 1) impCmp = hiro.toFixed(2) + '× Hiroshima';
     else if (hiro < 100) impCmp = hiro.toFixed(1) + '× Hiroshima';
     else if (tung < 2) impCmp = (d.impact_Mt / 12).toFixed(2) + '× Tunguska';
     else impCmp = (d.impact_Mt / 12).toFixed(0) + '× Tunguska';
     _setText('dos-impact', impStr);
+    if (d.v_impact_kms != null) impCmp += ' · at ' + d.v_impact_kms.toFixed(1) + ' km/s';
     _setText('dos-impact-cmp', impCmp);
   } else {
     _setText('dos-impact', '—'); _setText('dos-impact-cmp', '—');
@@ -1678,7 +1729,7 @@ function _renderDossierTrajectory(result) {
     }
     subStr = (ca.date || '—') + ' · ' +
              ca.dist_AU.toFixed(5) + ' AU · ' +
-             (ca.rel_vel_kms != null ? 'Δv ' + ca.rel_vel_kms.toFixed(2) + ' km/s' : '—');
+             (ca.rel_vel_kms != null ? ca.rel_vel_kms.toFixed(2) + ' km/s relative' : '—');
   }
   _setText('dos-ca-dist', distStr);
   _setText('dos-ca-sub',  subStr);
@@ -1822,7 +1873,7 @@ const COMET_ELEMS = COMETS.map(_elemsFromEpoch);
 
 const _container = document.querySelector('.canvas-area');
 const _renderer  = new ThreeJSRenderer(_container, {
-  planets: PLANETS.map(p => ({ key:p.key, name:p.name, color:p.color, r:p.r, glow:!!p.glow, ring:!!p.ring, orbitPts: buildOrbitPts(p, 200) })),
+  planets: PLANETS.map(p => ({ key:p.key, name:p.name, color:p.color, r:p.r, glow:!!p.glow, ring:!!p.ring, orbitPts: planetPathPts(p.key, state.simTime, 360) })),
   neos:    NEOS.map(n => ({ id:n.id, name:n.name, risk:n.risk, orbitPts: buildOrbitPts(n, 200) })),
   // 512 segments for comets: uniform-M sampling starves the perihelion whip
   // of points on e≈0.97 orbits (Halley) — denser sampling keeps the loop smooth
@@ -1833,6 +1884,46 @@ const _renderer  = new ThreeJSRenderer(_container, {
 });
 // Same #radar-canvas node as before — every mouse/touch listener stays valid
 window._R3D = _renderer;   // debug/console handle (const doesn't reach window)
+
+// ─── N-body trajectories (public/data/ephem.json, scripts/ephem/build.js) ───
+// Until the file arrives each object rides its current osculating orbit from
+// the catalog. Pluto follows astronomy-engine like the planets.
+{
+  const ip = DWARF_PLANETS.findIndex(d => d.id === 'pluto');
+  if (ip >= 0) DWARF_ELEMS[ip].ephem = 'pluto';
+}
+let _TRAJ = null;
+const _drawnOrbit = { neo: [], comet: [], dwarf: [] };
+function _orbitMoved(a, b) {
+  if (!a || !b) return true;
+  const dAng = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
+  return Math.abs(a[1] - b[1]) / b[1] > 2e-4 || Math.abs(a[2] - b[2]) > 2e-4 ||
+         dAng(a[3], b[3]) > 0.02 || dAng(a[4], b[4]) > 0.02 || dAng(a[5], b[5]) > 0.02;
+}
+// Orbits are osculating: redraw one when its elements have really moved
+function _refreshOrbits(force) {
+  if (!_TRAJ) return;
+  const tj = _tJ(state.simTime);
+  const upd = (kind, i, tr, n) => {
+    const el = tr.elements(tj), prev = _drawnOrbit[kind][i];
+    if (!force && !_orbitMoved(el.key, prev)) return;
+    _drawnOrbit[kind][i] = el.key;
+    _renderer.setOrbitPoints(kind, i, ellipsePts(el, n));
+  };
+  NEOS.forEach((o, i) => { if (o.traj) upd('neo', i, o.traj, 256); });
+  COMET_ELEMS.forEach((o, i) => { if (o.traj) upd('comet', i, o.traj, 1024); });
+  DWARF_ELEMS.forEach((o, i) => { if (o.traj) upd('dwarf', i, o.traj, 256); });
+}
+fetch('/data/ephem.json').then(r => (r.ok ? r.json() : null)).then(data => {
+  if (!data || !window.NEOTraj) return;
+  _TRAJ = NEOTraj.load(data);
+  window._EPHEM_META = data.meta;
+  NEOS.forEach(o => { if (_TRAJ[o.id]) o.traj = _TRAJ[o.id]; });
+  COMETS.forEach((c, i) => { if (_TRAJ[c.id]) COMET_ELEMS[i].traj = _TRAJ[c.id]; });
+  DWARF_PLANETS.forEach((d, i) => { if (_TRAJ[d.id]) DWARF_ELEMS[i].traj = _TRAJ[d.id]; });
+  _refreshOrbits(true);
+}).catch(() => {});
+let _orbitCheckAt = 0;
 const cv = _renderer.domElement;
 let W=0, H=0, DPR=1;
 function resize() {
@@ -1903,36 +1994,63 @@ function computeActiveConjunctions(t) {
 const _CONE_N = 101;
 const _coneUpper = new Float32Array(_CONE_N * 3);
 const _coneLower = new Float32Array(_CONE_N * 3);
+// Position uncertainty of the selected object, honestly sized. The Minor
+// Planet Center's U parameter bounds the in-orbit runoff after 10 years
+// (arcsec); the band is ±3σ along the orbit, grown linearly in time from the
+// last observation, with a cross-track width a tenth of that. Well-observed
+// objects (U = 0) get a band of a few hundred km: invisible at this scale,
+// which is the point. Close encounters can stretch it further than this.
+const _U_RUNOFF = [0.5, 2.1, 9.3, 41, 182, 804, 3560, 15750, 69660, 305000];  // arcsec / decade
+function _lastObsSim(o) {
+  if (o._lastObsSim != null) return o._lastObsSim;
+  const s = String(o.lastObs || '');
+  o._lastObsSim = s.length === 8 ? (Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)) - (Date.UTC(2000, 0, 1, 12) + 9643 * 86400000)) / 86400000 : 0;
+  return o._lastObsSim;
+}
+function sigmaAlongAU(o, t) {
+  if (o.U == null || !_U_RUNOFF[o.U]) return 0;
+  const yrs = Math.max(0.5, Math.abs(t - _lastObsSim(o)) / 365.25);
+  const p = orbitPos(o, t);
+  return _U_RUNOFF[o.U] / 206265 * Math.hypot(p.x, p.y, p.z) * yrs / 10;
+}
 function computeUncertaintyCone(o, t) {
-  const pts=[];
-  for(let k=0;k<_CONE_N;k++){
-    const tt=t+(k-50)*8;
-    const p=orbitPos(o,tt);
-    const jup=orbitPos(PLANETS[4],tt);
-    const dJ=Math.hypot(p.x-jup.x,p.y-jup.y);
-    pts.push({x:p.x,y:p.y,z:p.z,w:0.005+0.05/(dJ*dJ+0.4)});
+  const s3 = 3 * sigmaAlongAU(o, t);
+  const a = orbitPos(o, t - 0.5), b = orbitPos(o, t + 0.5);
+  const v = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1e-6;    // AU/day
+  const span = Math.min(s3 / v, 200);                                // days either side
+  const pts = [];
+  for (let k = 0; k < _CONE_N; k++) {
+    const u = k / (_CONE_N - 1) * 2 - 1, p = orbitPos(o, t + u * span);
+    pts.push({ x: p.x, y: p.y, z: p.z, w: 0.1 * s3 * Math.sqrt(Math.max(0, 1 - u * u)) });
   }
   for(let k=0;k<pts.length;k++){
-    const p=pts[k],next=pts[Math.min(k+1,pts.length-1)];
-    const dx=next.x-p.x,dy=next.y-p.y,len=Math.hypot(dx,dy)||1e-9;
+    const p=pts[k],next=pts[Math.min(k+1,pts.length-1)],prev=pts[Math.max(k-1,0)];
+    const dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1e-9;
     const nx=-dy/len,ny=dx/len;                      // in-plane normal
     _coneUpper[k*3]=p.x+nx*p.w;_coneUpper[k*3+1]=p.y+ny*p.w;_coneUpper[k*3+2]=p.z;
     _coneLower[k*3]=p.x-nx*p.w;_coneLower[k*3+1]=p.y-ny*p.w;_coneLower[k*3+2]=p.z;
   }
 }
 
-// Jupiter Δv vector endpoints in WORLD coordinates
+// Jupiter's pull on the selected object, as it acts on its heliocentric
+// orbit: the direct attraction minus the pull Jupiter also exerts on the Sun
+// (the indirect term). The arrow shows that real direction; its length is a
+// display scale (6 % of the distance to Jupiter), not a force.
 function computeJupiterVector(t, f) {
   f.active = false;
   if (!state.jupiter) return;
   const sel = NEOS.find(n => n.id === state.selectedId); if (!sel) return;
   const ap = orbitPos(sel, t), jp = orbitPos(PLANETS[4], t);
   const dx = jp.x - ap.x, dy = jp.y - ap.y, dz = (jp.z||0) - (ap.z||0);
-  const d = Math.hypot(dx, dy);
+  const d = Math.hypot(dx, dy, dz);
   if (d > 6) return;
+  const rj = Math.hypot(jp.x, jp.y, jp.z || 0), d3 = d * d * d, rj3 = rj * rj * rj;
+  let gx = dx / d3 - jp.x / rj3, gy = dy / d3 - jp.y / rj3, gz = dz / d3 - (jp.z || 0) / rj3;
+  const g = Math.hypot(gx, gy, gz) || 1;
+  const L = 0.06 * d;
   f.active = true;
   f.ax = ap.x; f.ay = ap.y; f.az = ap.z||0;
-  f.bx = ap.x + dx*0.06; f.by = ap.y + dy*0.06; f.bz = (ap.z||0) + dz*0.06;
+  f.bx = ap.x + gx / g * L; f.by = ap.y + gy / g * L; f.bz = (ap.z||0) + gz / g * L;
 }
 
 const _J2000_RAF = Date.UTC(2000, 0, 1, 12, 0, 0);
@@ -1941,7 +2059,7 @@ const _T_SIM_RAF = _J2000_RAF + 9643 * 86400000; // sim epoch = 2026-05-27
 // Per-frame flat data handed to the renderer (preallocated — no GC churn)
 const _frame = {
   cam: { tx:0, ty:0, tz:0, dist:7, theta:0, phi:1.20 },
-  planets: PLANETS.map(() => ({ x:0, y:0, visible:false, conj:false })),
+  planets: PLANETS.map(() => ({ x:0, y:0, z:0, visible:false, conj:false })),
   neos:    NEOS.map(() => ({ x:0, y:0, z:0 })),
   dwarfPlanets: DWARF_PLANETS.map(() => ({ x:0, y:0, z:0, visible:true })),
   comets:       COMETS.map(() => ({ x:0, y:0, z:0, visible:true, sunDist:99 })),
@@ -1962,7 +2080,7 @@ const _frame = {
           yaw:0, pitch:0, throttle:0, boost:1, auto:false,
           hasTarget:false, tx:0, ty:0, tz:0, tr:0, tName:'', tDist:'' },
   // Magnetic field overlay: key into MAGNETOSPHERES (renderer3d.js) or null
-  mag: { key: null, kind: null },
+  mag: { key: null, kind: null, data: null, products: null, W: null },
   simRate: 0,              // sim days per real second (the renderer rate-limits spin with it)
   promoted: { active:false, focused:false, x:0, y:0, z:0, ex:0, ey:0, distLD:'', radius:0 },
 };
@@ -1983,13 +2101,14 @@ function tick(now) {
     state.simTime = (Date.now() - _T_SIM_RAF) / 86400000;
   }
   const t = state.simTime;
+  if (now - _orbitCheckAt > 250) { _orbitCheckAt = now; _refreshOrbits(false); }
 
   for (let i=0;i<PLANETS.length;i++) {
     const p=PLANETS[i], f=_frame.planets[i];
     f.visible = state.showPlanets && !!state.planetToggles[p.key];
     if (f.visible) {
       const pos=orbitPos(p,t);
-      f.x=pos.x; f.y=pos.y;
+      f.x=pos.x; f.y=pos.y; f.z=pos.z;
       f.conj=isActiveConjunctionPlanet(p.key,t);
     }
   }
@@ -2048,7 +2167,7 @@ function tick(now) {
       const ep=orbitPos(PLANETS[2],t);
       pr.active=true; pr.x=sx; pr.y=sy; pr.z=sz; pr.ex=ep.x; pr.ey=ep.y;
       pr.radius=srcRadius;
-      pr.distLD=(Math.hypot(sx-ep.x,sy-ep.y,sz)/0.00257).toFixed(2);
+      pr.distLD=(Math.hypot(sx-ep.x,sy-ep.y,sz-ep.z)/0.00257).toFixed(2);
       // Focus flag: only then does the renderer apply the big min-px floor —
       // a dossier promotion viewed from the map stays a small marker
       pr.focused = !!(state.focusTarget && (tg.type==='neo' || tg.type==='mpc'));
@@ -2084,7 +2203,7 @@ function tick(now) {
         const pf = _frame.planets[idx];
         if (!pf.visible) {
           const pp = orbitPos(PLANETS[idx], t);
-          pf.x = pp.x; pf.y = pp.y; pf.visible = true; pf.conj = false;
+          pf.x = pp.x; pf.y = pp.y; pf.z = pp.z; pf.visible = true; pf.conj = false;
         }
       }
     }
@@ -2170,6 +2289,9 @@ function tick(now) {
   _frame.mag.key = (state.showMag && _frame.focusMode && _magDef(state.focusTarget))
     ? _magKey(state.focusTarget) : null;
   _frame.mag.kind = state.focusTarget ? state.focusTarget.type : null;
+  _magTick(dt, t);
+  _frame.mag.data = _frame.mag.key && _mag.key === _frame.mag.key ? _mag.data : null;
+  _frame.mag.products = _frame.mag.data ? _mag.products : null;
   _frame.simRate = state.playing ? state.daysPerSec * state.speed : 1 / 86400;
 
   // Camera → frame: flat copy of the 6 numbers (the renderer never decides
@@ -2328,7 +2450,8 @@ function renderSelected() {
   document.getElementById('sel-desig').textContent=`${n.desig} · NEA`;
   const re=document.getElementById('sel-risk'); re.className=`risk ${n.risk}`; re.textContent=n.label;
   document.getElementById('sel-figure').innerHTML=`${n.nextKm}<small>km</small>`;
-  document.getElementById('sel-sub').textContent=`${n.nextDate} — ${n.nextLD} LD — Δv ${n.vel} km/s`;
+  document.getElementById('sel-top').textContent = n.nextKind === 'closest' ? 'Closest Pass Before 2100' : 'Next Close Approach';
+  document.getElementById('sel-sub').textContent=`${n.nextDate} — ${n.nextLD} LD — ${n.vel} km/s relative`;
   document.getElementById('el-a').innerHTML=`${n.a.toFixed(3)} <small>AU</small>`;
   document.getElementById('el-e').textContent=n.e.toFixed(3);
   document.getElementById('el-i').innerHTML=`${n.i.toFixed(2)}<small>°</small>`;
@@ -2363,8 +2486,7 @@ function renderAlignments() {
 document.getElementById('search-input').addEventListener('input',e=>{state.search=e.target.value;renderList();});
 document.querySelectorAll('#filter-chips .chip').forEach(c=>c.addEventListener('click',()=>{state.filter=c.dataset.risk;document.querySelectorAll('#filter-chips .chip').forEach(x=>x.classList.toggle('active',x===c));renderList();}));
 function toggle(id,key,cb){const el=document.getElementById(id);if(!el)return;el.addEventListener('click',function(){state[key]=!state[key];this.classList.toggle('on',state[key]);if(cb)cb();});}
-toggle('tg-jup','jupiter',()=>document.getElementById('pert-val').textContent=['Sun','Uranus','Neptune',state.saturn&&'Saturn',state.jupiter&&'Jupiter'].filter(Boolean).join(' · '));
-toggle('tg-sat','saturn',()=>document.getElementById('pert-val').textContent=['Sun','Uranus','Neptune',state.saturn&&'Saturn',state.jupiter&&'Jupiter'].filter(Boolean).join(' · '));
+toggle('tg-jup','jupiter',()=>{});
 toggle('tg-unc','uncertainty'); toggle('tg-trail','trails');
 toggle('tg-planets','showPlanets'); toggle('tg-orbits','showOrbits');
 toggle('tg-mpc','showMPC', () => { if (state.showMPC && !_mpcLoaded) loadMPCAsteroids(); });
@@ -2411,8 +2533,25 @@ var _focusBaseDist   = 0.002;  // framing distance WITHOUT the magnetic field (A
 var _magDolly        = null;   // { from, to, t } while (un)framing the magnetic field
 
 // ─── Magnetic field (focus mode toggle, planets and moons) ───────────────────
-// Data + geometry live in renderer3d.js (MAGNETOSPHERES / NO_MAGNETOSPHERE).
-// The page owns the toggle, the camera framing and the HUD numbers.
+// The physics is src/physics/magnetosphere.js, served as /js/magphysics.js: the
+// page uses it directly (global NEOMag) for cheap numbers, and a Web Worker
+// (/js/magworker.js) runs the expensive part, the field-line integration. The
+// page owns the toggle, the camera framing, the display spin and the HUD; the
+// renderer only draws the solution it is handed through _frame.mag.
+var MAG_SPIN_CAP = 6 * Math.PI / 180;   // rad/s: fastest the field may visibly turn
+var _mag = {
+  worker: null, reqId: 0, busy: false, busySince: 0,
+  key: null, data: null, products: null,
+  W: null,                  // display rotation angle of the body whose spin drives the field (rad)
+  solvedW: null, solvedLon: null, solvedMoon: null,
+  live: null, liveAt: 0, liveTried: 0,
+  // Open-flux budget dΦ/dt = Φ_D − Φ/τ, carried between solutions: Φ and the
+  // dayside rate Φ_D as of physics time p (s). Physics time runs with the sim
+  // clock, or, while the shown spin is capped, with the rotation on screen.
+  flux: null, ptime: 0, reqPtime: 0, lastT: null, solvedFlux: null,
+};
+var _MAG_PHYS_URL = <%- JSON.stringify(asset('/js/magphysics.js')) %>;
+
 function _magKey(tg) {
   if (!tg) return null;
   if (tg.type === 'planet') return PLANETS[tg.idx].key;
@@ -2421,12 +2560,31 @@ function _magKey(tg) {
 }
 function _magDef(tg) {
   var k = _magKey(tg);
-  return k && MAGNETOSPHERES[k] ? MAGNETOSPHERES[k] : null;
+  return k && NEOMag.BODIES[k] ? NEOMag.BODIES[k] : null;
 }
-// Camera distance (AU) that fits the dayside and both flanks in the view:
-// the magnetopause is r0·2^α wide at the terminator.
-function _magFrameDist(def) {
-  var extent = def.noShell ? def.rOut : def.r0 * Math.pow(2, def.alpha);
+function _magPlanetIdx(key) { return PLANETS.findIndex(function (p) { return p.key === key; }); }
+// Heliocentric position (AU) and velocity (km/s) of a planet at sim time t
+function _magPlanetState(key, t) {
+  var p = PLANETS[_magPlanetIdx(key)];
+  var a = orbitPos(p, t), b = orbitPos(p, t - 0.5), c = orbitPos(p, t + 0.5);
+  var k = NEOMag.AU_KM / 86400;
+  return { pos: [a.x, a.y, a.z || 0], vel: [(c.x - b.x) * k, (c.y - b.y) * k, ((c.z || 0) - (b.z || 0)) * k] };
+}
+// Cheap boundary numbers (no tracing) for framing and the HUD before a solve lands
+function _magSummary(key, t) {
+  var body = NEOMag.BODIES[key];
+  if (!body) return null;
+  var jd = NEOMag.jdTTFromSimTime(t);
+  if (body.embedded) return NEOMag.summary(key, { jdTT: jd });
+  var s = _magPlanetState(key, t);
+  return NEOMag.summary(key, { jdTT: jd, posAU: s.pos, live: key === 'earth' ? _magLiveFor(t) : null });
+}
+// Camera distance (AU) that fits the dayside and both flanks in the view: the
+// magnetopause is r0·2^α wide at the terminator.
+function _magFrameDist(key) {
+  var s = _magSummary(key, state.simTime);
+  if (!s) return _focusBaseDist;
+  var extent = s.embedded ? s.rOut : s.r0 * Math.pow(2, Math.min(0.8, s.alpha));
   // ×1.7: the flanks take ~60% of the height, leaving room for the tail
   return extent * _focusRadiusAU / Math.tan(FOV_RAD / 2) * 1.7;
 }
@@ -2445,13 +2603,155 @@ function _magViewOrient(pos, curTheta) {
   return { dTheta: d, phi: 0.30 };
 }
 // Only move the camera when the field would be off-screen or tiny from `cur`
-function _magPreferredDist(def, cur) {
-  var f = _magFrameDist(def);
+function _magPreferredDist(key, cur) {
+  var f = _magFrameDist(key);
   return (cur < f * 0.6 || cur > f * 2.5) ? f : cur;
 }
+
+// Measured solar wind for Earth (live mode only): DSCOVR/ACE via NOAA SWPC,
+// fetched by our server (/api/solarwind) and used while it is under 30 min old
+function _magLiveFor(t) {
+  if (state.playing || !_mag.live) return null;
+  var ageMin = (Date.now() - _mag.live.time) / 60000;
+  return ageMin < 30 ? _mag.live : null;
+}
+function _magFetchLive() {
+  var now = Date.now();
+  if (now - _mag.liveTried < 5 * 60000) return;
+  _mag.liveTried = now;
+  fetch('/api/solarwind').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !(j.n > 0) || !(j.v > 0)) return;
+    _mag.live = { n: j.n, v: j.v, Bgsm: j.Bgsm, time: Date.parse(j.time) || now, source: j.source };
+    _mag.solvedLon = null;                       // force a re-solve with the measured wind
+    _refreshMagHud();
+  }).catch(function () {});
+}
+
+function _magWorker() {
+  if (_mag.worker || typeof Worker === 'undefined') return _mag.worker;
+  try {
+    _mag.worker = new Worker(<%- JSON.stringify(asset('/js/magworker.js')) %>);
+  } catch (e) { return null; }
+  _mag.worker.postMessage({ type: 'init', url: _MAG_PHYS_URL });
+  _mag.worker.onmessage = function (e) {
+    var m = e.data;
+    if (m.id !== _mag.reqId) return;             // a newer request superseded this one
+    if (m.type === 'lines') {
+      _mag.data = m.data;
+      _mag.products = null;
+      var nn = m.data.numbers;
+      if (nn && nn.recon && nn.openFlux != null) {
+        _mag.flux = { key: m.data.key, phi: nn.openFlux, phiD: nn.recon.phiD, tau: nn.tauN, sat: nn.phiSat, p: _mag.reqPtime };
+        _mag.solvedFlux = nn.openFlux;
+      }
+      if (!NEOMag.BODIES[m.data.key].aurora) _mag.busy = false;
+      _refreshMagHud();
+    } else if (m.type === 'products') {
+      _mag.products = m.data;
+      _mag.busy = false;
+      _refreshMagHud();
+    } else if (m.type === 'error') {
+      _mag.busy = false;
+      console.warn('[magnetosphere]', m.message);
+    }
+  };
+  return _mag.worker;
+}
+
+// Per frame while the field is on: display spin, and when to ask for a new solve
+function _magTick(dt, t) {
+  var key = _frame.mag.key;
+  if (!key) { _mag.W = null; _frame.mag.W = null; _mag.lastT = null; _mag.flux = null; return; }
+  var body = NEOMag.BODIES[key];
+  var spinKey = body.embedded || key;            // Ganymede's field swings with Jupiter's rotation
+  var jd = NEOMag.jdTTFromSimTime(t);
+  var o = NEOMag.orientation(spinKey, jd);
+  var trueW = ((o.W % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  var wdot = (NEOMag.IAU[spinKey].W[1]) * Math.PI / 180;                 // rad per sim day
+  if (spinKey === 'uranus') wdot = -2 * Math.PI * 24 / NEOMag.URANUS_PERIOD_LAMY_H;
+  var rate = state.playing ? state.daysPerSec * state.speed : 1 / 86400;  // sim days per real second
+  var w = wdot * rate;
+  // Locked to the true spin while slow enough to follow (always in live mode),
+  // otherwise turning at the cap in the true sense: a 59°-tilted field spinning
+  // twenty times a second would only strobe
+  var capped = !(_mag.W == null || Math.abs(w) <= MAG_SPIN_CAP || _mag.key !== key);
+  if (!capped) _mag.W = trueW;
+  else _mag.W = (_mag.W + (w > 0 ? 1 : -1) * MAG_SPIN_CAP * dt + 2 * Math.PI) % (2 * Math.PI);
+  _frame.mag.W = body.embedded ? null : _mag.W;
+  // physics time for the open-flux budget (s): the sim clock, or the time the
+  // capped on-screen rotation stands for, so the field opens and closes in
+  // step with the turn you see
+  var dsim = _mag.lastT == null ? 0 : (t - _mag.lastT) * 86400;
+  _mag.lastT = t;
+  _mag.ptime += capped ? MAG_SPIN_CAP * dt * 86400 / Math.abs(wdot) : Math.abs(dsim);
+  if (_mag.flux && _mag.flux.key !== key) _mag.flux = null;   // another body: warm start
+  if (key === 'earth' && !state.playing) _magFetchLive();
+
+  // Re-solve when the picture would visibly change: the field turned 1.5°,
+  // the planet moved 0.3° along its orbit, a moon moved 1°, or a new body
+  var wk = _magWorker();
+  if (!wk) return;
+  var now = performance.now();
+  if (_mag.busy && now - _mag.busySince < 8000) return;
+  var lon, moonAng = null, s = null;
+  if (body.embedded) {
+    var gp = moonLocalPos(MOONS_BY_ID[key], t);
+    lon = 0; moonAng = gp.angle;
+  } else {
+    s = _magPlanetState(key, t);
+    lon = Math.atan2(s.pos[1], s.pos[0]);
+  }
+  if (!_mag.tilt) _mag.tilt = {};
+  if (_mag.tilt[key] == null) { var sm = _magSummary(key, t); _mag.tilt[key] = sm ? sm.tiltDeg : 0; }
+  var dW = _mag.solvedW == null ? Infinity : Math.abs(((_mag.W - _mag.solvedW + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+  var needW = _mag.tilt[key] > 0.5 && dW > 1.5 * Math.PI / 180;
+  var needLon = _mag.solvedLon == null || Math.abs(lon - _mag.solvedLon) > 0.3 * Math.PI / 180;
+  var needMoon = moonAng != null && (_mag.solvedMoon == null || Math.abs(moonAng - _mag.solvedMoon) > Math.PI / 180);
+  // the open flux has drifted by a tenth of what this wind can open
+  var fl = _mag.flux && _mag.flux.key === key ? _mag.flux : null, phiNow = null;
+  if (fl) phiNow = NEOMag.openFluxStep(fl.phi, fl.phiD, fl.tau, _mag.ptime - fl.p);
+  var needFlux = fl && _mag.solvedFlux != null && Math.abs(phiNow - _mag.solvedFlux) > 0.1 * fl.sat;
+  if (_mag.key === key && _mag.data && !needW && !needLon && !needMoon && !needFlux) return;
+
+  var Wdeg = _mag.W * 180 / Math.PI, params;
+  if (body.embedded) {
+    var js = _magPlanetState(body.embedded, t);
+    var rj = NEOMag.BODIES[body.embedded].Rkm, gl = moonLocalPos(MOONS_BY_ID[key], t);
+    var k = NEOMag.AU_KM / rj;
+    params = { key: key, jdTT: jd, parent: { posR: [gl.x * k, gl.y * k, gl.z * k], posAU: js.pos, jdTT: jd, Wdeg: Wdeg } };
+  } else {
+    var moonPosR = {}, kk = NEOMag.AU_KM / body.Rkm;
+    (body.moons || []).forEach(function (id) {
+      var md = MOONS_BY_ID[id];
+      if (!md) return;
+      var lp = moonLocalPos(md, t);
+      moonPosR[id] = [lp.x * kk, lp.y * kk, lp.z * kk];
+    });
+    params = { key: key, jdTT: jd, Wdeg: Wdeg, posAU: s.pos, velKms: s.vel, moonPosR: moonPosR,
+               live: key === 'earth' ? _magLiveFor(t) : null, lite: window.innerWidth < 760,
+               openFlux: phiNow };                  // null: the worker warms the budget up from the last 4τ
+    // a long step since the last solution (a jump in time): let the worker
+    // replay the dayside rate over it instead of holding the old rate
+    if (fl && _mag.ptime - fl.p > 0.25 * fl.tau) {
+      params.openFlux = null;
+      params.warmFrom = { phi: fl.phi, ago: _mag.ptime - fl.p };
+    }
+  }
+  _mag.reqPtime = _mag.ptime;
+  _mag.reqId++;
+  _mag.busy = true; _mag.busySince = now;
+  if (_mag.key !== key) { _mag.data = null; _mag.products = null; }
+  _mag.key = key;
+  _mag.solvedW = _mag.W; _mag.solvedLon = lon; _mag.solvedMoon = moonAng;
+  wk.postMessage({ type: 'solve', id: _mag.reqId, params: params });
+}
+
 function _fmtKmShort(km) {
   if (km >= 1e6) return (km / 1e6).toFixed(2) + ' M km';
   return (Math.round(km / 100) * 100).toLocaleString('en-US') + ' km';
+}
+function _magRow(k, v) {
+  return '<section class="fh-kv"><span class="k">' + k + '</span><span class="v">' + v + '</span></section>';
 }
 function _refreshMagHud() {
   var tg = state.focusTarget, key = _magKey(tg);
@@ -2464,55 +2764,92 @@ function _refreshMagHud() {
   document.getElementById('fh-mag-sw').textContent = state.showMag ? 'ON' : 'OFF';
   document.getElementById('fh-mag-info').hidden = !state.showMag;
   if (!state.showMag) return;
-  var def = MAGNETOSPHERES[key];
+  var body = NEOMag.BODIES[key];
   var rows = document.getElementById('fh-mag-rows'), note = document.getElementById('fh-mag-note');
   var tail = document.getElementById('fh-mag-tail'), legend = document.getElementById('fh-mag-legend');
-  if (!def) {
+  if (!body) {
     // No intrinsic field: say so (and why) instead of drawing one
     rows.hidden = true; legend.hidden = true; tail.hidden = true;
-    note.textContent = NO_MAGNETOSPHERE[key] || (tg.type === 'moon' ? NO_MAGNETOSPHERE._moon : 'NO INTRINSIC GLOBAL FIELD KNOWN.');
+    note.textContent = NEOMag.NO_FIELD[key] || (tg.type === 'moon' ? NEOMag.NO_FIELD._moon : 'NO INTRINSIC GLOBAL FIELD KNOWN.');
     return;
   }
   rows.hidden = false; legend.hidden = false;
-  document.getElementById('fh-mag-k1').textContent = def.noShell ? 'CLOSED FIELD TO' : 'MAGNETOPAUSE';
-  document.getElementById('fh-mag-v1').textContent =
-    def.r0 + ' radii · ' + _fmtKmShort(def.r0 * _focusRadiusAU * 1.495979e8);
-  document.getElementById('fh-mag-r2').hidden = def.r0lo == null;
-  if (def.r0lo != null) document.getElementById('fh-mag-v2').textContent = def.r0lo + '–' + def.r0hi + ' radii';
-  // Tilt is shown as the acute angle to the spin axis; the sense of the
-  // moment (tilt > 90° = pointing south, as on Earth) goes in its own row and
-  // only where a source states it.
-  document.getElementById('fh-mag-v3').textContent =
-    def.tiltShown || ((def.tilt > 90 ? 180 - def.tilt : def.tilt).toFixed(1) + '°');
-  document.getElementById('fh-mag-r5').hidden = !def.polarityKnown;
-  if (def.polarityKnown) {
-    document.getElementById('fh-mag-v5').textContent = key === 'earth' ? 'moment points south'
-      : def.tilt > 90 ? 'same as Earth\'s' : 'opposite to Earth\'s';
+  var mine = _mag.key === key;
+  var n = mine && _mag.data ? _mag.data.numbers : null;
+  var p = mine && _mag.products ? _mag.products.numbers : null;
+  var s = _magSummary(key, state.simTime);
+  var Rkm = body.Rkm, html = '';
+  function deg(v) { return (Math.round(v * 10) / 10).toFixed(1) + '°'; }
+  function muT(v) { return v >= 1000 ? (v / 1000).toFixed(v >= 1e5 ? 0 : 1) + ' µT' : Math.round(v) + ' nT'; }
+  if (body.embedded) {
+    var nr = n ? n.neutralR : null;
+    html += _magRow('CLOSED FIELD TO', nr ? nr.toFixed(2) + ' radii' : '…');
+    html += _magRow("JUPITER'S FIELD HERE", n ? Math.round(n.ambient) + ' nT' : '…');
+  } else {
+    var r0 = n ? n.r0 : s.r0, rbs = n ? n.rbs : s.rbs, sw = n || { Dp: s.sw.Dp, v: s.sw.v, live: s.sw.live };
+    html += _magRow('MAGNETOPAUSE', r0.toFixed(1) + ' radii · ' + _fmtKmShort(r0 * Rkm));
+    html += _magRow('BOW SHOCK', rbs.toFixed(1) + ' radii');
+    html += _magRow('SOLAR WIND', (sw.Dp < 0.1 ? sw.Dp.toFixed(3) : sw.Dp.toFixed(2)) + ' nPa · ' + Math.round(sw.v) + ' km/s' + (sw.live ? ' · LIVE' : ''));
   }
-  document.getElementById('fh-mag-v4').textContent = def.eqField >= 1
-    ? def.eqField + ' µT' : Math.round(def.eqField * 1000) + ' nT';
-  note.textContent = def.note + (def.alphaAssumed ? ' Magnetopause flaring assumed (no published fit used).' : '');
-  document.getElementById('fh-mag-lg-mp').hidden = !!def.noShell;
-  tail.hidden = !!def.noShell;
-  if (!def.noShell) {
-    tail.textContent = 'TAIL DRAWN TO ' + Math.round(def.tail * def.r0) + ' RADII. '
-      + (def.tailNote || 'THE REAL ONE KEEPS GOING.');
+  html += _magRow('DIPOLE TILT', deg(s.tiltDeg) + ' from spin axis');
+  if (n && n.psiNDeg != null) html += _magRow('TILT TO WIND', 'N pole ' + deg(Math.abs(n.psiNDeg)) + (n.psiNDeg >= 0 ? ' toward' : ' away'));
+  if (n && n.recon) {
+    // Dayside reconnection now, and the open flux it keeps in the lobes
+    var rc = n.recon, kV = rc.phiD / 1e3;
+    var on = rc.phiMax > 0 && rc.phiD > 0.03 * rc.phiMax;
+    // on: the shear where the X-line is strongest; off: the shear at the nose and what onset needs there
+    var sh = on && rc.shearMax != null ? rc.shearMax : rc.shearNose;
+    sh = sh != null ? Math.round(sh) + '°' : '…';
+    html += _magRow('RECONNECTION', on ? (kV < 10 ? kV.toFixed(1) : Math.round(kV)) + ' kV · shear ' + sh
+                                       : 'OFF · shear ' + sh + (rc.needDeg != null ? ', needs ' + Math.round(rc.needDeg) + '°' : ''));
+    // how open, against the most this wind could open or the lobes could hold
+    var ph = n.openFlux, cap = Math.min(n.phiSat, n.phiLobe), fr = cap > 0 ? ph / cap : 0;
+    var full = ph >= 0.97 * n.phiLobe, rate = rc.phiD - ph / n.tauN;
+    var trend = full || Math.abs(rate) < 0.03 * cap / n.tauN ? 'steady' : rate > 0 ? 'rising' : 'falling';
+    var fx = ph >= 1e7 ? (ph / 1e9).toFixed(ph >= 1e10 ? 0 : ph >= 1e9 ? 1 : 2) + ' GWb' : (ph / 1e6).toFixed(ph >= 1e6 ? 1 : 2) + ' MWb';
+    html += _magRow('OPEN FLUX', fx + ' · ' + trend);
+    html += _magRow('MAGNETOSPHERE', fr >= 0.5 ? 'OPEN' : fr >= 0.15 ? 'PARTLY OPEN' : 'MOSTLY CLOSED');
+  }
+  html += _magRow('SURFACE FIELD', p ? muT(p.surfMin) + ' to ' + muT(p.surfMax) : '…');
+  if (body.aurora) html += _magRow('AURORAL OVAL', p && p.ovalN ? Math.round(p.ovalN[0]) + ' to ' + Math.round(p.ovalN[1]) + '° mag. lat' : '…');
+  html += _magRow('POLARITY', s.polarity === 'south' ? 'moment points south' : 'moment points north');
+  rows.innerHTML = html;
+
+  var bits = [];
+  bits.push(body.field + (body.disc ? ' + ' + body.disc.src.split(' (')[0] : '') +
+            (body.embedded ? " + Jupiter's field at the moon" : ' · ' + (n ? n.mpModel : body.mp.src)));
+  if (key === 'uranus') bits.push('Magnetic longitude: Lamy et al. 2025 period, phase tied to the Voyager 2 flyby (our assumption).');
+  if (key === 'uranus' || key === 'neptune') bits.push('The tilted field swings against the solar wind each day, so the magnetosphere opens and closes once a rotation (Cao & Paty 2017).');
+  if (body.recon) bits.push('Reconnection: local onset and rate at the magnetopause, scaled to the rate measured at Earth' +
+                            (body.recon.assumed ? '; closing time of open flux assumed.' : '.'));
+  if (key === 'neptune') bits.push("Magnetic longitude unknown since 1989: the rotation period is not known well enough. The field's shape is right, its phase is not.");
+  if (body.mp && body.mp.alphaAssumed) bits.push('Magnetopause flaring assumed (no published fit).');
+  if (body.tail && body.tail.assumed) bits.push('Tail sheet position assumed; its strength is solved from pressure balance.');
+  if (n && n.live) bits.push('Solar wind measured upstream now (NOAA SWPC).');
+  note.textContent = bits.join(' ');
+  document.getElementById('fh-mag-lg-mp').hidden = !!body.embedded;
+  document.getElementById('fh-mag-lg-bs').hidden = !!body.embedded;
+  document.getElementById('fh-mag-lg-ft').hidden = !(body.moons && body.moons.length);
+  tail.hidden = !!body.embedded;
+  if (!body.embedded) {
+    var len = n ? n.len : s.len;
+    tail.textContent = 'TAIL FOLLOWED TO ' + Math.round(len) + ' RADII. THE REAL ONE KEEPS GOING.';
   }
 }
 function setMagField(on) {
   state.showMag = !!on;
-  var def = _magDef(state.focusTarget);
+  var key = _magKey(state.focusTarget), def = _magDef(state.focusTarget);
   _magDolly = null;
   if (state.focusMode && state.focusTarget && !_exitAnim) {
     if (state.showMag && def) {
       if (_focusFollow) {
-        var to = _magPreferredDist(def, state.cam.dist);
+        var to = _magPreferredDist(key, state.cam.dist);
         var o = _magViewOrient(_focusTargetPos(state.simTime), state.cam.theta);
         _magDolly = { from: state.cam.dist, to: to, t: 0,
                       th0: state.cam.theta, dTh: o.dTheta, ph0: state.cam.phi, ph1: o.phi };
         _focusDistTarget = Math.max(_focusBaseDist, to);   // also the zoom-out exit threshold (×4)
       } else {
-        _focusDistTarget = _magPreferredDist(def, _focusBaseDist);   // entry glide lands there
+        _focusDistTarget = _magPreferredDist(key, _focusBaseDist);   // entry glide lands there
         state._focusOrientTarget = 'mag';
       }
     } else {
@@ -2621,6 +2958,11 @@ var _fhEarth  = document.getElementById('fh-earth');
 var _fhSunK   = document.getElementById('fh-sun-k');
 var _fhEarthK = document.getElementById('fh-earth-k');
 
+// Speed from the real motion (central difference over ±15 min), km/s
+function _speedKms(posFn, t) {
+  var h = 15 / 1440, a = posFn(t - h), b = posFn(t + h);
+  return Math.hypot(b.x - a.x, b.y - a.y, (b.z || 0) - (a.z || 0)) / (2 * h) * 1.495978707e8 / 86400;
+}
 function updateFocusHud(pos, t) {
   var tg = state.focusTarget;
   if (!tg) return;
@@ -2628,31 +2970,34 @@ function updateFocusHud(pos, t) {
   var r = Math.hypot(pos.x, pos.y, pz);
   var ep = orbitPos(PLANETS[2], t);
   if (tg.type === 'moon') {
-    // Circular orbit around the parent: speed and radius are constant
+    // Speed and distance relative to the parent, from the moon's real orbit
     var md = MOONS_BY_ID[tg.id];
-    _fhVel.textContent    = _moonOrbSpeedKms(md).toFixed(2) + ' km/s';
+    var rel = function (tt) { return moonLocalPos(md, tt); };
+    var lp = rel(t);
+    _fhVel.textContent    = _speedKms(rel, t).toFixed(2) + ' km/s';
     _fhSunK.textContent   = 'PERIOD';
     _fhSun.textContent    = Math.abs(md.T).toFixed(2) + ' d';
     _fhEarthK.textContent = 'DIST ' + md.parent.toUpperCase();
-    _fhEarth.textContent  = Math.round(md.a * 1.496e8).toLocaleString('en-US') + ' km';
+    _fhEarth.textContent  = Math.round(Math.hypot(lp.x, lp.y, lp.z) * 1.495978707e8).toLocaleString('en-US') + ' km';
     return;
   }
   _fhSunK.textContent   = 'DIST SUN';
   _fhEarthK.textContent = 'DIST EARTH';
-  _fhVel.textContent = tg.a && r > 0 ? visVivaKms(tg.a, r).toFixed(1) + ' km/s' : '—';
+  _fhVel.textContent = tg.type === 'mpc' ? (tg.a && r > 0 ? visVivaKms(tg.a, r).toFixed(1) + ' km/s' : '—')
+                     : _speedKms(_focusTargetPos, t).toFixed(1) + ' km/s';
   _fhSun.textContent = r.toFixed(3) + ' AU';
+  var dAU = Math.hypot(pos.x - ep.x, pos.y - ep.y, pz - (ep.z || 0));
   if (tg.type === 'planet') {
     if (PLANETS[tg.idx].key === 'earth') {
       _fhEarth.textContent = '—';
     } else {
-      var dAU = Math.hypot(pos.x - ep.x, pos.y - ep.y);
       var dLD = dAU / 0.00257;
       _fhEarth.textContent = dAU.toFixed(3) + ' AU · ' +
         (dLD >= 100 ? dLD.toFixed(0) : dLD.toFixed(1)) + ' LD';
     }
     return;
   }
-  var dE_LD = Math.hypot(pos.x - ep.x, pos.y - ep.y, pz) / 0.00257;
+  var dE_LD = dAU / 0.00257;
   _fhEarth.textContent = (dE_LD < 100 ? dE_LD.toFixed(2) : dE_LD.toFixed(0)) + ' LD';
 }
 
@@ -2782,8 +3127,8 @@ function _applyFocusTarget(target) {
   if (target.type === 'comet') {
     var cp = _focusTargetPos(state.simTime);
     var ds = Math.hypot(cp.x, cp.y, cp.z || 0);
-    var actE = Math.max(0, (COMET_ACTIVE_AU - ds) / COMET_ACTIVE_AU);
-    var tailLen = actE * 1.5;                         // ion tail length (AU)
+    var gE = cometG(ds), cid = COMETS[target.idx] && COMETS[target.idx].id;
+    var tailLen = gE < 0.01 ? 0 : 0.5 * Math.sqrt((COMET_Q1[cid] || 1e28) * gE / 5e29);   // ion tail (AU), as drawn
     _focusDistTarget = Math.max(0.05, tailLen * 0.9); // frame head + full tail
     _focusMinDist = 0.004;                            // still allow a closer look
     state._focusOrientTarget = _cometViewOrient(cp);
@@ -2794,7 +3139,7 @@ function _applyFocusTarget(target) {
   _magDolly = null;
   var mdef = state.showMag ? _magDef(target) : null;
   if (mdef) {
-    _focusDistTarget = _magPreferredDist(mdef, _focusBaseDist);
+    _focusDistTarget = _magPreferredDist(_magKey(target), _focusBaseDist);
     state._focusOrientTarget = 'mag';
   }
 
@@ -2855,7 +3200,7 @@ function _focusHitTest(mx, my) {
     var bestP = -1, bestPD = 18;
     for (var j = 0; j < PLANETS.length; j++) {
       if (!state.planetToggles[PLANETS[j].key]) continue;
-      var pp = orbitPos(PLANETS[j], t), sp = ws(pp.x, pp.y, 0);
+      var pp = orbitPos(PLANETS[j], t), sp = ws(pp.x, pp.y, pp.z);
       if (!sp) continue;
       var dp = Math.hypot(sp.x - mx, sp.y - my);
       if (dp < bestPD) { bestPD = dp; bestP = j; }
@@ -3601,7 +3946,7 @@ cv.addEventListener('mousemove',e=>{
   if(state.showPlanets){
     for(const p of PLANETS){
       if(!state.planetToggles[p.key])continue;
-      const pos=orbitPos(p,state.simTime),s=ws(pos.x,pos.y,0);
+      const pos=orbitPos(p,state.simTime),s=ws(pos.x,pos.y,pos.z);
       if(!s)continue;
       const d=Math.hypot(s.x-x,s.y-y);
       if(d<bestPD){bestPD=d;bestPlanet=p;}
@@ -3657,7 +4002,7 @@ cv.addEventListener('mousemove',e=>{
     tt.style.left=x+'px';tt.style.top=y+'px';tt.classList.add('show');
     const mw=_moonWorldPos(moonHit.id,state.simTime);
     const epm=orbitPos(PLANETS[2],state.simTime);
-    const dAUm=Math.hypot(mw.x-epm.x,mw.y-epm.y,mw.z);
+    const dAUm=Math.hypot(mw.x-epm.x,mw.y-epm.y,mw.z-epm.z);
     document.getElementById('tt-name').textContent=moonHit.name;
     document.getElementById('tt-desig').textContent='MOON OF '+moonHit.parent.toUpperCase()+' · P = '+Math.abs(moonHit.T).toFixed(2)+' D';
     document.getElementById('tt-d').textContent=Math.round(dAUm*1.496e8).toLocaleString('en-US')+' km · '+(dAUm/0.00257).toFixed(2)+' LD';
@@ -3694,7 +4039,7 @@ cv.addEventListener('mousemove',e=>{
       const currentJD = _SIM_EPOCH_JD + state.simTime;
       const astPos = getMPCPosition(ast, currentJD);
       const earthPos = orbitPos(PLANETS[2], state.simTime);
-      const dist_AU = Math.hypot(astPos.x - earthPos.x, astPos.y - earthPos.y, astPos.z);
+      const dist_AU = Math.hypot(astPos.x - earthPos.x, astPos.y - earthPos.y, astPos.z - earthPos.z);
       const dist_LD = (dist_AU / 0.00257).toFixed(2);
       const q = ast.a * (1 - ast.e);
       const type = ast.a < 1 ? 'Aten' : q < 1.017 ? 'Apollo' : q < 1.3 ? 'Amor' : 'MBA';
@@ -3987,7 +4332,7 @@ function _mobileTap(x, y) {
     for (var j = 0; j < PLANETS.length; j++) {
       var pl = PLANETS[j];
       if (!state.planetToggles[pl.key]) continue;
-      var pp = orbitPos(pl, t), sp = ws(pp.x, pp.y, 0);
+      var pp = orbitPos(pl, t), sp = ws(pp.x, pp.y, pp.z);
       if (!sp) continue;
       var dp = Math.hypot(sp.x - x, sp.y - y);
       if (dp < bestPD) { bestPD = dp; bestPlanet = pl; }
@@ -4036,7 +4381,7 @@ function _mobileTap(x, y) {
     state.hoverMoon = moonTap.id;
     var mwT = _moonWorldPos(moonTap.id, t);
     var epT2 = orbitPos(PLANETS[2], t);
-    var dAUt = Math.hypot(mwT.x - epT2.x, mwT.y - epT2.y, mwT.z);
+    var dAUt = Math.hypot(mwT.x - epT2.x, mwT.y - epT2.y, mwT.z - epT2.z);
     document.getElementById('tt-name').textContent = moonTap.name;
     document.getElementById('tt-desig').textContent = 'MOON OF ' + moonTap.parent.toUpperCase() + ' · P = ' + Math.abs(moonTap.T).toFixed(2) + ' D';
     document.getElementById('tt-d').textContent = Math.round(dAUt * 1.496e8).toLocaleString('en-US') + ' km · ' + (dAUt / 0.00257).toFixed(2) + ' LD';
@@ -4066,7 +4411,7 @@ function _mobileTap(x, y) {
       var ast = mHit.ast;
       var apos = getMPCPosition(ast, _SIM_EPOCH_JD + t);
       var ep = orbitPos(PLANETS[2], t);
-      var dAU = Math.hypot(apos.x - ep.x, apos.y - ep.y, apos.z);
+      var dAU = Math.hypot(apos.x - ep.x, apos.y - ep.y, apos.z - ep.z);
       var q = ast.a * (1 - ast.e);
       var type = ast.a < 1 ? 'Aten' : q < 1.017 ? 'Apollo' : q < 1.3 ? 'Amor' : 'MBA';
       document.getElementById('tt-name').textContent = ast.name || ast.designation;

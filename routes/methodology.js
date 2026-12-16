@@ -15,11 +15,32 @@ const APOPHIS_TRACE = (() => {
   }
 })();
 
+// Real figures for the side cards: validation against JPL, and code size
+const fs = require('fs');
+const path = require('path');
+const STATS = (() => {
+  const root = path.join(__dirname, '..');
+  const loc = (files) => files.reduce((n, f) => {
+    try { return n + fs.readFileSync(path.join(root, f), 'utf8').split('\n').length; } catch (e) { return n; }
+  }, 0);
+  const dir = (d, re) => { try { return fs.readdirSync(path.join(root, d)).filter((f) => re.test(f)).map((f) => d + '/' + f); } catch (e) { return []; } };
+  const physics = loc(dir('src/physics', /\.js$/).concat(dir('scripts/ephem', /\.(js|py)$/), ['public/js/trajectory.js']));
+  const renderer = loc(['src/renderer/threejs.js']);
+  let worst = null, apo = null;
+  try {
+    const { EPHEM } = require('../src/data/catalog');
+    worst = Math.max(...EPHEM.meta.validation.map((v) => Math.abs(v.diff_km)));
+    apo = EPHEM.meta.validation.find((v) => v.id === '99942');
+  } catch (e) { /* non-fatal */ }
+  return { physics, renderer, worst, apo };
+})();
+
 router.get('/', (req, res) => {
   res.render('methodology', {
     page:        'methodology',
     title:       'Methodology — NEO Radar',
     keplerTrace: APOPHIS_TRACE,
+    stats:       STATS,
   });
 });
 

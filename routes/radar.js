@@ -15,12 +15,13 @@ router.get('/', (req, res) => {
 
   // Validate focus id
   const focusObj = focus ? catalog.find(n => n.id === focus) : null;
-  const focusId  = focusObj ? focusObj.id : 'apophis';
+  const focusId  = focusObj ? focusObj.id : '99942';
 
-  // Compute upcoming planetary conjunctions for the next 365 days
+  // Heliocentric planetary conjunctions in the next 365 days, from today
   let alignments = [];
   try {
-    alignments = findUpcomingAlignments(SIM_EPOCH_J2000, 365, 15);
+    const today = Math.floor((Date.now() - Date.UTC(2000, 0, 1, 12)) / 86400000);
+    alignments = findUpcomingAlignments(Math.max(SIM_EPOCH_J2000, today), 365, 15);
   } catch (e) {
     // Non-fatal: alignment detection is cosmetic
   }

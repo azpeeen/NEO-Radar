@@ -477,16 +477,16 @@
     <span class="eyebrow">Engineering Documentation · v3.0</span>
     <h1>The physics of <span class="accent">NEO Radar.</span></h1>
     <p class="lede">
-      Every orbital trajectory in NEO Radar is integrated from real JPL Horizons ephemeris
-      with full gravitational perturbation from Earth, Jupiter, Saturn, Uranus, and
-      Neptune. This document describes the math, the integrators, the data pipeline,
-      and the strict separation between the physics engine and the rendering layer.
+      The 47 tracked asteroids and 5 comets are integrated from their Minor Planet Center
+      and JPL orbits against JPL's DE421 planetary ephemeris: the Sun with general relativity,
+      all eight planets, the Moon and Pluto. The planets and moons are drawn from real
+      ephemerides. This document describes the math, the integrator, the data pipeline,
+      how the results are checked against JPL, and what is still approximate.
     </p>
     <div class="meta">
       <span>Author · <strong>Davi Martins</strong></span>
-      <span>Revision · <strong>3.0 · 2026·06·04</strong></span>
+      <span>Revision · <strong>4.0 · 2026·12·16</strong></span>
       <span>Reading time · <strong>~14 min</strong></span>
-      <span>Citation · <strong>doi:placeholder</strong></span>
     </div>
   </header>
 
@@ -500,7 +500,8 @@
     <a href="#uncertainty"><span class="num">05</span>Uncertainty propagation</a>
     <a href="#pipeline"><span class="num">06</span>Data pipeline</a>
     <a href="#arch"><span class="num">07</span>Architecture</a>
-    <a href="#limits"><span class="num">08</span>Known limitations</a>
+    <a href="#magnetic"><span class="num">08</span>Magnetic fields</a>
+    <a href="#limits"><span class="num">09</span>Known limitations</a>
   </nav>
 
   <!-- ARTICLE -->
@@ -526,10 +527,10 @@
       </div>
 
       <p>
-        The frame is rotated to the J2000 ecliptic so we never need to chain
-        equator-to-ecliptic transforms during integration. The penalty is a single
-        one-time rotation when ingesting JPL Horizons vectors (which arrive in ICRF) —
-        a 23.4° obliquity rotation about the x-axis, applied once at cache load.
+        The frame is the J2000 ecliptic so we never need to chain equator-to-ecliptic
+        transforms during integration. JPL's ephemerides arrive in ICRF (equatorial):
+        they are turned once, by the J2000 obliquity of 23.4392911° about the x-axis,
+        when the DE421 tables are written and when astronomy-engine vectors are read.
       </p>
     </section>
 
@@ -628,11 +629,13 @@
     <!-- 03 -->
     <section class="chapter" id="nbody">
       <div class="num">03 · N-body integration</div>
-      <h2>RK4 with adaptive timestep based on local truncation error.</h2>
+      <h2>Bulirsch-Stoer against the JPL DE421 ephemeris.</h2>
       <p>
-        Pure Kepler propagation ignores everything except the Sun. To get JPL-grade
-        accuracy near Jupiter flybys, we run a 4th-order Runge-Kutta integrator over the
-        full Newtonian N-body acceleration:
+        Pure Kepler propagation ignores everything except the Sun. The tracked objects are
+        integrated at build time (<code>scripts/ephem/build.js</code>) in heliocentric
+        coordinates, with the planets, the Moon and Pluto placed by JPL's DE421 ephemeris
+        (direct and indirect terms), the Sun's first-order relativistic correction, and, for
+        comets, JPL's non-gravitational parameters:
       </p>
 
       <div class="eq">
@@ -641,22 +644,23 @@
       </div>
 
       <p>
-        Timestep <code>Δt</code> is chosen per-step from local truncation error: we run
-        one RK4 step at <code>Δt</code>, two at <code>Δt/2</code>, compare position
-        residuals, and accept if below tolerance — else halve and retry. In practice
-        <code>Δt</code> stays at <code>1.0 d</code> in interplanetary space and contracts
-        toward <code>10⁻³ d</code> within a planet's Hill sphere.
+        The integrator is Gragg-Bulirsch-Stoer: modified-midpoint steps extrapolated to zero
+        step size (up to 20 substeps), accepted when the extrapolation table converges to
+        10⁻¹³ relative. Steps are at most 2 days, and shrink to 5 % of the crossing time
+        (distance over relative speed) near any planet, down to 17 seconds. The result is
+        stored as osculating elements every few weeks (within 3,000 km of the integrated path)
+        and, inside 0.02 AU of Earth, as a geocentric table good to about a kilometre.
       </p>
 
       <div class="eq">
-        <span class="formula">Δt<sub>new</sub> = 0.9 · Δt · (ε<sub>tol</sub> / ε<sub>local</sub>)<sup>1/5</sup></span>
-        <span class="label">PI step controller</span>
+        <span class="formula">a = −GM☉ r/r³ (1 + 1PN) + Σ<sub>p</sub> GM<sub>p</sub> [ (r<sub>p</sub> − r)/|r<sub>p</sub> − r|³ − r<sub>p</sub>/r<sub>p</sub>³ ] + A<sub>NG</sub></span>
+        <span class="label">Heliocentric</span>
       </div>
 
       <div class="fact-strip">
-        <div class="f"><div class="k">Order</div><div class="v">4</div></div>
-        <div class="f"><div class="k">Δt range</div><div class="v">10⁻³ – 1.0 <small>d</small></div></div>
-        <div class="f"><div class="k">ε<sub>tol</sub></div><div class="v">10⁻¹⁰ <small>AU</small></div></div>
+        <div class="f"><div class="k">Perturbers</div><div class="v">10</div></div>
+        <div class="f"><div class="k">Δt range</div><div class="v">17 s – 2 <small>d</small></div></div>
+        <div class="f"><div class="k">ε<sub>tol</sub></div><div class="v">10⁻¹³</div></div>
       </div>
     </section>
 
@@ -741,55 +745,57 @@
     <!-- 05 -->
     <section class="chapter" id="uncertainty">
       <div class="num">05 · Uncertainty propagation</div>
-      <h2>3σ covariance projected forward via Monte Carlo.</h2>
+      <h2>Honest uncertainty: what the MPC says, grown in time.</h2>
       <p>
-        The uncertainty cone visible in the Radar is not decorative — it is the 3σ
-        envelope of position deviation, sampled by Monte-Carlo propagation of the
-        JPL Horizons covariance matrix. We draw <code>N = 256</code> particles from a
-        multivariate Gaussian over the six orbital elements, integrate each forward
-        through the same RK4 engine, and at every output epoch fit a position
-        ellipsoid to the cloud.
+        No covariance matrices ship with NEO Radar, so the uncertainty band in the Radar is
+        an estimate, not a Monte-Carlo cloud. The Minor Planet Center grades every orbit with
+        an uncertainty parameter <code>U</code> (0 to 9) that bounds how far the object can
+        run ahead or behind along its orbit after ten years. NEO Radar takes the middle of
+        that bound, grows it linearly from the last observation, and draws ±3σ along the
+        orbit with a tenth of that across it.
       </p>
       <p>
-        The cone widens dramatically near planetary close approaches — this is the
-        gravitational keyhole effect, where small initial position errors get
-        amplified by the close encounter. NEO Radar shows this honestly:
-        far from a flyby the cone is invisible, near one it blooms.
+        For a well-observed asteroid (U = 0) that is a few hundred kilometres: invisible at
+        solar-system scale, which is the truth. For 2000 SG344, last seen in 2000 (U = 4), it
+        is about a million kilometres. A close planetary encounter stretches the real cloud
+        much more than this linear estimate, so near a flyby the band is a lower bound.
       </p>
     </section>
 
     <!-- 06 -->
     <section class="chapter" id="pipeline">
       <div class="num">06 · Data pipeline</div>
-      <h2>NASA NeoWs → JPL Horizons → local cache → renderer.</h2>
+      <h2>MPC + JPL → N-body build → trajectory file → renderer.</h2>
       <p>
-        Discovery and classification metadata come from NASA's Near-Earth Object Web
-        Service (NeoWs); precision ephemeris and covariance come from JPL Horizons.
-        Both are pulled and pinned to a local SQLite cache, keyed by SPK-ID, with
-        a content hash so we can detect upstream re-solutions and invalidate.
+        Orbits of the 47 asteroids come from the Minor Planet Center's MPCORB file; comet and
+        Ceres orbits (with non-gravitational parameters) from JPL's Small-Body Database, which
+        also supplies measured sizes, albedos, rotation periods and masses. JPL Sentry gives
+        the impact-monitoring status. NASA NeoWs feeds the live list of this month's passes.
       </p>
 
       <div class="codeblock">
-        <div class="head"><span>data/pipeline.ts</span><span>flow</span></div>
+        <div class="head"><span>scripts/ephem</span><span>flow</span></div>
         <pre>
-NeoWs <span class="comment">/* classification, threat metadata */</span>
-  └─► CatalogEntry { spkId, name, designation, classification, riskLevel }
+de421_tables.py <span class="comment">/* JPL DE421 via jplephem: Earth, Moon every 6 h, planets daily */</span>
+  └─► .cache/de421/*.bin
        │
        ▼
-Horizons <span class="comment">/* state vectors + covariance, K224/56 solution */</span>
-  └─► EphemerisRecord { r[3], v[3], cov[6×6], epoch, arc, condition }
+build.js <span class="comment">/* MPCORB + SBDB orbits, Bulirsch-Stoer, 1990-2100 */</span>
+  └─► public/data/ephem.json { osculating segments, Earth-pass tables, approaches }
+       │      <span class="comment">/* checked against JPL close-approach data */</span>
+       ▼
+trajectory.js <span class="comment">/* same player on the server (catalog, dossier) and in the page */</span>
        │
        ▼
-LocalCache <span class="comment">/* SQLite, content-hashed, 14h TTL */</span>
-  └─► get(spkId) ─► EphemerisRecord  <span class="comment">/* O(1) on hit */</span>
-       │
-       ▼
-PhysicsEngine <span class="comment">/* pure, no I/O, no rendering */</span>
-  └─► propagate(epoch, dt, perturbers) ─► State[]
-       │
-       ▼
-Renderer <span class="comment">/* canvas, never touches physics */</span></pre>
+Renderer <span class="comment">/* Three.js, never touches physics */</span></pre>
       </div>
+      <p>
+        Planets, Pluto, the Moon and Jupiter's four large moons come from astronomy-engine
+        (VSOP87, ELP/MPP02, L1.2), about 500 to 4,000 km from DE421 for the inner planets.
+        The other 32 moons follow JPL mean orbital elements with apsidal and nodal precession,
+        phase-anchored to JPL Horizons positions on 2026-12-16 and 2027-12-16 (all within
+        0.8°, most within 0.1°). The sky is the 5,044 Hipparcos stars brighter than magnitude 6.
+      </p>
     </section>
 
     <!-- 07 -->
@@ -819,8 +825,8 @@ Renderer <span class="comment">/* canvas, never touches physics */</span></pre>
           <text x="170" y="98" font-family="JetBrains Mono" font-size="10" fill="rgba(240,244,255,0.5)" text-anchor="middle">Newton-Raphson · ε &lt; 1e-12</text>
 
           <rect x="40" y="130" width="260" height="60" rx="8" fill="rgba(26,108,246,0.08)" stroke="rgba(26,108,246,0.4)"/>
-          <text x="170" y="160" font-family="Space Grotesk" font-size="14" fill="#f0f4ff" text-anchor="middle" font-weight="500">RK4 Integrator</text>
-          <text x="170" y="178" font-family="JetBrains Mono" font-size="10" fill="rgba(240,244,255,0.5)" text-anchor="middle">Adaptive Δt · 6-body</text>
+          <text x="170" y="160" font-family="Space Grotesk" font-size="14" fill="#f0f4ff" text-anchor="middle" font-weight="500">N-body Integrator</text>
+          <text x="170" y="178" font-family="JetBrains Mono" font-size="10" fill="rgba(240,244,255,0.5)" text-anchor="middle">Bulirsch-Stoer · DE421</text>
 
           <rect x="40" y="210" width="260" height="60" rx="8" fill="rgba(26,108,246,0.08)" stroke="rgba(26,108,246,0.4)"/>
           <text x="170" y="240" font-family="Space Grotesk" font-size="14" fill="#f0f4ff" text-anchor="middle" font-weight="500">Covariance Propagation</text>
@@ -853,8 +859,111 @@ Renderer <span class="comment">/* canvas, never touches physics */</span></pre>
     </section>
 
     <!-- 08 -->
+    <section class="chapter" id="magnetic">
+      <div class="num">08 · Magnetic fields</div>
+      <h2>Field lines are integrated, not drawn.</h2>
+      <p>
+        Focus a planet (or Ganymede) and press <code>M</code>: the field you see is
+        computed for that instant. The internal field is the published
+        spherical-harmonic model from spacecraft data, turned to the body's real
+        orientation with the IAU rotation elements. Around it, the magnetopause is
+        sized by the solar wind pressure at the planet's real distance from the Sun,
+        and the currents that flow on it are solved numerically so that no field
+        line crosses it. The tail current is set by pressure balance. How much
+        of the field is open to the solar wind comes from dayside reconnection,
+        computed at the magnetopause, and an open-flux budget carried through
+        time. Whether a field line closes on the planet or opens into the solar
+        wind is then an output of the integration, and the auroral ovals and moon
+        footprints are read off those lines.
+      </p>
+
+      <div class="codeblock">
+        <div class="head"><span>src/physics/magnetosphere.js</span><span>model</span></div>
+        <pre>
+B = B<sub>internal</sub>  <span class="comment">/* IGRF-14, JRM33, Cassini 11, AH5, O8, Anderson 2012, Kivelson 2002 */</span>
+  + B<sub>disc</sub>      <span class="comment">/* Con2020 (Jupiter), CAN ring current (Saturn) */</span>
+  + B<sub>tail</sub>      <span class="comment">/* hinged current sheet, lobe field from K·Dp·sin²ψ + p_static */</span>
+  + B<sub>shield</sub>    <span class="comment">/* magnetopause currents: B·n = 0, least squares + Tikhonov */</span>
+  + ε·B<sub>IMF</sub>     <span class="comment">/* Parker spiral or the measured wind; ε = 0.12·Φ<sub>D</sub>/Φ<sub>D,max</sub> */</span>
+
+Φ<sub>D</sub> = f·∫ E<sub>R</sub> dl   <span class="comment">/* along the dayside X-line, closed field only */</span>
+E<sub>R</sub> = 0.1·(2B₁B₂/(B₁+B₂))·v<sub>out</sub>   <span class="comment">/* Cassak &amp; Shay 2007 */</span>
+onset: Δβ &lt; 2·tan(θ/2)    <span class="comment">/* Swisdak et al. 2010 */</span>
+dΦ<sub>open</sub>/dt = Φ<sub>D</sub> − Φ<sub>open</sub>/τ   <span class="comment">/* Cowley &amp; Lockwood 1992 */</span>
+
+field line: dr/ds = ±B/|B|, Dormand-Prince 5(4), adaptive step
+work: Web Worker, ~0.1 to 0.3 s per solution, re-solved as the field turns</pre>
+      </div>
+
+      <p>
+        Boundaries: Earth uses Shue et al. 1998, Jupiter Rutala et al. 2025,
+        Saturn Kanani et al. 2010, and Mercury, Uranus and Neptune the
+        Chapman-Ferraro pressure balance on their own dipoles (it reproduces
+        Mercury's observed 1.45 R and Neptune's 26 R). The bow shock stands off by
+        the gas-dynamic law with the fast-mode Mach number of the local solar wind,
+        and its flanks follow the Mach cone. In live mode Earth uses the solar wind
+        measured at L1 (NOAA SWPC) instead of the average.
+      </p>
+      <p>
+        Reconnection follows Masters (2014, 2015). Each point of the dayside
+        magnetopause meets the solar wind's field, draped and compressed by the
+        bow shock, with a plasma depletion layer taking 85 % off its β; inside,
+        the planet's field direction comes from the model and its strength from
+        pressure balance. Reconnection can start only where the two fields are
+        sheared enough for the jump in β across the boundary (Swisdak et al.
+        2010) and where the sheath flow does not outrun the outflow, and only on
+        closed field between the cusps, since IMF meeting the lobes poleward of
+        them swaps open lines instead of opening new ones. Its local rate is the
+        asymmetric Cassak-Shay rate, integrated along the X-line from the
+        strongest site. One factor, f = 0.208, sets how much of that line
+        reconnects at the local rate. It is fixed once at Earth, the only planet
+        whose global dayside rate is measured (53.6 kV for a 5 nT southward
+        field at 430 km/s, Milan et al. 2012), and used unchanged everywhere.
+        Without it the same physics gives Uranus a median of about 13 kV over a
+        rotation, in line with the ~22 kV Zomerdijk-Russell et al. (2025) find
+        with this method over many solar wind states.
+      </p>
+      <p>
+        The open flux this creates fills the outer tail lobes and is closed again
+        by the tail on a timescale τ: 2 minutes at Mercury, 2 hours at Earth,
+        days at Saturn and weeks at Jupiter. The page steps the budget between
+        solutions (exactly, for a rate held constant over the step), and field
+        lines that leave the tail in the outer lobes are drawn open while those
+        nearer the current sheet close farther downstream. Uranus is where this
+        shows: its field, 59° from its spin axis, swings against the solar wind
+        once every 17.2 hours, so the shear at the nose sweeps from near 0° to
+        near 180° and back. Reconnection switches on for about half the day,
+        the open flux climbs tenfold and drains again: the magnetosphere opens
+        and closes once a rotation, the "switch" Cao &amp; Paty (2017) found in MHD
+        simulations. Neptune, 47° tilted, does the same. Uranus and Neptune's
+        closing time (one radian of rotation, P/2π) is assumed.
+      </p>
+      <p>
+        Checks in <code>tests/magnetosphere.test.js</code>: the harmonic sums match an
+        independent evaluation of the same coefficients to 10⁻⁶, the Con2020 port
+        matches the con2020 Python package, dipole field lines follow
+        r = L cos²λ, ∇·B vanishes, the magnetopause residual |B·n|/|B| stays under
+        5 %, Earth's minimum surface field lands on the South Atlantic Anomaly
+        (≈22 µT), Earth's dayside rate is zero for northward IMF and within 15 % of
+        Milan et al. for southward, and Uranus's open flux swings more than
+        fivefold through a day.
+      </p>
+      <p>
+        What it is not: a magnetostatic model, not MHD. Reconnection enters as a
+        rate and a budget, not as flows: there is no substorm, the average solar
+        wind has no north-south swings (so Earth and Saturn couple weakly unless
+        the live wind turns south), the tail of Uranus and Neptune does not twist
+        downstream, and parameters with no published
+        fit (tail sheet position at the giant planets, magnetopause flaring at Uranus
+        and Neptune) are marked as assumed in the panel. Neptune's magnetic
+        longitude has been unknown since 1989, so its field has the right shape but
+        not the right phase.
+      </p>
+    </section>
+
+    <!-- 09 -->
     <section class="chapter limits" id="limits">
-      <div class="num">08 · Known limitations</div>
+      <div class="num">09 · Known limitations</div>
       <h2>What NEO Radar does not yet model.</h2>
       <p>
         Honesty about scope is the only way to earn trust about accuracy.
@@ -909,19 +1018,14 @@ Renderer <span class="comment">/* canvas, never touches physics */</span></pre>
       <p>Newton-Raphson iterations to ε = 10⁻¹² for Apophis (e=0.191). Live result from <code>solveKeplerTraced()</code>.</p>
     </div>
     <div class="card">
-      <div class="k">Integration accuracy</div>
-      <div class="v">412 <small>km</small></div>
-      <p>RMS position deviation from JPL Horizons over 50-year propagation window.</p>
-    </div>
-    <div class="card">
-      <div class="k">Cache hit rate</div>
-      <div class="v">99.4<small>%</small></div>
-      <p>Local ephemeris cache hit rate during normal session. TTL = 14h.</p>
+      <div class="k">Accuracy vs JPL</div>
+      <div class="v"><%= stats.worst != null ? stats.worst.toLocaleString('en-US') : '—' %> <small>km</small></div>
+      <p>Worst miss-distance difference against JPL's close-approach data over ten Earth passes, 2011 to 2037<%= stats.apo ? ' (Apophis 2029: ' + (stats.apo.diff_km > 0 ? '+' : '') + stats.apo.diff_km + ' km)' : '' %>.</p>
     </div>
     <div class="card">
       <div class="k">Code size</div>
-      <div class="v">4,210 <small>LOC</small></div>
-      <p>Physics layer: 1,840 LOC · Renderer: 2,370 LOC · No shared symbols.</p>
+      <div class="v"><%= (stats.physics + stats.renderer).toLocaleString('en-US') %> <small>lines</small></div>
+      <p>Physics and data layer: <%= stats.physics.toLocaleString('en-US') %> · Renderer: <%= stats.renderer.toLocaleString('en-US') %>.</p>
     </div>
   </aside>
 </main>
@@ -936,7 +1040,7 @@ Renderer <span class="comment">/* canvas, never touches physics */</span></pre>
       </g>
       <path d="M32 6 L34.6 30 L48 32 L34.6 34 L32 58 L29.4 34 L16 32 L29.4 30 Z" fill="currentColor"/>
     </svg>
-    <span class="credit">Built with JPL Horizons · NASA NeoWs</span>
+    <span class="credit">Orbits: Minor Planet Center · Planets: JPL DE421 · Live feed: NASA NeoWs</span>
   </div>
   <div style="display:flex; align-items:center; gap:12px; font-family:var(--font-mono); font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-3);">
     <span>Developed by Davi Martins</span>
