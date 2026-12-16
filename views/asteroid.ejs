@@ -263,7 +263,10 @@
         <div class="cell">
           <div class="k">Earth MOID</div>
           <div class="v"><%= neo.moid_au < 0.01 ? Math.round(neo.moid_au * AUKM).toLocaleString('en-US') : neo.moid_au %><small><%= neo.moid_au < 0.01 ? ' km' : ' AU' %></small></div>
-          <div class="d">Closest distance between the two orbits<%= neo.pha ? ' · potentially hazardous' : '' %></div>
+          <div class="d">Closest distance between the two orbits, computed for today<%= neo.pha ? ' · potentially hazardous' : '' %></div>
+<% if (typeof sbdbMoid !== 'undefined' && sbdbMoid) { %>
+          <div class="d" style="margin-top:6px;opacity:0.75;">JPL SBDB: <%= sbdbMoid.moid_au %> AU (<%= sbdbMoid.moid_km.toLocaleString('en-US') %> km, epoch <%= sbdbMoid.epochISO %>). The MOID of near-tangent orbits changes with epoch.</div>
+<% } %>
         </div>
       </div>
 

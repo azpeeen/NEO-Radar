@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 const path = require('path');
 const fs   = require('fs');
 const https = require('https');
+const { Worker } = require('worker_threads');
 
 const { addSupporter } = require('../src/data/supporters');
 
@@ -15,17 +16,11 @@ const DB_PATH   = path.join(CACHE_DIR, 'asteroids_mpc.db');
 
 // Lazy-loaded physics modules (loaded once on first use)
 let _deriveAll    = null;
-let _promoteAst   = null;
 
 function getDeriveAll() {
   if (!_deriveAll) _deriveAll = require('../src/physics/derive').deriveAll;
   return _deriveAll;
 }
-function getPromote() {
-  if (!_promoteAst) _promoteAst = require('../src/physics/promote').promoteAsteroid;
-  return _promoteAst;
-}
-
 // ── Backend selection (lazy, cached) ─────────────────────────────────────────
 
 let _sqliteDB  = null;
@@ -262,10 +257,35 @@ router.get('/asteroid/:designation', async (req, res) => {
   return res.json({ designation: ast.designation, name: ast.name, elements: ast, derived, jpl });
 });
 
+// ── Trajectory promotion, off the event loop ─────────────────────────────────
+// promoteAsteroid() is ~70 s of pure CPU. Run inline it froze the whole
+// server, so it goes to a worker thread. Results are deterministic in
+// (elements, jd), so they are cached outright; concurrent requests for the
+// same key share one worker instead of starting a second run.
+const TRAJ_WORKER   = path.join(__dirname, '..', 'src', 'physics', 'promoteWorker.js');
+const TRAJ_CACHE_MAX = 32;
+const trajCache    = new Map();
+const trajInFlight = new Map();
+
+function promoteOffThread(ast, jd, opts) {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(TRAJ_WORKER, { workerData: { ast, jd, opts } });
+    let settled = false;
+    const done = (fn, arg) => { if (!settled) { settled = true; fn(arg); } };
+    w.on('message', (m) => {
+      if (m && m.ok) done(resolve, m.result);
+      else done(reject, new Error((m && m.error) || 'unknown worker failure'));
+      w.terminate();
+    });
+    w.on('error', (err) => done(reject, err));
+    w.on('exit', (code) => done(reject, new Error('promote worker exited with code ' + code)));
+  });
+}
+
 // ── GET /api/asteroid/:designation/trajectory ─────────────────────────────────
 // Runs full RK4 N-body promotion with Monte Carlo uncertainty.
 // Query param: jd (current Julian Date, required)
-router.get('/asteroid/:designation/trajectory', (req, res) => {
+router.get('/asteroid/:designation/trajectory', async (req, res) => {
   const desig = req.params.designation;
   const jd    = parseFloat(req.query.jd);
 
@@ -278,18 +298,30 @@ router.get('/asteroid/:designation/trajectory', (req, res) => {
     return res.status(404).json({ error: `Asteroid "${desig}" not found` });
   }
 
-  let result;
-  try {
-    result = getPromote()(ast, jd, {
+  const key = `${ast.designation}|${jd.toFixed(4)}`;
+  if (trajCache.has(key)) return res.json(trajCache.get(key));
+
+  let pending = trajInFlight.get(key);
+  if (!pending) {
+    pending = promoteOffThread(ast, jd, {
       backYears: 2,
       fwdYears:  5,
       outputDt:  1,    // 1-day output cadence
       N_MC:      64,
     });
+    trajInFlight.set(key, pending);
+    pending.catch(() => {}).then(() => trajInFlight.delete(key));
+  }
+
+  let result;
+  try {
+    result = await pending;
   } catch (err) {
     return res.status(500).json({ error: `promote: ${err.message}` });
   }
 
+  trajCache.set(key, result);
+  if (trajCache.size > TRAJ_CACHE_MAX) trajCache.delete(trajCache.keys().next().value);
   return res.json(result);
 });
 
