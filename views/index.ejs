@@ -16,9 +16,9 @@
     <div>
       <div class="hero-eyebrow-row">
         <span class="jpl-badge subtle">
-          Data · JPL Horizons
+          Data · MPC · JPL DE421 · NASA NeoWs
         </span>
-        <span class="eyebrow">MAY · 2026</span>
+        <span class="eyebrow"><%= month %></span>
       </div>
 
       <h1>
@@ -32,10 +32,11 @@
       </h1>
 
       <p class="hero-lede">
-        NEO Radar is a real orbital-mechanics engine for tracking Near-Earth Objects.
-        47 high-fidelity objects with full RK4 N-body dynamics (Sun, Earth, Jupiter,
-        Saturn, Uranus, Neptune), plus 41,812 MPC catalog asteroids with real positions
-        — all 8 planets rendered in 3D. Click any asteroid for a complete physical dossier.
+        NEO Radar is an orbital-mechanics engine for near-Earth objects. 47 real asteroids
+        and 5 comets are integrated with JPL's DE421 planetary ephemeris (Sun, eight planets,
+        Moon, Pluto and general relativity) and checked against JPL's own close-approach data,
+        alongside 41,812 Minor Planet Center asteroids, the planets and 37 moons where they
+        really are. Click any asteroid for its physical dossier.
       </p>
 
       <div class="ctas">
@@ -52,41 +53,28 @@
     <!-- right: live data card -->
     <div class="card hero-data">
       <div class="hdr">
-        <span class="ttl">Next Close Approach</span>
+        <span class="ttl">Next Earth Passes</span>
         <span class="now"><span class="live-dot" style="font-size:10px"></span></span>
       </div>
+<% const h0 = heroList[0]; const fmtDist = (n) => n.ld == null ? '—' : (n.ld < 1 && n.km ? n.km.toLocaleString('en-US') + ' km' : n.ld.toFixed(n.ld < 10 ? 2 : 1) + ' LD'); %>
       <div>
-        <div class="figure num">0.71<span class="unit">lunar distances</span></div>
-        <div style="font-family: var(--font-mono); font-size: 11px; color: var(--ink-4); margin-top: 4px; letter-spacing: 0.04em;">2025 PT5 · in 2 d 14 h 22 m</div>
+        <div class="figure num"><%= h0 && h0.ld != null ? h0.ld.toFixed(h0.ld < 10 ? 2 : 1) : '—' %><span class="unit">lunar distances</span></div>
+        <div style="font-family: var(--font-mono); font-size: 11px; color: var(--ink-4); margin-top: 4px; letter-spacing: 0.04em;"><%= h0 ? h0.name + ' · ' + h0.date : '' %></div>
       </div>
       <div style="margin-top: 6px;">
+        <% heroList.slice(1, 4).forEach(function (n) { %>
         <div class="row">
           <div>
-            <div class="lbl">2024 YR4</div>
-            <div class="designation">a=1.18 AU · e=0.66</div>
+            <div class="lbl"><%= n.name %></div>
+            <div class="designation"><%= n.date %></div>
           </div>
-          <span class="risk monitor">Monitor</span>
-          <span class="dist">0.94 LD</span>
+          <span class="risk <%= n.risk %>"><%= n.risk.charAt(0).toUpperCase() + n.risk.slice(1) %></span>
+          <span class="dist"><%= fmtDist(n) %></span>
         </div>
-        <div class="row">
-          <div>
-            <div class="lbl">Apophis</div>
-            <div class="designation">99942 · NEA, Aten</div>
-          </div>
-          <span class="risk caution">Caution</span>
-          <span class="dist">31,800 km</span>
-        </div>
-        <div class="row">
-          <div>
-            <div class="lbl">2025 QV1</div>
-            <div class="designation">a=0.93 AU · e=0.41</div>
-          </div>
-          <span class="risk safe">Safe</span>
-          <span class="dist">2.4 LD</span>
-        </div>
+        <% }) %>
       </div>
       <a href="/radar" style="display:flex; align-items:center; justify-content:space-between; padding:14px 0 0; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-2); text-decoration:none;">
-        View All 41,859 Tracked
+        Open the radar · 41,812 + 47 objects
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
       </a>
     </div>
@@ -117,9 +105,9 @@
       <h2>Real physics. Not approximations.</h2>
     </div>
     <p class="desc">
-      Every trajectory in NEO Radar is integrated from JPL Horizons ephemeris with full
-      gravitational perturbation from Earth, Jupiter, Saturn, Uranus, and Neptune. The
-      numbers you see are the numbers a mission planner would see.
+      Every tracked trajectory is integrated against JPL's DE421 ephemeris with the pull of
+      the Sun, all eight planets, the Moon and Pluto, and checked against JPL's own predictions.
+      The planets and moons sit where they really are, right now.
     </p>
   </div>
 
@@ -190,19 +178,19 @@
         </svg>
       </div>
       <div class="num">02 / Perturbation</div>
-      <h3>Jupiter and Saturn pulled, and you see the pull.</h3>
+      <h3>Every planet pulls, and the path shows it.</h3>
       <p>
-        Toggle outer-planet gravity on or off. The uncertainty cone widens visibly
-        on Jupiter-flyby trajectories — what mission planners call the keyhole problem.
+        Each object is integrated with the Sun, all eight planets, the Moon and Pluto from
+        JPL's DE421 ephemeris, plus relativity, so Apophis's 2029 flyby happens where it really will.
       </p>
       <div class="tags">
-        <span class="tag">N-body RK4</span>
-        <span class="tag">Adaptive Δt</span>
-        <span class="tag">6-body integration</span>
+        <span class="tag">Bulirsch-Stoer</span>
+        <span class="tag">JPL DE421</span>
+        <span class="tag">10 perturbers</span>
       </div>
     </div>
 
-    <!-- 3: JPL Horizons -->
+    <!-- 3: Data -->
     <div class="card feature">
       <div class="visual">
         <svg viewBox="0 0 320 160" preserveAspectRatio="xMidYMid meet">
@@ -218,24 +206,24 @@
           </g>
           <!-- observation arc -->
           <line x1="60" y1="80" x2="190" y2="80" stroke="#1a6cf6" stroke-width="3" stroke-linecap="round" opacity="0.9"></line>
-          <text x="60" y="68" font-family="JetBrains Mono" font-size="9" fill="#4f8fff">26 yr arc</text>
+          <text x="60" y="68" font-family="JetBrains Mono" font-size="9" fill="#4f8fff">observation arc</text>
           <!-- accuracy circle -->
           <circle cx="220" cy="80" r="22" fill="none" stroke="rgba(26,108,246,0.5)"></circle>
           <circle cx="220" cy="80" r="14" fill="none" stroke="rgba(26,108,246,0.7)"></circle>
           <circle cx="220" cy="80" r="3" fill="#1a6cf6"></circle>
-          <text x="220" y="130" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="rgba(79,143,255,0.8)">σ = 412 km</text>
+          <text x="220" y="130" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="rgba(79,143,255,0.8)">vs JPL: &lt; <%= worstKm.toLocaleString('en-US') %> km</text>
         </svg>
       </div>
       <div class="num">03 / Data</div>
-      <h3>JPL Horizons ephemeris, locally cached.</h3>
+      <h3>Real orbits, checked against JPL.</h3>
       <p>
-        Pulled directly from JPL Horizons and pinned to disk for instant access. Observation
-        arcs and uncertainty parameters travel with every object — no approximations, no drift.
+        Orbits come from the Minor Planet Center; sizes, spins and impact monitoring from JPL's
+        Small-Body Database and Sentry. Predicted close approaches are checked against JPL's own.
       </p>
       <div class="tags">
+        <span class="tag">MPC orbits</span>
+        <span class="tag">JPL SBDB · Sentry</span>
         <span class="tag">NASA NeoWs</span>
-        <span class="tag">SPICE kernels</span>
-        <span class="tag">Local cache</span>
       </div>
     </div>
   </div>
@@ -255,7 +243,7 @@
     Track asteroids near Earth today, including Apophis, the asteroid with a close approach
     in 2029, often searched for as Apophis 2029. Use the asteroid radar as a planetary radar,
     meteor tracker, space map, and asteroid watch while exploring the orbits of all 8 planets,
-    20 moons, and 5 real comets including Halley's Comet.
+    37 moons, and 5 real comets including Halley's Comet.
   </p>
 </section>
 
@@ -266,51 +254,45 @@
       <span class="eyebrow">Trust</span>
       <h2>How accurate is it?</h2>
       <p>
-        We benchmark every NEO Radar trajectory against JPL Horizons ephemeris over a
-        50-year window. Where simplified two-body models drift by tens of thousands of
-        kilometers, NEO Radar stays inside the actual uncertainty cone.
+        Every close approach NEO Radar predicts comes out of its own N-body integration.
+        We check it against JPL's close-approach database for ten passes from 2011 to 2037:
+        the worst miss-distance difference is <%= worstKm.toLocaleString('en-US') %> km, and
+        the times of closest approach agree within about two minutes.
       </p>
       <p>
-        Position accuracy is computed as RMS deviation from JPL ground truth across the
-        same 50-year window for the 47 high-fidelity objects.
+        Apophis, 13 April 2029: JPL says <%= apo.jpl_km.toLocaleString('en-US') %> km from Earth's centre,
+        NEO Radar says <%= apo.ours_km.toLocaleString('en-US') %> km.
+        <% if (keplerApoKm) { %>A Kepler-only orbit started from the same 2026 position would be <%= keplerApoKm.toLocaleString('en-US') %> km off at that moment.<% } %>
       </p>
     </div>
 
     <div>
       <div class="compare">
+        <% validation.slice(0, 5).forEach(function (v) { %>
         <div class="compare-row jpl">
-          <span class="lbl">NEO Radar</span>
-          <span class="bar"><span class="fill"></span></span>
-          <span class="val">412 km</span>
+          <span class="lbl"><%= v.jpl_utc.slice(0, 10) %></span>
+          <span class="bar"><span class="fill" style="width:<%= Math.max(2, Math.min(100, Math.abs(v.diff_km) / Math.max(1, worstKm) * 100)).toFixed(0) %>%"></span></span>
+          <span class="val"><%= (v.diff_km > 0 ? '+' : '') + v.diff_km.toLocaleString('en-US') %> km</span>
         </div>
-        <div class="compare-row kep">
-          <span class="lbl">Kepler-only</span>
-          <span class="bar"><span class="fill"></span></span>
-          <span class="val">18,400 km</span>
-        </div>
-        <div class="compare-row two">
-          <span class="lbl">2-body sim</span>
-          <span class="bar"><span class="fill"></span></span>
-          <span class="val">112,000 km</span>
-        </div>
+        <% }) %>
       </div>
 
       <div class="stats">
         <div class="stat">
-          <div class="k">Position RMS · 50 yr</div>
-          <div class="v">412 <span style="font-family:var(--font-mono); font-size: 13px; color: var(--ink-3); font-weight:400;">km</span></div>
+          <div class="k">Worst miss vs JPL · 10 passes</div>
+          <div class="v"><%= worstKm.toLocaleString('en-US') %> <span style="font-family:var(--font-mono); font-size: 13px; color: var(--ink-3); font-weight:400;">km</span></div>
         </div>
         <div class="stat">
           <div class="k">Catalog Objects</div>
-          <div class="v">41,859</div>
+          <div class="v">41,812</div>
         </div>
         <div class="stat">
-          <div class="k">Integrator Order</div>
-          <div class="v">RK4</div>
+          <div class="k">Integrator</div>
+          <div class="v">Bulirsch-Stoer</div>
         </div>
         <div class="stat">
           <div class="k">Adaptive Δt</div>
-          <div class="v">10⁻³–10⁰ <span style="font-family:var(--font-mono); font-size: 13px; color: var(--ink-3); font-weight:400;">d</span></div>
+          <div class="v">17 s – 2 <span style="font-family:var(--font-mono); font-size: 13px; color: var(--ink-3); font-weight:400;">d</span></div>
         </div>
       </div>
     </div>
@@ -328,7 +310,7 @@
       </g>
       <path d="M32 6 L34.6 30 L48 32 L34.6 34 L32 58 L29.4 34 L16 32 L29.4 30 Z" fill="currentColor"></path>
     </svg>
-    <span class="credit">Built with JPL Horizons · NASA NeoWs</span>
+    <span class="credit">Orbits: Minor Planet Center · Planets: JPL DE421 · Live feed: NASA NeoWs</span>
   </div>
   <div style="display:flex; align-items:center; gap:12px; font-family:var(--font-mono); font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-3);">
     <span>Developed by Davi Martins</span>

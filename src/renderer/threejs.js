@@ -105,13 +105,74 @@ var SIDEREAL_DAY = {
   jupiter: 0.41354, saturn: 0.44401, uranus: -0.71833, neptune: 0.67125,
 };
 
-// Axial tilt relative to the ecliptic, degrees. Pluto is here only for
-// Charon's orbital plane (see moonPlaneTilt): obliquity 119.51° [NSSDCA].
-var AXIAL_TILT = {
-  mercury: 0.034, venus: 177.4, earth:  23.44, mars:    25.19,
-  jupiter: 3.13,  saturn: 26.73, uranus: 97.77, neptune: 28.32,
-  pluto: 119.51,
+// Orientation of the planets (and Pluto, for Charon's plane): IAU WGCCRE 2015
+// rotation elements (Archinal et al. 2018, Celest. Mech. 130:22):
+//   [pole RA at J2000, RA rate /century, pole Dec at J2000, Dec rate /century,
+//    prime meridian W at J2000, W rate deg/day]
+// The pole is where the body's north (IAU) axis really points; W puts its prime
+// meridian (Greenwich for Earth, System III for Jupiter) where it is at that
+// instant, so Earth's lit side matches the real time of day. Uranus turns at
+// the Lamy et al. 2025 period (17.247864 h, anchored to the IAU/Voyager frame
+// at the 1986 encounter) so the globe and its magnetic field stay together.
+// Same numbers as src/physics/magnetosphere.js: the layers share data, never
+// code, and tests/magnetosphere.test.js checks that the two copies agree.
+var IAU_ROT = {
+  mercury: [281.0103, -0.0328, 61.4155, -0.0049, 329.5988, 6.1385108],
+  venus:   [272.76, 0, 67.16, 0, 160.20, -1.4813688],
+  earth:   [0.00, -0.641, 90.00, -0.557, 190.147, 360.9856235],
+  mars:    [317.269202, -0.10927547, 54.432516, -0.05827105, 176.049863, 350.891982443297],
+  jupiter: [268.056595, -0.006499, 64.495303, 0.002413, 284.95, 870.5360000],
+  saturn:  [40.589, -0.036, 83.537, -0.004, 38.90, 810.7939024],
+  uranus:  [257.311, 0, -15.175, 0, 286.8136964, -500.9315936],
+  neptune: [299.36, 0, 43.46, 0, 249.978, 541.1397757],
+  pluto:   [132.993, 0, -6.163, 0, 302.695, 56.3625225],
 };
+// The page's simTime counts days from 2026-05-27 12:00 UTC = J2000 + 9643 d;
+// rotation angles want TT (UTC + 69.184 s).
+var SIM_EPOCH_D_TT = 9643 + 69.184 / 86400;
+var _ICRF_OBL = 23.4392911 * Math.PI / 180;
+
+// Pole frame of a body at d days from J2000 (TT): columns = equator node,
+// node rotated 90° east, north pole, in ecliptic axes. W rotates about z.
+function iauPoleFrame(key, d) {
+  var e = IAU_ROT[key];
+  if (!e) return null;
+  var T = d / 36525, D2R = Math.PI / 180;
+  var ra = e[0] + e[1] * T, dec = e[2] + e[3] * T;
+  if (key === 'neptune') {                       // the one periodic term above 0.5°
+    var N = (357.85 + 52.316 * T) * D2R;
+    ra += 0.70 * Math.sin(N); dec -= 0.51 * Math.cos(N);
+  }
+  ra *= D2R; dec *= D2R;
+  var c = Math.cos(_ICRF_OBL), s = Math.sin(_ICRF_OBL);
+  function ecl(x, y, z) { return [x, c * y + s * z, -s * y + c * z]; }
+  var p = ecl(Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec));
+  var n = ecl(-Math.sin(ra), Math.cos(ra), 0);
+  var q = [p[1] * n[2] - p[2] * n[1], p[2] * n[0] - p[0] * n[2], p[0] * n[1] - p[1] * n[0]];
+  return { node: n, east: q, pole: p };
+}
+// Prime-meridian angle (rad, reduced mod 2π) at d days from J2000 (TT)
+function iauSpin(key, d) {
+  var e = IAU_ROT[key];
+  if (!e) return 0;
+  var W = e[4] + e[5] * d;
+  if (key === 'neptune') W -= 0.48 * Math.sin((357.85 + 52.316 * d / 36525) * Math.PI / 180);
+  W = ((W % 360) + 360) % 360;
+  return W * Math.PI / 180;
+}
+var _poleQuatCache = {};
+// THREE quaternion of a parent's pole frame at the sim epoch (moon planes)
+function poleQuat(key) {
+  if (_poleQuatCache[key]) return _poleQuatCache[key];
+  var f = iauPoleFrame(key, SIM_EPOCH_D_TT);
+  if (!f || typeof THREE === 'undefined') return null;
+  var m = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(f.node[0], f.node[1], f.node[2]),
+    new THREE.Vector3(f.east[0], f.east[1], f.east[2]),
+    new THREE.Vector3(f.pole[0], f.pole[1], f.pole[2]));
+  _poleQuatCache[key] = new THREE.Quaternion().setFromRotationMatrix(m);
+  return _poleQuatCache[key];
+}
 
 // ── Moons: visual-only circular orbits around their parent ──────────────────
 // a in AU, T in days (negative = retrograde: Triton, Phoebe), r = physical
@@ -307,7 +368,9 @@ var DWARF_PLANETS = [
   },
 ];
 
-// ── Comets — JPL Kepler elements, each at its OWN epoch_jd ───────────────────
+// ── Comets — fallback Kepler elements; the page replaces them with the N-body
+// trajectory (JPL SBDB orbit + non-gravitational forces, DE421) once
+// /data/ephem.json loads ───────────────────────────────────────────────────
 // The page (radar.ejs _elemsFromEpoch) propagates M from epoch_jd to the sim
 // epoch, so Halley (epoch 2061, near perihelion) correctly sits near aphelion
 // in 2026. body = manifest slug prefix; tail_color tints the dust tail (the
@@ -346,46 +409,239 @@ var COMETS = [
   },
 ];
 
-// Coma/tails become visible inside this heliocentric distance (AU)
-var COMET_ACTIVE_AU = 2.5;
-
-// Local circular-orbit offset from the parent at simTime (days from the sim
-// epoch JD 2461188.0 = J2000 + 9643 d — same phase convention the page's old
-// moonPos() used, so the Moon keeps its position across this refactor).
-function moonLocalPos(data, simTime) {
-  var Tabs = Math.abs(data.T);
-  var phase0 = ((9643 % Tabs) / Tabs) * 2 * Math.PI;
-  var sign = data.T < 0 ? -1 : 1;
-  var angle = phase0 + sign * (simTime / Tabs) * 2 * Math.PI + (data.lead || 0) * Math.PI / 180;
-  var out = moonOrbitPoint(data, angle, {});
-  out.angle = angle;
-  return out;
+// Comet activity follows water-ice sublimation: the Marsden-Sekanina-Yeomans
+// g(r) curve (1 at 1 AU, a few % at 3 AU, gone by ~4 AU), the same function
+// JPL's non-gravitational orbit fits use. Q1 = water production at 1 AU
+// (molecules/s), order-of-magnitude values from spacecraft and ground-based
+// measurements; tail and coma sizes scale with sqrt(Q), anchored to Halley
+// in 1986 (ion tail ~0.5 AU, coma ~2.5e5 km).
+// Polar flattening f = (Req − Rpol)/Req (NASA NSSDCA planetary fact sheets)
+var FLATTENING = { mercury: 0.0009, venus: 0, earth: 0.00335, mars: 0.00589,
+  jupiter: 0.06487, saturn: 0.09796, uranus: 0.02293, neptune: 0.0171 };
+// Ring systems besides Saturn's: [inner km, outer km, opacity, color], R = equatorial
+// radius (NASA NSSDCA Jovian, Uranian and Neptunian ring fact sheets)
+var FAINT_RINGS = {
+  jupiter: { R: 71492, bands: [[89400, 123000, 0.035, '#9a8670'], [122500, 129000, 0.09, '#b59f84'],
+                               [129000, 182000, 0.015, '#9a8670'], [129000, 226000, 0.01, '#9a8670']] },
+  uranus:  { R: 25559, bands: [[41837, 51149, 0.05, '#8d969e'], [51099, 51199, 0.35, '#b8c0c6'],
+                               [66100, 69900, 0.015, '#8d969e'], [86000, 103000, 0.012, '#8a9db0']] },
+  neptune: { R: 24764, bands: [[40900, 42900, 0.04, '#8d969e'], [53140, 53260, 0.22, '#b8c0c6'],
+                               [53200, 57200, 0.02, '#8d969e'], [62915, 62950, 0.28, '#b8c0c6']] },
+};
+var COMET_ACTIVE_AU = 3.4;                 // g(r) < 1 % beyond: nothing shown
+function cometG(r) {
+  var x = r / 2.808;
+  return 0.1112620426 * Math.pow(x, -2.15) * Math.pow(1 + Math.pow(x, 5.093), -4.6142);
 }
+var COMET_Q1 = { halley: 5e29, churyumov: 2.5e28, hartley2: 1.2e28, tempel1: 2.5e28, wild2: 3e28 };
 
-// Tilt of a moon's reference plane away from the ecliptic (rad): the parent's
-// obliquity, applied about scene Y exactly like the planet mesh
-// (group.rotation.y), so orbit, rings and globe share one equator.
-function moonPlaneTilt(data) {
-  return data.ecl ? 0 : (AXIAL_TILT[data.parent] || 0) * Math.PI / 180;
-}
+// ── Moon ephemerides ─────────────────────────────────────────────────────────
+// Earth's Moon and Io, Europa, Ganymede, Callisto come from astronomy-engine
+// (ELP/MPP02 truncated, Lieske E5 theory). Every other moon follows the JPL
+// mean orbital elements (ssd.jpl.nasa.gov/sats/elem, epoch 2000-01-01.5 TDB):
+//   a km, e, w (deg), M (deg), i (deg), node (deg), P (sidereal period, d),
+//   Pw / Pn (apsidal / nodal precession period, yr), ra/dec: pole of the
+//   reference plane in ICRF (Laplace plane, or the planet's equator).
+// The node is counted from where that plane crosses the ICRF equator. Apses
+// advance and nodes regress (advance for retrograde orbits), at the published
+// rates; Hyperion's apse regresses (4:3 resonance with Titan).
+// Checked against JPL Horizons on 2026-12-16 and 2027-12-16: every moon within
+// 0.8° of its true position, most within 0.1° (Daphnis anchored to 2016-2017,
+// the last Cassini-era ephemeris).
+var _URANUS_POLE = [77.311, 15.175];     // orbital-angular-momentum pole (moons orbit this way)
+var _NEPTUNE_POLE = [299.36, 43.46], _PLUTO_POLE = [132.993, -6.163];
+var MOON_ELEMS = {
+  phobos:     { a: 9375,    e: 0.015, w: 216.3, M: 189.7, i: 1.1,   node: 169.2, P: 0.3187,    Pw: 1.1,     Pn: 2.3,      ra: 317.7, dec: 52.9 , u0: 136.0642, nu: 1130.260737992, ud0: 9845.5,
+                osc: { d0: 9845.5, a: 9378.4, e: 0.015381, i: 1.0684, node: 201.0595, w: 149.0263 } },
+  deimos:     { a: 23457,   e: 0.000, w: 0.0,   M: 205.0, i: 1.8,   node: 54.3,  P: 1.2625,    Pw: 0,       Pn: 56.2,     ra: 316.6, dec: 53.5 , u0: 299.2627, nu: 285.17934242, ud0: 9845.5 },
+  amalthea:   { a: 181400,  e: 0.003, w: 180.1, M: 310.6, i: 0.4,   node: 282.9, P: 0.499918,  Pw: 0.196,   Pn: 0.393,    ra: 268.1, dec: 64.5 , u0: 333.7451, nu: 722.18056118, ud0: 9845.5 },
+  thebe:      { a: 221900,  e: 0.018, w: 26.6,  M: 182.1, i: 1.1,   node: 340.4, P: 0.676105,  Pw: 0.398,   Pn: 0.797,    ra: 268.1, dec: 64.5 , u0: 129.9431, nu: 533.950491001, ud0: 9845.5 },
+  mimas:      { a: 186000,  e: 0.020, w: 160.4, M: 275.3, i: 1.6,   node: 66.2,  P: 0.942422,  Pw: 0.493,   Pn: 0.986,    ra: 40.6,  dec: 83.5 , u0: 71.0978, nu: 382.994797136, ud0: 9845.5,
+                osc: { d0: 9845.5, a: 186003.7, e: 0.017146, i: 1.5508, node: 53.73, w: 222.4376 } },
+  enceladus:  { a: 238400,  e: 0.005, w: 119.5, M: 57.0,  i: 0.0,   node: 0.0,   P: 1.370218,  Pw: 2.916,   Pn: 0,        ra: 40.6,  dec: 83.5 , u0: 308.6302, nu: 262.732794857, ud0: 9845.5 },
+  tethys:     { a: 295000,  e: 0.001, w: 335.3, M: 0.0,   i: 1.1,   node: 273.0, P: 1.887802,  Pw: 0.005,   Pn: 4.982,    ra: 40.6,  dec: 83.5 , u0: 181.4806, nu: 190.895454175, ud0: 9845.5 },
+  dione:      { a: 377700,  e: 0.002, w: 116.0, M: 212.0, i: 0.0,   node: 0.0,   P: 2.736916,  Pw: 11.698,  Pn: 0,        ra: 40.6,  dec: 83.5 , u0: 283.745, nu: 131.53621949, ud0: 9845.5 },
+  rhea:       { a: 527200,  e: 0.001, w: 44.3,  M: 31.5,  i: 0.3,   node: 133.7, P: 4.517503,  Pw: 33.939,  Pn: 35.775,   ra: 40.6,  dec: 83.5 , u0: 112.2082, nu: 79.717699739, ud0: 9845.5,
+                osc: { d0: 9845.5, a: 527241.6, e: 0.001335, i: 0.2992, node: 88.2954, w: 113.9169 } },
+  titan:      { a: 1221900, e: 0.029, w: 78.3,  M: 11.7,  i: 0.3,   node: 78.6,  P: 15.945448, Pw: 346.680, Pn: 687.370,  ra: 36.4,  dec: 84.0 , u0: 160.172, nu: 22.578418945, ud0: 9845.5,
+                osc: { d0: 9845.5, a: 1221953.3, e: 0.02878, i: 0.3495, node: 13.1746, w: 208.9744 } },
+  hyperion:   { a: 1481500, e: 0.105, w: 214.0, M: 122.9, i: 0.6,   node: 87.1,  P: 21.276658, Pw: -20.843, Pn: 257.625,  ra: 40.2,  dec: 83.6 , u0: 327.3191, nu: 16.967069657, ud0: 9845.5,
+                osc: { d0: 9845.5, a: 1485270.7, e: 0.093201, i: 0.9179, node: 219.8923, w: 244.7369 } },
+  iapetus:    { a: 3561700, e: 0.028, w: 254.5, M: 74.8,  i: 7.6,   node: 86.5,  P: 79.331002, Pw: 1662.9,  Pn: 3130.302, ra: 288.7, dec: 78.9 , u0: 166.8111, nu: 4.538346826, ud0: 9845.5,
+                osc: { d0: 9845.5, a: 3564072.6, e: 0.028602, i: 7.5359, node: 71.8643, w: 280.6945 } },
+  phoebe:     { a: 12929400,e: 0.164, w: 240.3, M: 308.0, i: 175.2, node: 192.7, P: 550.30391, Pw: 468.321, Pn: 741.483,  ra: 276.0, dec: 67.5 , u0: 10.5665, nu: 0.65462968, ud0: 9845.5,
+                osc: { d0: 9845.5, a: 12906130.4, e: 0.167314, i: 175.08, node: 254.5036, w: 0.7322 } },
+  janus:      { a: 151500,  e: 0.007, w: 11.1,  M: 111.7, i: 0.2,   node: 159.9, P: 0.697353,  Pw: 0.240,   Pn: 0.482,    ra: 40.6,  dec: 83.5 , u0: 321.781, nu: 518.31509389, ud0: 9845.5 },
+  epimetheus: { a: 151400,  e: 0.020, w: 96.3,  M: 197.2, i: 0.3,   node: 189.8, P: 0.697012,  Pw: 0.240,   Pn: 0.482,    ra: 40.6,  dec: 83.5 , u0: 11.5429, nu: 518.562989685, ud0: 9845.5 },
+  atlas:      { a: 137700,  e: 0.001, w: 82.3,  M: 289.1, i: 0.0,   node: 0.0,   P: 0.604602,  Pw: 0.342,   Pn: 0,        ra: 40.6,  dec: 83.5 , u0: 34.6523, nu: 595.356256049, ud0: 9845.5 },
+  prometheus: { a: 139400,  e: 0.002, w: 341.9, M: 135.4, i: 0.0,   node: 0.0,   P: 0.615878,  Pw: 0.357,   Pn: 0,        ra: 40.6,  dec: 83.5 , u0: 259.3709, nu: 584.329581561, ud0: 9845.5 },
+  pandora:    { a: 141700,  e: 0.004, w: 217.9, M: 123.9, i: 0.0,   node: 0.0,   P: 0.631369,  Pw: 0.379,   Pn: 0,        ra: 40.6,  dec: 83.5 , u0: 319.4184, nu: 569.823699499, ud0: 9845.5 },
+  pan:        { a: 133600,  e: 0.000, w: 0.0,   M: 146.6, i: 0.0,   node: 0.0,   P: 0.575051,  Pw: 0,       Pn: 0,        ra: 40.6,  dec: 83.5 , u0: 182.0243, nu: 626.031732672, ud0: 9845.5 },
+  daphnis:    { a: 136500,  e: 0.000, w: 0.0,   M: 153.6, i: 0.0,   node: 0.0,   P: 0.594080,  Pw: 0,       Pn: 0,        ra: 40.6,  dec: 83.5 , u0: 283.8667, nu: 605.978758027, ud0: 6194.5 },
+  telesto:    { a: 295000,  e: 0.001, w: 66.2,  M: 360.0, i: 1.2,   node: 242.1, P: 1.887802,  Pw: 0.005,   Pn: 4.982,    ra: 40.6,  dec: 83.5 , u0: 271.0792, nu: 190.902472566, ud0: 9845.5 },
+  calypso:    { a: 295000,  e: 0.001, w: 221.6, M: 0.0,   i: 1.5,   node: 326.6, P: 1.887803,  Pw: 0.005,   Pn: 4.983,    ra: 40.6,  dec: 83.5 , u0: 70.9092, nu: 190.876192613, ud0: 9845.5 },
+  helene:     { a: 377600,  e: 0.007, w: 194.3, M: -64.5, i: 0.2,   node: 260.8, P: 2.736916,  Pw: 5.825,   Pn: 11.707,   ra: 40.6,  dec: 83.5 , u0: 200.3389, nu: 131.588770361, ud0: 9845.5 },
+  miranda:    { a: 129846,  e: 0.001, w: 154.8, M: 73.0,  i: 4.4,   node: 100.9, P: 1.413479,  Pw: 8.939,   Pn: 17.787,   pole: _URANUS_POLE , u0: 210.6468, nu: 254.748131052, ud0: 9845.5 },
+  ariel:      { a: 190929,  e: 0.001, w: 9.6,   M: 193.5, i: 0.0,   node: 0.0,   P: 2.520379,  Pw: 28.901,  Pn: 0,        pole: _URANUS_POLE , u0: 331.5714, nu: 142.835537531, ud0: 9845.5 },
+  umbriel:    { a: 265986,  e: 0.004, w: 183.4, M: 253.0, i: 0.1,   node: 174.8, P: 4.144177,  Pw: 64.126,  Pn: 129.945,  pole: _URANUS_POLE , u0: 58.6288, nu: 86.876295774, ud0: 9845.5 },
+  titania:    { a: 436298,  e: 0.002, w: 184.0, M: 68.1,  i: 0.1,   node: 29.5,  P: 8.705869,  Pw: 579.928, Pn: 1644.649, pole: _URANUS_POLE , u0: 223.2873, nu: 41.351505452, ud0: 9845.5 },
+  oberon:     { a: 583511,  e: 0.002, w: 132.2, M: 143.6, i: 0.1,   node: 76.8,  P: 13.463237, Pw: 158.604, Pn: 192.798,  pole: _URANUS_POLE , u0: 69.7519, nu: 26.744562077, ud0: 9845.5 },
+  triton:     { a: 354800,  e: 0.000, w: 0.0,   M: 63.0,  i: 157.3, node: 177.7, P: 5.8792,    Pw: 675.2,   Pn: 299.4,    pole: _NEPTUNE_POLE , u0: 181.0764, nu: 61.260398866, ud0: 9845.5,
+                osc: { d0: 9845.5, a: 354767.7, e: 0.000132, i: 156.823, node: 191.9884, w: 112.3548 } },
+  larissa:    { a: 73600,   e: 0.001, w: 222.0, M: 215.1, i: 0.2,   node: 317.4, P: 0.5549,    Pw: 1.3,     Pn: 2.5,      pole: _NEPTUNE_POLE , u0: 228.3021, nu: 649.448866242, ud0: 9845.5 },
+  proteus:    { a: 117700,  e: 0.001, w: 357.2, M: 297.4, i: 0.6,   node: 355.5, P: 1.1229,    Pw: 6.5,     Pn: 13.1,     pole: _NEPTUNE_POLE , u0: 117.3499, nu: 320.840960908, ud0: 9845.5 },
+  charon:     { a: 19600,   e: 0.000, w: 0.0,   M: 304.1, i: 0.0,   node: 0.0,   P: 6.387222,  Pw: 0,       Pn: 0,        pole: _PLUTO_POLE , u0: 101.4006, nu: 56.362570174, ud0: 9845.5 },
+};
+var MOON_AE = { moon: 1, io: 1, europa: 1, ganymede: 1, callisto: 1 };
+var _GM_PARENT = { earth: 8.997011390199871e-10, jupiter: 2.825345909524226e-7 };   // AU^3/d^2 (DE421)
 
-// Point of a moon's orbit at orbital angle `angle`, relative to the parent
-// (AU, scene axes). Also what the orbit rings are baked from.
-function moonOrbitPoint(data, angle, out) {
-  var iRad = data.i * Math.PI / 180;
-  var sa = Math.sin(angle);
-  var x = data.a * Math.cos(angle);
-  var y = data.a * sa * Math.cos(iRad);
-  var z = data.a * sa * Math.sin(iRad);
-  var tilt = moonPlaneTilt(data);
-  if (tilt) {
-    var ct = Math.cos(tilt), st = Math.sin(tilt);
-    var x2 = x * ct + z * st;
-    z = -x * st + z * ct;
-    x = x2;
+// Reference-plane frame (ecliptic axes): x = node on the ICRF equator, z = pole
+var _moonFrameCache = {};
+function moonFrame(data) {
+  if (_moonFrameCache[data.id]) return _moonFrameCache[data.id];
+  var me = MOON_ELEMS[data.id], c = Math.cos(_ICRF_OBL), s = Math.sin(_ICRF_OBL), D2R = Math.PI / 180, f;
+  if (me) {
+    var ra = (me.pole ? me.pole[0] : me.ra) * D2R, dec = (me.pole ? me.pole[1] : me.dec) * D2R;
+    var ecl = function (x, y, z) { return [x, c * y + s * z, -s * y + c * z]; };
+    var p = ecl(Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec));
+    var n = ecl(-Math.sin(ra), Math.cos(ra), 0);
+    f = { node: n, east: [p[1] * n[2] - p[2] * n[1], p[2] * n[0] - p[0] * n[2], p[0] * n[1] - p[1] * n[0]], pole: p };
+  } else if (data.id === 'moon') {
+    f = { node: [1, 0, 0], east: [0, 1, 0], pole: [0, 0, 1] };          // ecliptic
+  } else {
+    f = iauPoleFrame(data.parent, SIM_EPOCH_D_TT);                       // Galileans: Jupiter's equator
   }
-  out.x = x; out.y = y; out.z = z;
+  _moonFrameCache[data.id] = f;
+  return f;
+}
+
+// Elements at d days from J2000 (TT): {a (AU), e, i, node, w, M} in radians,
+// angles in the moon's reference plane. Moons with `osc` take their shape and
+// orientation from JPL Horizons osculating elements at osc.d0 (2026-12-16)
+// instead of the 2000 mean elements; u0/nu/ud0 anchor the phase (mean
+// argument of latitude u0 at ud0, rate nu deg/day) to Horizons positions a
+// year apart, which the 4-digit periods of the mean-element table cannot do.
+function moonElementsAt(data, d) {
+  var me = MOON_ELEMS[data.id], D2R = Math.PI / 180;
+  var b = me.osc || me, dd = d - (me.osc ? me.osc.d0 : 0);
+  var cosI = Math.cos(b.i * D2R);
+  var nodeRate = me.Pn ? -(cosI >= 0 ? 1 : -1) * 360 / (me.Pn * 365.25) : 0;
+  var wRate = me.Pw ? 360 / (me.Pw * 365.25) : 0;
+  var node = b.node + nodeRate * dd, w = b.w + wRate * dd;
+  var uM = me.u0 != null ? me.u0 + me.nu * (d - me.ud0)
+                         : me.w + me.M + (360 / me.P - cosI * nodeRate) * d;
+  return { a: _km(b.a), e: b.e, i: b.i * D2R, node: node * D2R, w: w * D2R, M: (uM - w) * D2R };
+}
+function _moonPointFromElements(f, el, E, out) {
+  var cO = Math.cos(el.node), sO = Math.sin(el.node), cw = Math.cos(el.w), sw = Math.sin(el.w);
+  var ci = Math.cos(el.i), si = Math.sin(el.i);
+  var x = el.a * (Math.cos(E) - el.e), y = el.a * Math.sqrt(1 - el.e * el.e) * Math.sin(E);
+  // in the reference-plane frame
+  var px = (cO * cw - sO * sw * ci) * x + (-cO * sw - sO * cw * ci) * y;
+  var py = (sO * cw + cO * sw * ci) * x + (-sO * sw + cO * cw * ci) * y;
+  var pz = (sw * si) * x + (cw * si) * y;
+  out.x = f.node[0] * px + f.east[0] * py + f.pole[0] * pz;
+  out.y = f.node[1] * px + f.east[1] * py + f.pole[1] * pz;
+  out.z = f.node[2] * px + f.east[2] * py + f.pole[2] * pz;
   return out;
+}
+function _keplerE(M, e) {
+  var E = M;
+  for (var k = 0; k < 30; k++) { var dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E)); E -= dE; if (Math.abs(dE) < 1e-13) break; }
+  return E;
+}
+// astronomy-engine state of an AE moon relative to its parent (ecliptic AU, AU/d)
+var _aeTime = { d: NaN, t: null, jup: null };
+function _aeAt(d) {
+  if (_aeTime.d !== d) { _aeTime.d = d; _aeTime.t = Astronomy.AstroTime.FromTerrestrialTime(d); _aeTime.jup = null; }
+  return _aeTime.t;
+}
+function _eqjToEcl(v) {
+  var c = Math.cos(_ICRF_OBL), s = Math.sin(_ICRF_OBL);
+  return { x: v.x, y: c * v.y + s * v.z, z: -s * v.y + c * v.z };
+}
+function _aeMoonState(id, d) {
+  var t = _aeAt(d), sv;
+  if (id === 'moon') sv = Astronomy.GeoMoonState(t);
+  else { if (!_aeTime.jup) _aeTime.jup = Astronomy.JupiterMoons(t); sv = _aeTime.jup[id]; }
+  var p = _eqjToEcl({ x: sv.x, y: sv.y, z: sv.z }), v = _eqjToEcl({ x: sv.vx, y: sv.vy, z: sv.vz });
+  return { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z };
+}
+
+// Offset of a moon from its parent at simTime (days from the sim epoch, UTC
+// clock): ecliptic AU. .angle is its longitude in its own plane frame (the
+// tidal lock turns the near side toward the parent with it).
+function moonLocalPos(data, simTime) {
+  var d = SIM_EPOCH_D_TT + simTime, out;
+  if (MOON_AE[data.id] && typeof Astronomy !== 'undefined') {
+    var st = _aeMoonState(data.id, d);
+    out = { x: st.x, y: st.y, z: st.z };
+  } else if (MOON_ELEMS[data.id]) {
+    var el = moonElementsAt(data, d);
+    out = _moonPointFromElements(moonFrame(data), el, _keplerE(el.M, el.e), {});
+  } else {
+    out = { x: 0, y: 0, z: 0 };
+  }
+  var f = moonFrame(data);
+  out.angle = Math.atan2(out.x * f.east[0] + out.y * f.east[1] + out.z * f.east[2],
+                         out.x * f.node[0] + out.y * f.node[1] + out.z * f.node[2]);
+  return out;
+}
+
+// The moon's plane frame as a THREE quaternion (mesh pole + tidal lock)
+var _moonQuatCache = {};
+function moonPlaneQuat(data) {
+  if (_moonQuatCache[data.id]) return _moonQuatCache[data.id];
+  if (typeof THREE === 'undefined') return null;
+  var f = moonFrame(data);
+  var m = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(f.node[0], f.node[1], f.node[2]),
+    new THREE.Vector3(f.east[0], f.east[1], f.east[2]),
+    new THREE.Vector3(f.pole[0], f.pole[1], f.pole[2]));
+  _moonQuatCache[data.id] = new THREE.Quaternion().setFromRotationMatrix(m);
+  return _moonQuatCache[data.id];
+}
+
+// Orbit ring of a moon at simTime: N points of its current ellipse (JPL
+// elements), or of the osculating ellipse of its astronomy-engine state.
+function moonOrbitRing(data, simTime, N, pts) {
+  var d = SIM_EPOCH_D_TT + simTime, f = moonFrame(data), el, op = {}, k;
+  if (MOON_AE[data.id] && typeof Astronomy !== 'undefined') {
+    var st = _aeMoonState(data.id, d), mu = _GM_PARENT[data.parent];
+    var r = Math.hypot(st.x, st.y, st.z), v2 = st.vx * st.vx + st.vy * st.vy + st.vz * st.vz;
+    var hx = st.y * st.vz - st.z * st.vy, hy = st.z * st.vx - st.x * st.vz, hz = st.x * st.vy - st.y * st.vx;
+    var h = Math.hypot(hx, hy, hz), rv = st.x * st.vx + st.y * st.vy + st.z * st.vz;
+    var ex = ((v2 - mu / r) * st.x - rv * st.vx) / mu, ey = ((v2 - mu / r) * st.y - rv * st.vy) / mu, ez = ((v2 - mu / r) * st.z - rv * st.vz) / mu;
+    var e = Math.hypot(ex, ey, ez), a = 1 / (2 / r - v2 / mu);
+    var P = e > 1e-9 ? [ex / e, ey / e, ez / e] : [st.x / r, st.y / r, st.z / r];
+    var W = [hx / h, hy / h, hz / h];
+    var Q = [W[1] * P[2] - W[2] * P[1], W[2] * P[0] - W[0] * P[2], W[0] * P[1] - W[1] * P[0]];
+    var b = a * Math.sqrt(Math.max(0, 1 - e * e));
+    for (k = 0; k < N; k++) {
+      var E = k / N * 2 * Math.PI, x = a * (Math.cos(E) - e), y = b * Math.sin(E);
+      pts[k * 3] = P[0] * x + Q[0] * y; pts[k * 3 + 1] = P[1] * x + Q[1] * y; pts[k * 3 + 2] = P[2] * x + Q[2] * y;
+    }
+    return pts;
+  }
+  if (!MOON_ELEMS[data.id]) return pts;
+  el = moonElementsAt(data, d);
+  for (k = 0; k < N; k++) {
+    _moonPointFromElements(f, el, k / N * 2 * Math.PI, op);
+    pts[k * 3] = op.x; pts[k * 3 + 1] = op.y; pts[k * 3 + 2] = op.z;
+  }
+  return pts;
+}
+
+// Star color from B−V: Ballesteros (2012) temperature, then a blackbody
+// RGB fit, half-mixed with white (the eye sees stars barely tinted)
+function _bvToRgb(bv) {
+  if (!isFinite(bv)) bv = 0.6;
+  var T = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62)), t = T / 100, r, g, b;
+  r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
+  g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+  b = t >= 66 ? 255 : (t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307);
+  var c = function (v) { return 0.5 + 0.5 * Math.max(0, Math.min(255, v)) / 255; };
+  return [c(r), c(g), c(b)];
 }
 
 /* ── Seeded PRNG + string hash (deterministic asteroid shapes) ───────────── */
@@ -967,7 +1223,8 @@ class CometTail {
     var d = this._anti.length() || 1e-9;
     this._anti.multiplyScalar(1 / d);
 
-    var activity = Math.max(0, (COMET_ACTIVE_AU - distSol) / COMET_ACTIVE_AU);
+    var g = cometG(distSol);
+    var activity = g < 0.01 ? 0 : Math.min(1, g);
     // Exponential smoothing: the tail grows/shrinks over seconds, not instantly
     this._smoothActivity = this._smoothActivity * 0.98 + activity * 0.02;
     var act = this._smoothActivity;
@@ -979,9 +1236,10 @@ class CometTail {
     this._time += dt / 60;                      // dt is a ~1-at-60fps pace factor
 
     var boost = focusBoost ? 1.25 : 1.0;
-    // Lengths in AU: dust tail, ion tail, coma radius (tied to the ion length)
+    // Lengths in AU from the water production: dust tail, ion tail, coma radius
+    var sq = Math.sqrt((this.Q1 || 1e28) * g / 5e29);
     var sys = [this.dust, this.ion, this.coma];
-    var lens = [act * 1.5, act * 1.5, act * 1.5 * 0.055];
+    var lens = [0.35 * sq, 0.5 * sq, 2.5e5 / 1.496e8 * sq];
     var tn = [this.tune.dust, this.tune.ion, this.tune.coma];
     for (var i = 0; i < 3; i++) {
       var u = sys[i].mat.uniforms;
@@ -1011,523 +1269,488 @@ class CometTail {
 }
 
 /* ── Magnetospheres ──────────────────────────────────────────────────────── */
-// Focus-mode overlay for bodies with an intrinsic magnetic field. Two layers,
-// both in REAL scale (units = body radii, never inflated by the min-px floor):
+// Focus-mode overlay for bodies with an intrinsic magnetic field. The physics
+// lives in src/physics/magnetosphere.js and runs in a Web Worker: it builds the
+// field (published internal model, Jupiter's and Saturn's current discs, a
+// cross-tail current solved from pressure balance, and magnetopause currents
+// solved numerically so B·n = 0 on the boundary), integrates the field lines,
+// and reads the auroral ovals and moon footprints off them. The page hands this
+// view the result (frame.mag.data): planet-centred, ecliptic axes, units of the
+// body radius. Nothing here decides a shape; it only draws what was computed.
 //
-//   1. Field lines of the body's dipole, traced numerically through
-//      B ∝ [3(m̂·r̂)r̂ − m̂] / r³, tilted and offset as published. They rotate
-//      with the body.
-//   2. The magnetopause: the empirical surface r(θ) = r0·(2/(1+cos θ))^α of
-//      Shue et al. (1997, JGR 102, 9497), θ measured from the Sun direction,
-//      r0 = observed subsolar standoff distance.
-//
-// What this is NOT: a model of the compressed dayside / stretched nightside
-// field (Tsyganenko-class). The lines are pure dipole and are only drawn out
-// to `shells`' last value, always inside the magnetopause.
-//
-// Sources (read 2026-11-10):
-//   [F] NASA NSSDCA planetary fact sheets: dipole strength, tilt, offset
-//   [W] Wikipedia "Magnetopause", table of observed standoff distances
-//   [M] Winslow et al. 2013, JGR 118, 2213: Mercury r0 = 1.45 (1.35–1.55),
-//       α = 0.5. Wicht & Heyner 2017 (arXiv:1701.05060): tilt < 0.8°,
-//       dipole 480 km (0.2 radii) north of centre, axial dipole 190 nT
-//   [E] Lu et al. 2011 as quoted in arXiv:1709.01407: Earth α ≈ 0.55
-//   [J] Wikipedia "Magnetosphere of Jupiter": magnetopause 45–100 radii,
-//       tail up to 7000 radii, dipolar inside ~10 radii, polarity opposite
-//       to Earth's
-//   [S] Wikipedia "Magnetosphere of Saturn": r0 ≈ 22 (16–27), dipole 0.037
-//       radii north, mostly dipolar inside ~6 radii, polarity as Jupiter.
-//       Kanani et al. 2010, JGR 115, A06207: α = 0.73
-//   [U] Wikipedia "Uranus" / "Neptune", magnetosphere sections
-//   [G] Wikipedia "Ganymede (moon)": 719 nT at the equator, moment tilted
-//       176° from the rotation axis, ambient Jovian field ≈ 120 nT
-//
-// tilt  = angle between the rotation axis (north) and the magnetic MOMENT, in
-//         degrees. Earth's moment points south: 180 − 9.35 ([F], geocentric
-//         dipole at 80.65° N).
-// polarityKnown = false where none of the sources state the sense of the
-//         moment (Mercury, Uranus, Neptune). The lines are then drawn
-//         without the direction-of-field animation instead of guessing it.
-// offN  = dipole centre offset along the rotation axis, body radii (+ north).
-//         Earth (0.076), Jupiter (0.119) and Neptune (0.485) have published
-//         offsets too [F], but with no direction in these sources: not applied.
-// alpha = magnetopause flaring. alphaAssumed = no published fit found for
-//         that planet in these sources, a generic 0.6 is used.
-// eqField = equatorial surface field of the dipole term, µT ([F]: 1 G = 100 µT).
-var MAGNETOSPHERES = {
-  mercury: {
-    tilt: 0, tiltShown: '< 0.8°', polarityKnown: false, offN: 0.2,
-    eqField: 0.19, r0: 1.45, r0lo: 1.35, r0hi: 1.55, alpha: 0.5, tail: 5,
-    shells: [1.08, 1.16, 1.23, 1.30], lon: 12,
-    tailNote: 'REAL TAIL: 10–100 RADII',
-    note: 'The planet fills most of its own magnetosphere. Dipole sits 480 km north of the centre.',
-  },
-  earth: {
-    tilt: 170.65, tiltShown: '9.4°', polarityKnown: true, offN: 0,
-    eqField: 30.6, r0: 10, r0lo: 8, r0hi: 12, alpha: 0.55, tail: 3.5,
-    shells: [1.5, 2, 3, 4, 5.5, 7, 8.5], lon: 10,
-    tailNote: null,
-    note: 'Field lines leave the southern hemisphere and enter the northern one.',
-  },
-  jupiter: {
-    tilt: 9.4, polarityKnown: true, offN: 0,
-    eqField: 430, r0: 75, r0lo: 45, r0hi: 100, alpha: 0.6, alphaAssumed: true, tail: 3,
-    shells: [2, 3, 4.5, 6, 8, 11, 15], lon: 10,
-    tailNote: 'REAL TAIL: UP TO 7000 RADII, PAST SATURN\'S ORBIT',
-    note: 'Polarity opposite to Earth\'s. Beyond ~10 radii the real field stretches into a disc; lines shown are pure dipole.',
-  },
-  saturn: {
-    tilt: 0, tiltShown: '< 0.5°', polarityKnown: true, offN: 0.038,
-    eqField: 21.5, r0: 22, r0lo: 16, r0hi: 27, alpha: 0.73, tail: 3,
-    shells: [1.5, 2.2, 3, 4, 5.5, 7, 9], lon: 10,
-    tailNote: 'REAL TAIL: HUNDREDS OF RADII',
-    note: 'Almost perfectly aligned with the spin axis. Polarity opposite to Earth\'s. Mostly dipolar inside ~6 radii.',
-  },
-  uranus: {
-    tilt: 58.6, polarityKnown: false, offN: -0.33,
-    eqField: 22.8, r0: 18, r0lo: null, r0hi: null, alpha: 0.6, alphaAssumed: true, tail: 3,
-    shells: [2, 3, 4.5, 6.5, 9, 12, 16], lon: 10,
-    tailNote: 'REAL TAIL: TWISTED INTO A CORKSCREW BY THE ROTATION',
-    note: 'Dipole tilted 59° and shifted a third of a radius off-centre. Strong quadrupole: a dipole is a rough sketch here.',
-  },
-  neptune: {
-    tilt: 46.9, polarityKnown: false, offN: 0,
-    eqField: 14.2, r0: 24.5, r0lo: 23, r0hi: 26.5, alpha: 0.6, alphaAssumed: true, tail: 3,
-    shells: [2, 3, 4.5, 6.5, 9, 13, 18, 22], lon: 10,
-    tailNote: 'REAL TAIL: AT LEAST 72 RADII',
-    note: 'Dipole tilted 47° and offset ~0.5 radii (direction not modelled). A dipole is a rough sketch here.',
-  },
-  // Ganymede sits INSIDE Jupiter's magnetosphere: no solar wind, no bullet-
-  // shaped magnetopause. The field drawn is its dipole plus Jupiter's local
-  // field treated as uniform and parallel to Ganymede's moment (ext = 120/719).
-  // That superposition has a neutral ring at (719/120)^(1/3) = 1.82 radii and
-  // puts the last closed field line at 29.2° latitude, matching the published
-  // "closed below 30°" [G]: a check of the model, not an input to it.
-  ganymede: {
-    tilt: 176, polarityKnown: true, offN: 0,
-    eqField: 0.719, ext: 120 / 719, noShell: true,
-    r0: 1.82, tail: 0,
-    closed: [1.12, 1.25, 1.38, 1.52, 1.66, 1.77], openColat: [10, 22, 34, 46, 56], rOut: 3.6, lon: 12,
-    tailNote: null,
-    note: 'The only moon with its own magnetosphere, a bubble inside Jupiter\'s. Polar lines are open: they connect to Jupiter.',
-  },
+//   field lines   screen-space ribbons, shaded as illuminated lines (Stalling,
+//                 Zöckler & Hege 1997: the shading comes from the line tangent
+//                 and the REAL Sun direction, so bundles read in depth), brighter
+//                 where |B| is stronger, with pulses running along B
+//   colour        closed (both feet on the body) / open (one end out in the
+//                 solar wind) / moon flux tube: an output of the integration
+//   shells        magnetopause and bow shock, fresnel-lit, faint θ rings
+//   aurora        bands between the computed poleward and equatorward edges
+//   footprints    where each moon's flux tube lands in the atmosphere
+// All shaders carry three's logdepthbuf chunks: the scene renders with a
+// logarithmic depth buffer, and without them the planet would hide its own
+// aurora and every line passing behind it would show through.
+
+// Line colours by topology (KIND in the physics: closed, open N, open S, flux tube)
+var MAG_KIND_RGB = [[0.36, 0.83, 1.0], [0.80, 0.56, 1.0], [0.80, 0.56, 1.0], [0.62, 1.0, 0.46], [1.0, 1.0, 1.0]];
+// Auroral emission, [core, fringe]: Earth's 557.7 nm oxygen green with the
+// 630 nm red above it; the giant planets' H2 aurora is ultraviolet, shown in
+// the false colour Hubble images use; Ganymede's oxygen UV likewise.
+var MAG_AURORA_RGB = {
+  oxygen: [[0.42, 1.0, 0.55], [1.0, 0.36, 0.40]],
+  uv: [[0.72, 0.55, 1.0], [0.92, 0.86, 1.0]],
+  'oxygen-uv': [[0.50, 0.78, 1.0], [0.90, 0.95, 1.0]],
 };
 
-// Bodies with no intrinsic global field: the toggle explains instead of drawing
-var NO_MAGNETOSPHERE = {
-  venus: 'NO INTRINSIC GLOBAL FIELD. The solar wind is held off by the ionosphere instead (induced magnetosphere).',
-  mars:  'NO GLOBAL DIPOLE TODAY. Only patches of magnetised crust remain.',
-  moon:  'NO GLOBAL FIELD. Only weak patches of magnetised crust.',
-  _moon: 'NO INTRINSIC FIELD KNOWN. Ganymede is the only moon known to have its own magnetosphere.',
-};
-
-// Fastest the field cage may visibly turn (rad per real second). In live mode
-// it tracks the planet's true rotation; under time acceleration a 59°-tilted
-// dipole spinning 20× a second would only strobe.
-var MAG_SPIN_CAP = 0.5;
-
-// Dipole (+ optional uniform field along the moment) in the dipole frame:
-// moment along +Z, lengths in body radii, field in units of the equatorial
-// surface field. At the magnetic equator B = −ẑ/r³ (+ ext·ẑ).
-function _magField(ext, p, out) {
-  var x = p[0], y = p[1], z = p[2];
-  var r2 = x * x + y * y + z * z, r5 = r2 * r2 * Math.sqrt(r2);
-  out[0] = 3 * z * x / r5;
-  out[1] = 3 * z * y / r5;
-  out[2] = (3 * z * z - r2) / r5 + ext;
-  return out;
-}
-
-// One field line through `seed`, followed along +B (sign 1) or −B (sign −1)
-// with RK4 until it enters the body, leaves the rOut sphere or runs out of
-// steps. `body` = body centre in the dipole frame (non-zero for offset dipoles).
-function _magTrace(ext, seed, sign, body, rOut, maxSteps) {
-  var pts = [seed[0], seed[1], seed[2]];
-  var p = [seed[0], seed[1], seed[2]];
-  var k1 = [0, 0, 0], k2 = [0, 0, 0], k3 = [0, 0, 0], k4 = [0, 0, 0], q = [0, 0, 0];
-  function dir(at, out) {
-    _magField(ext, at, out);
-    var n = sign / (Math.hypot(out[0], out[1], out[2]) || 1e-12);
-    out[0] *= n; out[1] *= n; out[2] *= n;
-    return out;
-  }
-  var open = false;
-  for (var s = 0; s < maxSteps; s++) {
-    var h = Math.max(0.004, 0.03 * Math.hypot(p[0], p[1], p[2]));
-    dir(p, k1);
-    q[0] = p[0] + k1[0] * h / 2; q[1] = p[1] + k1[1] * h / 2; q[2] = p[2] + k1[2] * h / 2;
-    dir(q, k2);
-    q[0] = p[0] + k2[0] * h / 2; q[1] = p[1] + k2[1] * h / 2; q[2] = p[2] + k2[2] * h / 2;
-    dir(q, k3);
-    q[0] = p[0] + k3[0] * h; q[1] = p[1] + k3[1] * h; q[2] = p[2] + k3[2] * h;
-    dir(q, k4);
-    p[0] += h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
-    p[1] += h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
-    p[2] += h / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
-    pts.push(p[0], p[1], p[2]);
-    var bx = p[0] - body[0], by = p[1] - body[1], bz = p[2] - body[2];
-    if (bx * bx + by * by + bz * bz < 1) break;          // inside the body (it occludes the stub)
-    if (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > rOut * rOut) { open = true; break; }
-  }
-  return { pts: pts, open: open };
-}
-
-function _magReverse(pts) {
-  var out = new Array(pts.length);
-  for (var i = 0, n = pts.length / 3; i < n; i++) {
-    out[i * 3] = pts[(n - 1 - i) * 3];
-    out[i * 3 + 1] = pts[(n - 1 - i) * 3 + 1];
-    out[i * 3 + 2] = pts[(n - 1 - i) * 3 + 2];
-  }
-  return out;
-}
-
-function _magSmooth(a, b, x) {
-  var t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
-// Append a polyline (ordered along +B) to a LineSegments accumulator.
-// aT = normalised arc length (drives the flow animation), aFade = per-vertex
-// alpha: fadeStart / fadeEnd soften an open end, fadeFn overrides both.
-function _magAppend(acc, pts, fadeStart, fadeEnd, fadeFn) {
-  var n = pts.length / 3;
-  if (n < 2) return;
-  var len = new Array(n), total = 0;
-  len[0] = 0;
-  for (var i = 1; i < n; i++) {
-    total += Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 1] - pts[i * 3 - 2], pts[i * 3 + 2] - pts[i * 3 - 1]);
-    len[i] = total;
-  }
-  if (!(total > 0)) return;
-  function push(j) {
-    var t = len[j] / total, f = 1;
-    if (fadeFn) f = fadeFn(pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2]);
-    else {
-      if (fadeStart) f *= _magSmooth(0, 0.4, t);
-      if (fadeEnd) f *= 1 - _magSmooth(0.6, 1, t);
-    }
-    acc.pos.push(pts[j * 3], pts[j * 3 + 1], pts[j * 3 + 2]);
-    acc.t.push(t);
-    acc.fade.push(f);
-  }
-  for (var k = 0; k < n - 1; k++) { push(k); push(k + 1); }
-}
-
-function _magLinesGeometry(acc) {
-  var geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(acc.pos), 3));
-  geo.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(acc.t), 1));
-  geo.setAttribute('aFade', new THREE.BufferAttribute(new Float32Array(acc.fade), 1));
-  return geo;
-}
-
-// Field lines of a (possibly offset) dipole: one line per L-shell and
-// longitude, seeded on the magnetic equator and traced to both footpoints.
-function _magBuildDipole(def) {
-  var acc = { pos: [], t: [], fade: [] };
-  var tau = def.tilt * Math.PI / 180, off = def.offN || 0;
-  // Body centre seen from the dipole centre, in the dipole frame (= body frame
-  // rotated about X by the tilt; the offset lies along the body's Z).
-  var body = [0, -off * Math.sin(tau), -off * Math.cos(tau)];
-  var rOut = def.shells[def.shells.length - 1] * 1.5 + 2;
-  for (var s = 0; s < def.shells.length; s++) {
-    var L = def.shells[s];
-    for (var k = 0; k < def.lon; k++) {
-      var phi = 2 * Math.PI * (k + (s % 2) * 0.5) / def.lon;      // stagger alternate shells
-      var seed = [L * Math.cos(phi), L * Math.sin(phi), 0];
-      var south = _magTrace(0, seed, 1, body, rOut, 4000);         // +B: toward the −moment pole
-      var north = _magTrace(0, seed, -1, body, rOut, 4000);
-      _magAppend(acc, _magReverse(north.pts).concat(south.pts.slice(3)), false, false);
-    }
-  }
-  return _magLinesGeometry(acc);
-}
-
-// Ganymede: dipole + uniform Jovian field. Closed lines are seeded on the
-// magnetic equator inside the neutral ring; open ones on the surface,
-// poleward of the last closed line, and traced outward until rOut.
-function _magBuildEmbedded(def) {
-  var acc = { pos: [], t: [], fade: [] };
-  var body = [0, 0, 0], ext = def.ext;
-  var k, phi;
-  for (var s = 0; s < def.closed.length; s++) {
-    for (k = 0; k < def.lon; k++) {
-      phi = 2 * Math.PI * (k + (s % 2) * 0.5) / def.lon;
-      var seed = [def.closed[s] * Math.cos(phi), def.closed[s] * Math.sin(phi), 0];
-      var a = _magTrace(ext, seed, 1, body, def.rOut, 4000);
-      var b = _magTrace(ext, seed, -1, body, def.rOut, 4000);
-      _magAppend(acc, _magReverse(b.pts).concat(a.pts.slice(3)), b.open, a.open);
-    }
-  }
-  var tmp = [0, 0, 0];
-  for (var c = 0; c < def.openColat.length; c++) {
-    for (var hemi = 0; hemi < 2; hemi++) {
-      var th = def.openColat[c] * Math.PI / 180;
-      if (hemi) th = Math.PI - th;
-      for (k = 0; k < def.lon; k++) {
-        phi = 2 * Math.PI * (k + (c % 2) * 0.5) / def.lon;
-        var sd = [1.002 * Math.sin(th) * Math.cos(phi), 1.002 * Math.sin(th) * Math.sin(phi), 1.002 * Math.cos(th)];
-        _magField(ext, sd, tmp);
-        var outward = tmp[0] * sd[0] + tmp[1] * sd[1] + tmp[2] * sd[2] > 0 ? 1 : -1;
-        var tr = _magTrace(ext, sd, outward, body, def.rOut, 4000);
-        if (outward > 0) _magAppend(acc, tr.pts, false, tr.open);          // surface → far, along +B
-        else _magAppend(acc, _magReverse(tr.pts), tr.open, false);         // far → surface, along +B
-      }
-    }
-  }
-  return _magLinesGeometry(acc);
-}
-
-function _magShue(r0, alpha, theta) {
-  return r0 * Math.pow(2 / (1 + Math.cos(theta)), alpha);
-}
-
-// Magnetopause surface of revolution about +X (the Sun direction), cut where
-// it reaches x = −tail·r0, plus cross-section rings and meridians for depth.
-function _magBuildShell(def) {
-  var r0 = def.r0, alpha = def.alpha, tailX = def.tail * r0;
-  function xAt(th) { return _magShue(r0, alpha, th) * Math.cos(th); }
-  function thetaForX(x) {                       // x(θ) falls monotonically from r0
-    var lo = 0, hi = Math.PI - 1e-4;
-    for (var i = 0; i < 60; i++) {
-      var mid = (lo + hi) / 2;
-      if (xAt(mid) > x) lo = mid; else hi = mid;
-    }
-    return (lo + hi) / 2;
-  }
-  var thMax = thetaForX(-tailX);
-  var NT = 80, NP = 56;
-  var pos = new Float32Array((NT + 1) * NP * 3), idx = [];
-  var i, j;
-  for (i = 0; i <= NT; i++) {
-    var th = thMax * i / NT, r = _magShue(r0, alpha, th);
-    var x = r * Math.cos(th), rho = r * Math.sin(th);
-    for (j = 0; j < NP; j++) {
-      var ph = 2 * Math.PI * j / NP, o = (i * NP + j) * 3;
-      pos[o] = x; pos[o + 1] = rho * Math.cos(ph); pos[o + 2] = rho * Math.sin(ph);
-    }
-  }
-  for (i = 0; i < NT; i++) {
-    for (j = 0; j < NP; j++) {
-      var a = i * NP + j, b = i * NP + (j + 1) % NP, c = a + NP, d = b + NP;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  var mesh = new THREE.BufferGeometry();
-  mesh.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  mesh.setIndex(idx);
-  mesh.computeVertexNormals();
-
-  var acc = { pos: [], t: [], fade: [] };
-  function fade(x) { return _magSmooth(-tailX, -0.3 * tailX, x); }
-  var RINGS = 11, SEG = 96, pts, m;
-  for (var q = 0; q < RINGS; q++) {
-    var rx = r0 * 0.72 - (r0 * 0.72 + tailX * 0.96) * q / (RINGS - 1);
-    var rth = thetaForX(rx), rr = _magShue(r0, alpha, rth) * Math.sin(rth);
-    pts = [];
-    for (m = 0; m <= SEG; m++) {
-      var ang = 2 * Math.PI * m / SEG;
-      pts.push(rx, rr * Math.cos(ang), rr * Math.sin(ang));
-    }
-    _magAppend(acc, pts, false, false, fade);
-  }
-  for (var mer = 0; mer < 12; mer++) {
-    var mph = 2 * Math.PI * mer / 12;
-    pts = [];
-    for (m = 0; m <= 96; m++) {
-      var mt = thMax * m / 96, mr = _magShue(r0, alpha, mt);
-      pts.push(mr * Math.cos(mt), mr * Math.sin(mt) * Math.cos(mph), mr * Math.sin(mt) * Math.sin(mph));
-    }
-    _magAppend(acc, pts, false, false, fade);
-  }
-  return { mesh: mesh, lines: _magLinesGeometry(acc), tailX: tailX };
-}
-
-// Both shaders carry the logdepthbuf chunks: the renderer runs a logarithmic
-// depth buffer, and without them these would not be occluded by the planet.
 var MAG_LINE_VERT = [
-  'attribute float aT;',
-  'attribute float aFade;',
-  'varying float vT;',
-  'varying float vFade;',
+  'attribute vec3 aPrev;',
+  'attribute vec3 aNext;',
+  'attribute float aSide;',
+  'attribute vec4 aInfo;',          // x: log10|B| (nT), y: u along line 0..1, z: kind, w: ±(1 + phase)
+  'uniform vec2 uRes;',             // drawing-buffer size, px
+  'uniform float uWidth;',          // core width, px
+  'uniform vec2 uB;',               // log10|B| range of this solution
+  'uniform vec3 uKind0; uniform vec3 uKind1; uniform vec3 uKind3;',
+  'varying float vSide; varying float vU; varying float vB; varying float vKind; varying float vPh;',
+  'varying vec3 vT; varying vec3 vCol; varying float vNear;',
   '#include <common>',
   '#include <logdepthbuf_pars_vertex>',
   'void main() {',
-  '  vT = aT;',
-  '  vFade = aFade;',
-  '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+  '  mat4 mvp = projectionMatrix * modelViewMatrix;',
+  '  vec4 c = mvp * vec4(position, 1.0);',
+  '  vec4 a = mvp * vec4(aPrev, 1.0);',
+  '  vec4 b = mvp * vec4(aNext, 1.0);',
+  '  vec2 hres = 0.5 * uRes;',
+  '  vec2 d = (b.xy / b.w - a.xy / a.w)  * hres;',
+  '  float l = length(d);',
+  '  vec2 n = l > 1e-6 ? vec2(-d.y, d.x) / l : vec2(0.0);',
+  '  float bn = clamp((aInfo.x - uB.x) / max(1e-3, uB.y - uB.x), 0.0, 1.0);',
+  '  float isOpen = aInfo.z > 0.5 && aInfo.z < 2.5 ? 1.0 : 0.0;',
+  '  float w = uWidth * (0.75 + 0.75 * bn) * (1.0 + 0.3 * isOpen);',  // open lines a touch wider
+  '  c.xy += n * aSide * w / hres * c.w;',
+  '  gl_Position = c;',
   '  #include <logdepthbuf_vertex>',
+  '  vSide = aSide; vU = aInfo.y; vB = bn; vKind = aInfo.z; vPh = aInfo.w;',
+  '  vT = (modelViewMatrix * vec4(aNext - aPrev, 0.0)).xyz;',
+  '  vCol = aInfo.z < 0.5 ? uKind0 : (aInfo.z < 2.5 ? uKind1 : uKind3);',
+  // every line converges on the body: dim the last few radii so the bundle
+  // near the surface does not add up to a white blot
+  '  vNear = 0.3 + 0.7 * smoothstep(1.15, 3.2, length(position));',
   '}',
 ].join('\n');
 
-// uFlow = 1: bright pulses travel along +B (three per line), so the sense of
-// the field is visible. uFlow = 0: steady line (polarity not sourced, or not
-// a field line at all).
 var MAG_LINE_FRAG = [
-  'uniform vec3 uColor;',
   'uniform float uOpacity;',
   'uniform float uTime;',
-  'uniform float uFlow;',
-  'varying float vT;',
-  'varying float vFade;',
-  '#include <common>',
+  'uniform vec3 uSunV;',            // unit vector to the Sun, view space
+  'varying float vSide; varying float vU; varying float vB; varying float vKind; varying float vPh;',
+  'varying vec3 vT; varying vec3 vCol; varying float vNear;',
   '#include <logdepthbuf_pars_fragment>',
   'void main() {',
   '  #include <logdepthbuf_fragment>',
-  '  float p = fract(vT * 3.0 - uTime * 0.30);',
-  '  float pulse = 0.34 + 0.66 * pow(1.0 - p, 2.5);',
-  '  float b = mix(0.70, pulse, uFlow);',
-  '  gl_FragColor = vec4(uColor * b, vFade * uOpacity);',
-  '  #include <encodings_fragment>',
+  '  float prof = exp(-vSide * vSide * 2.6);',
+  '  vec3 T = normalize(vT + vec3(1e-6));',
+  // Illuminated line: the brightest normal in the plane of T and L gives
+  // diffuse = sqrt(1 − (L·T)²); specular from the reflection cone about T
+  '  float LT = dot(uSunV, T), VT = T.z;',
+  '  float sL = sqrt(max(0.0, 1.0 - LT * LT)), sV = sqrt(max(0.0, 1.0 - VT * VT));',
+  '  float spec = pow(max(0.0, sL * sV - LT * VT), 14.0);',
+  '  float lit = 0.34 + 0.66 * sL + 0.55 * spec;',
+  // pulses travel along B: the sign of vPh says which way B runs along u
+  '  float dir = vPh < 0.0 ? -1.0 : 1.0;',
+  '  float ph = fract(vU * 6.0 - dir * uTime * 0.22 + abs(vPh));',
+  '  float pulse = smoothstep(0.0, 0.05, ph) * (1.0 - smoothstep(0.05, 0.32, ph));',
+  '  float bright = (0.42 + 0.58 * vB) * lit * (1.0 + 1.1 * pulse);',
+  // open lines live in the weak lobe field: lift them so the open flux reads
+  '  float ob = vKind > 0.5 && vKind < 2.5 ? 1.0 : 0.0;',
+  '  if (ob > 0.5) bright = max(bright * 1.5, 0.9 * lit * (1.0 + 1.1 * pulse));',
+  '  float tip = (vKind > 0.5 && vKind < 2.5) ? 1.0 - smoothstep(0.80, 1.0, vU) : 1.0;',
+  '  gl_FragColor = vec4(vCol * bright, prof * uOpacity * tip * vNear * (1.0 + 0.6 * ob));',
   '}',
 ].join('\n');
 
 var MAG_SHELL_VERT = [
-  'varying vec3 vN;',
-  'varying vec3 vV;',
-  'varying float vX;',
+  'attribute vec2 aUv;',
+  'varying vec3 vN; varying vec3 vV; varying vec2 vUv;',
   '#include <common>',
   '#include <logdepthbuf_pars_vertex>',
   'void main() {',
   '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
   '  vN = normalize(normalMatrix * normal);',
   '  vV = normalize(-mv.xyz);',
-  '  vX = position.x;',
+  '  vUv = aUv;',
   '  gl_Position = projectionMatrix * mv;',
   '  #include <logdepthbuf_vertex>',
   '}',
 ].join('\n');
 
-// Fresnel-style: nearly invisible face-on, glowing at the limb, so the shell
-// reads as a surface without hiding the planet. Fades out down the tail (the
-// real one keeps going).
 var MAG_SHELL_FRAG = [
   'uniform vec3 uColor;',
   'uniform float uOpacity;',
-  'uniform float uTail;',
-  'varying vec3 vN;',
-  'varying vec3 vV;',
-  'varying float vX;',
-  '#include <common>',
+  'uniform float uRings;',
+  'varying vec3 vN; varying vec3 vV; varying vec2 vUv;',
   '#include <logdepthbuf_pars_fragment>',
   'void main() {',
   '  #include <logdepthbuf_fragment>',
-  '  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);',
-  '  float fade = smoothstep(-uTail, -0.3 * uTail, vX);',
-  '  gl_FragColor = vec4(uColor, (0.03 + 0.40 * fres) * fade * uOpacity);',
-  '  #include <encodings_fragment>',
+  '  float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));',
+  '  float fres = pow(f, 3.2);',
+  '  float r = abs(fract(vUv.x * uRings) * 2.0 - 1.0);',
+  '  float ring = smoothstep(0.93, 1.0, r) * 0.6;',
+  '  float tail = 1.0 - smoothstep(0.35, 0.95, vUv.x);',
+  '  float a = (0.035 + 0.6 * fres + ring * (0.25 + 0.75 * fres)) * tail;',
+  '  gl_FragColor = vec4(uColor, a * uOpacity);',
   '}',
 ].join('\n');
 
-class MagnetosphereView {
-  constructor(scene, def) {
-    this.def = def;
-    this.opacity = 0;
-    this.phase = 0;
-    this._mats = [];
-    this._geos = [];
-    this._v = new THREE.Vector3();
-    this._v2 = new THREE.Vector3();
-    this._q = new THREE.Quaternion();
+var MAG_AURORA_VERT = [
+  'attribute float aAcross;', 'attribute float aLum;', 'attribute float aMlt;',
+  'varying float vAcross; varying float vLum; varying float vMlt; varying vec3 vN; varying vec3 vV;',
+  '#include <common>',
+  '#include <logdepthbuf_pars_vertex>',
+  'void main() {',
+  '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+  '  vN = normalize(normalMatrix * position);',
+  '  vV = normalize(-mv.xyz);',
+  '  vAcross = aAcross; vLum = aLum; vMlt = aMlt;',
+  '  gl_Position = projectionMatrix * mv;',
+  '  #include <logdepthbuf_vertex>',
+  '}',
+].join('\n');
 
-    this.root = new THREE.Group();          // at the body, scaled to its real radius
-    this.root.visible = false;
-    scene.add(this.root);
-    this.spin = new THREE.Group();          // body frame: axial tilt × rotation
-    this.root.add(this.spin);
-    this.dip = new THREE.Group();           // dipole frame: moment along +Z
-    this.dip.rotation.x = def.tilt * Math.PI / 180;
-    this.dip.position.set(0, 0, def.offN || 0);
-    this.spin.add(this.dip);
+var MAG_AURORA_FRAG = [
+  'uniform vec3 uCore; uniform vec3 uFringe; uniform vec3 uSunV;',
+  'uniform float uOpacity; uniform float uTime;',
+  'varying float vAcross; varying float vLum; varying float vMlt; varying vec3 vN; varying vec3 vV;',
+  '#include <logdepthbuf_pars_fragment>',
+  'void main() {',
+  '  #include <logdepthbuf_fragment>',
+  // emission peaks inside the band, the fringe colour rides its poleward edge
+  '  float c0 = (vAcross - 0.42) / 0.30, c1 = (vAcross - 0.86) / 0.18;',   // pow() of a negative base is undefined in GLSL
+  '  float core = exp(-c0 * c0);',
+  '  float fringe = exp(-c1 * c1);',
+  '  float shimmer = 0.78 + 0.22 * sin(vMlt * 23.0 + uTime * 1.3) * sin(vMlt * 7.0 - uTime * 0.7);',
+  // an aurora is seen against the night: full strength past the terminator,
+  // faint where the ground below is sunlit
+  '  float night = 1.0 - smoothstep(-0.25, 0.2, dot(normalize(vN), uSunV));',
+  '  vec3 col = mix(uFringe, uCore, clamp(core / (core + fringe + 1e-3), 0.0, 1.0));',
+  '  float a = clamp(1.35 * (core + 0.6 * fringe), 0.0, 1.0) * vLum * shimmer * (0.3 + 0.7 * night);',
+  '  gl_FragColor = vec4(col, a * uOpacity);',
+  '}',
+].join('\n');
 
-    var flow = !!def.polarityKnown;
-    this._addLines(this.dip, def.ext ? _magBuildEmbedded(def) : _magBuildDipole(def), 0x58d0ff, flow, 0.95);
+// Current disc (Jupiter's magnetodisc, Saturn's ring current): the annulus
+// a ≤ ρ ≤ b in the sheet's own tilted plane, brightness ∝ current density ∝ 1/ρ
+var MAG_DISC_FRAG = [
+  'uniform vec3 uColor; uniform float uOpacity; uniform float uA; uniform float uB;',
+  'varying float vRho;',
+  '#include <logdepthbuf_pars_fragment>',
+  'void main() {',
+  '  #include <logdepthbuf_fragment>',
+  '  float j = uA / max(vRho, uA);',
+  '  float edge = smoothstep(uA, uA * 1.15, vRho) * (1.0 - smoothstep(uB * 0.85, uB, vRho));',
+  '  float rings = 0.75 + 0.25 * sin(vRho * 1.9);',
+  '  gl_FragColor = vec4(uColor, uOpacity * j * edge * rings);',
+  '}',
+].join('\n');
+var MAG_DISC_VERT = [
+  'varying float vRho;',
+  '#include <common>',
+  '#include <logdepthbuf_pars_vertex>',
+  'void main() {',
+  '  vRho = length(position.xy);',
+  '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+  '  #include <logdepthbuf_vertex>',
+  '}',
+].join('\n');
 
-    // Axes: magnetic (amber, through the dipole centre) vs rotation (white)
-    var top = def.noShell ? 2.6 : Math.max(2.2, def.shells[0] * 1.5);
-    this._addLines(this.dip, this._axisGeo(top), 0xffc857, false, 0.9);
-    this._addLines(this.spin, this._axisGeo(top * 0.86), 0xe6ecff, false, 0.45);
-
-    this.shell = null;
-    if (!def.noShell) {
-      var sh = _magBuildShell(def);
-      this.shell = new THREE.Group();       // +X aimed at the Sun every frame
-      this.root.add(this.shell);
-      var mat = new THREE.ShaderMaterial({
-        uniforms: {
-          uColor: { value: new THREE.Color(0x7d8dff).convertSRGBToLinear() },
-          uOpacity: { value: 0 }, uTail: { value: sh.tailX },
-        },
-        vertexShader: MAG_SHELL_VERT, fragmentShader: MAG_SHELL_FRAG,
-        transparent: true, depthWrite: false, side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-      });
-      mat.userData.gain = 1;
-      var mesh = new THREE.Mesh(sh.mesh, mat);
-      mesh.frustumCulled = false;
-      this.shell.add(mesh);
-      this._mats.push(mat);
-      this._geos.push(sh.mesh);
-      this._addLines(this.shell, sh.lines, 0x8c9bff, false, 0.34);
+/** Ribbon geometry for one solution's visible lines. */
+function magLineGeometry(L) {
+  var NV = L.nv, vis = [];
+  for (var i = 0; i < L.count; i++) if (L.alpha[i] > 0) vis.push(i);
+  var nl = vis.length, nvert = nl * NV * 2;
+  var pos = new Float32Array(nvert * 3), prev = new Float32Array(nvert * 3), next = new Float32Array(nvert * 3);
+  var side = new Float32Array(nvert), info = new Float32Array(nvert * 4);
+  var idx = new Uint32Array(nl * (NV - 1) * 6), bmin = 99, bmax = -99, k = 0, t = 0;
+  for (var n = 0; n < nl; n++) {
+    var li = vis[n], base = li * NV;
+    var phase = ((li * 0.618034) % 1) + 1, sgn = L.dir[li] >= 0 ? 1 : -1, kind = L.kind[li];
+    for (var j = 0; j < NV; j++) {
+      var o = (base + j) * 3, op = (base + Math.max(0, j - 1)) * 3, on = (base + Math.min(NV - 1, j + 1)) * 3;
+      var lb = Math.log(Math.max(1e-3, L.bmag[base + j])) / Math.LN10;
+      if (lb < bmin) bmin = lb; if (lb > bmax) bmax = lb;
+      for (var s = -1; s <= 1; s += 2) {
+        pos[k * 3] = L.pos[o]; pos[k * 3 + 1] = L.pos[o + 1]; pos[k * 3 + 2] = L.pos[o + 2];
+        prev[k * 3] = L.pos[op]; prev[k * 3 + 1] = L.pos[op + 1]; prev[k * 3 + 2] = L.pos[op + 2];
+        next[k * 3] = L.pos[on]; next[k * 3 + 1] = L.pos[on + 1]; next[k * 3 + 2] = L.pos[on + 2];
+        side[k] = s;
+        info[k * 4] = lb; info[k * 4 + 1] = j / (NV - 1); info[k * 4 + 2] = kind; info[k * 4 + 3] = sgn * phase;
+        k++;
+      }
+    }
+    var v0 = n * NV * 2;
+    for (j = 0; j < NV - 1; j++) {
+      var a = v0 + j * 2;
+      idx[t++] = a; idx[t++] = a + 1; idx[t++] = a + 2;
+      idx[t++] = a + 1; idx[t++] = a + 3; idx[t++] = a + 2;
     }
   }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aPrev', new THREE.BufferAttribute(prev, 3));
+  g.setAttribute('aNext', new THREE.BufferAttribute(next, 3));
+  g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+  g.setAttribute('aInfo', new THREE.BufferAttribute(info, 4));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  // |B| range for brightness: the weakest tenth of a decade up to ~3 decades above
+  return { geo: g, bmin: bmin, bmax: Math.min(bmax, bmin + 3.2) };
+}
 
-  _axisGeo(half) {
-    var acc = { pos: [], t: [], fade: [] };
-    _magAppend(acc, [0, 0, -half, 0, 0, 0, 0, 0, half], true, true);
-    return _magLinesGeometry(acc);
+/** Triangle grid for a boundary surface (rows θ, columns φ). */
+function magShellGeometry(m) {
+  var g = new THREE.BufferGeometry(), nt = m.nt, np = m.np, idx = [];
+  g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+  g.setAttribute('aUv', new THREE.BufferAttribute(m.uv, 2));
+  for (var i = 0; i < nt; i++) for (var j = 0; j < np; j++) {
+    var a = i * (np + 1) + j, b = a + np + 1;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Band between two closed rings of points on the sphere (lifted to 1.045 R). */
+function magAuroraGeometry(ov) {
+  var K = ov.lum.length, N = (K + 1) * 2;
+  var pos = new Float32Array(N * 3), across = new Float32Array(N), lum = new Float32Array(N), mlt = new Float32Array(N);
+  var lift = 1.045, idx = [];   // above the 1.035 R cloud shell (green aurora: 100 to 150 km)
+  for (var i = 0; i <= K; i++) {
+    var j = i % K;
+    for (var e = 0; e < 2; e++) {
+      var src = e ? ov.pole : ov.eq, k = i * 2 + e;
+      var x = src[j * 3], y = src[j * 3 + 1], z = src[j * 3 + 2], r = Math.hypot(x, y, z) || 1;
+      pos[k * 3] = x / r * lift; pos[k * 3 + 1] = y / r * lift; pos[k * 3 + 2] = z / r * lift;
+      across[k] = e; lum[k] = ov.lum[j]; mlt[k] = i / K * Math.PI * 2;
+    }
+    if (i < K) { var a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aAcross', new THREE.BufferAttribute(across, 1));
+  g.setAttribute('aLum', new THREE.BufferAttribute(lum, 1));
+  g.setAttribute('aMlt', new THREE.BufferAttribute(mlt, 1));
+  g.setIndex(idx);
+  return g;
+}
+
+class MagnetosphereView {
+  constructor(scene, key, glowTex) {
+    this.key = key;
+    this.opacity = 0;
+    this.data = null;
+    this.products = null;
+    this._glowTex = glowTex;
+    this.root = new THREE.Group();          // at the body, scaled to its real radius; ecliptic axes
+    this.root.visible = false;
+    scene.add(this.root);
+    this._lineSets = [];                    // [{ mesh, mat, fade, target }]; old ones fade out
+    this._shells = [];
+    this._aurora = [];
+    this._feet = [];
+    this._axes = null;
   }
 
-  _addLines(parent, geo, colorHex, flow, gain) {
+  _disposeMesh(m) {
+    if (!m) return;
+    if (m.parent) m.parent.remove(m);
+    if (m.geometry) m.geometry.dispose();
+    if (m.material) m.material.dispose();
+  }
+
+  /** New field solution from the worker (lines + boundaries + numbers). */
+  setData(d) {
+    if (!d || d === this.data) return;
+    this.data = d;
+    var lg = magLineGeometry(d.lines);
     var mat = new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: new THREE.Color(colorHex).convertSRGBToLinear() },
-        uOpacity: { value: 0 }, uTime: { value: 0 }, uFlow: { value: flow ? 1 : 0 },
-      },
       vertexShader: MAG_LINE_VERT, fragmentShader: MAG_LINE_FRAG,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {
+        uRes: { value: new THREE.Vector2(1, 1) }, uWidth: { value: 1.25 },
+        uB: { value: new THREE.Vector2(lg.bmin, lg.bmax) },
+        uKind0: { value: new THREE.Vector3().fromArray(MAG_KIND_RGB[0]) },
+        uKind1: { value: new THREE.Vector3().fromArray(MAG_KIND_RGB[1]) },
+        uKind3: { value: new THREE.Vector3().fromArray(MAG_KIND_RGB[3]) },
+        uOpacity: { value: 0 }, uTime: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 0, 1) },
+      },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
-    mat.userData.gain = gain;
-    var lines = new THREE.LineSegments(geo, mat);
-    lines.frustumCulled = false;
-    parent.add(lines);
-    this._mats.push(mat);
-    this._geos.push(geo);
-    return lines;
+    var mesh = new THREE.Mesh(lg.geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 6;
+    this.root.add(mesh);
+    // the previous set dissolves while this one appears
+    this._lineSets.forEach(function (s) { s.target = 0; });
+    this._lineSets.push({ mesh: mesh, mat: mat, fade: this._lineSets.length ? 0 : 1, target: 1 });
+
+    // boundaries: replaced outright (consecutive solutions differ by little)
+    this._shells.forEach(this._disposeMesh);
+    this._shells = [];
+    if (d.meshes) {
+      [[d.meshes.mp, [0.55, 0.61, 1.0], 9, 0.62], [d.meshes.bs, [1.0, 0.70, 0.48], 7, 0.3]].forEach(function (s) {
+        var m = new THREE.Mesh(magShellGeometry(s[0]), new THREE.ShaderMaterial({
+          vertexShader: MAG_SHELL_VERT, fragmentShader: MAG_SHELL_FRAG,
+          uniforms: { uColor: { value: new THREE.Vector3().fromArray(s[1]) }, uOpacity: { value: 0 }, uRings: { value: s[2] } },
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        }));
+        m.userData.gain = s[3];
+        m.frustumCulled = false;
+        m.renderOrder = 5;
+        this.root.add(m);
+        this._shells.push(m);
+      }, this);
+    }
+    // magnetic and spin axes through the body
+    // current disc and plasma torus, oriented as computed
+    (this._extras || []).forEach(this._disposeMesh);
+    this._extras = [];
+    if (d.disc) {
+      var dm = new THREE.Mesh(new THREE.RingGeometry(d.disc.a, d.disc.b, 128, 1), new THREE.ShaderMaterial({
+        vertexShader: MAG_DISC_VERT, fragmentShader: MAG_DISC_FRAG,
+        uniforms: { uColor: { value: new THREE.Vector3(0.45, 0.78, 1.0) }, uOpacity: { value: 0 },
+                    uA: { value: d.disc.a }, uB: { value: d.disc.b } },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+      this._orient(dm, d.disc.n, d.disc.x);
+      dm.userData.gain = 0.16;
+      this._extras.push(dm);
+    }
+    if (d.torus) {
+      var tm = new THREE.Mesh(new THREE.TorusGeometry(d.torus.R, d.torus.r, 24, 160), new THREE.ShaderMaterial({
+        vertexShader: MAG_SHELL_VERT.replace('attribute vec2 aUv;', 'vec2 aUv = vec2(0.0);'),
+        fragmentShader: MAG_SHELL_FRAG,
+        uniforms: { uColor: { value: new THREE.Vector3(1.0, 0.45, 0.32) }, uOpacity: { value: 0 }, uRings: { value: 0.001 } },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+      this._orient(tm, d.torus.n, null);
+      tm.userData.gain = 0.9;
+      this._extras.push(tm);
+    }
+    this._extras.forEach(function (m) { m.frustumCulled = false; m.renderOrder = 5; this.root.add(m); }, this);
+
+    this._disposeMesh(this._axes);
+    var u = d.uN, sp = d.spin, L1 = 2.3, L2 = 1.9;
+    var ag = new THREE.BufferGeometry();
+    ag.setAttribute('position', new THREE.Float32BufferAttribute([
+      -u[0] * L1, -u[1] * L1, -u[2] * L1, u[0] * L1, u[1] * L1, u[2] * L1,
+      -sp[0] * L2, -sp[1] * L2, -sp[2] * L2, sp[0] * L2, sp[1] * L2, sp[2] * L2], 3));
+    ag.setAttribute('color', new THREE.Float32BufferAttribute([1, 0.78, 0.34, 1, 0.78, 0.34, 0.9, 0.92, 1, 0.9, 0.92, 1], 3));
+    this._axes = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false }));
+    this._axes.frustumCulled = false;
+    this.root.add(this._axes);
+    this._setFeet(d.lines.feet || []);
+  }
+
+  // Point a mesh's local +Z along n (and +X toward x when given)
+  _orient(mesh, n, x) {
+    var z = new THREE.Vector3().fromArray(n).normalize();
+    var xx = x ? new THREE.Vector3().fromArray(x) : new THREE.Vector3(1, 0, 0);
+    xx.sub(z.clone().multiplyScalar(xx.dot(z)));
+    if (xx.lengthSq() < 1e-8) xx.set(0, 1, 0).sub(z.clone().multiplyScalar(z.y));
+    xx.normalize();
+    var y = new THREE.Vector3().crossVectors(z, xx);
+    mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xx, y, z));
+  }
+
+  /** Auroral ovals (second message from the worker). */
+  setProducts(p) {
+    if (!p || p === this.products) return;
+    this.products = p;
+    this._aurora.forEach(this._disposeMesh);
+    this._aurora = [];
+    var cfg = p.auroraColor && MAG_AURORA_RGB[p.auroraColor] || MAG_AURORA_RGB.uv;
+    ['north', 'south'].forEach(function (h) {
+      var ov = p.aurora && p.aurora[h];
+      if (!ov) return;
+      var m = new THREE.Mesh(magAuroraGeometry(ov), new THREE.ShaderMaterial({
+        vertexShader: MAG_AURORA_VERT, fragmentShader: MAG_AURORA_FRAG,
+        uniforms: {
+          uCore: { value: new THREE.Vector3().fromArray(cfg[0]) }, uFringe: { value: new THREE.Vector3().fromArray(cfg[1]) },
+          uOpacity: { value: 0 }, uTime: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 0, 1) },
+        },
+        // normal blending: added light would wash to white over sunlit clouds
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      m.frustumCulled = false;
+      m.renderOrder = 7;
+      this.root.add(m);
+      this._aurora.push(m);
+    }, this);
+  }
+
+  _setFeet(feet) {
+    this._feet.forEach(function (s) { if (s.parent) s.parent.remove(s); s.material.dispose(); });
+    this._feet = [];
+    feet.forEach(function (f) {
+      var s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this._glowTex, color: 0x9dff7a, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0,
+      }));
+      var r = Math.hypot(f.pos[0], f.pos[1], f.pos[2]) || 1;
+      s.position.set(f.pos[0] / r * 1.02, f.pos[1] / r * 1.02, f.pos[2] / r * 1.02);
+      s.scale.setScalar(0.16);
+      s.renderOrder = 8;
+      this.root.add(s);
+      this._feet.push(s);
+    }, this);
   }
 
   /** @param pos       THREE.Vector3 body centre (AU)
    *  @param radiusAU  real body radius
-   *  @param bodyQuat  body-frame orientation WITHOUT the rotation phase (axial tilt)
-   *  @param phase     rotation angle about the body's +Z (rad)
-   *  @param time      seconds, drives the flow pulses */
-  update(pos, radiusAU, bodyQuat, phase, time) {
-    this.root.visible = this.opacity > 0.002;
+   *  @param ctx       { dt, time, camera, res: Vector2 (px) } */
+  update(pos, radiusAU, ctx) {
+    this.root.visible = this.opacity > 0.002 && !!this.data;
     if (!this.root.visible) return;
     this.root.position.copy(pos);
     this.root.scale.setScalar(radiusAU);
-    this._q.setFromAxisAngle(this._v.set(0, 0, 1), phase);
-    this.spin.quaternion.copy(bodyQuat).multiply(this._q);
-    if (this.shell) {
-      // The Sun sits at the origin: +X of the shell looks back down the radius
-      var L = pos.length() || 1;
-      this._q.setFromUnitVectors(this._v.set(1, 0, 0), this._v2.set(-pos.x / L, -pos.y / L, -pos.z / L));
-      this.shell.quaternion.copy(this._q);
-      // The standoff distance is measured from the dipole, not the body centre
-      this.shell.position.set(0, 0, this.def.offN || 0).applyQuaternion(this.spin.quaternion);
+    // Sun direction in view space (the Sun sits at the origin)
+    var sun = this._sun || (this._sun = new THREE.Vector3());
+    sun.copy(pos).multiplyScalar(-1).normalize().transformDirection(ctx.camera.matrixWorldInverse);
+    var op = this.opacity, k = Math.min(1, ctx.dt * 3.2);
+    for (var i = this._lineSets.length - 1; i >= 0; i--) {
+      var s = this._lineSets[i];
+      s.fade += (s.target - s.fade) * k;
+      if (s.target === 0 && s.fade < 0.01) {
+        this._disposeMesh(s.mesh);
+        this._lineSets.splice(i, 1);
+        continue;
+      }
+      var u = s.mat.uniforms;
+      u.uOpacity.value = op * s.fade * 0.55;
+      u.uTime.value = ctx.time;
+      u.uRes.value.copy(ctx.res);
+      u.uSunV.value.copy(sun);
     }
-    for (var i = 0; i < this._mats.length; i++) {
-      var u = this._mats[i].uniforms;
-      u.uOpacity.value = this.opacity * this._mats[i].userData.gain;
-      if (u.uTime) u.uTime.value = time;
-    }
+    this._shells.forEach(function (m) { m.material.uniforms.uOpacity.value = op * 0.5 * m.userData.gain; });
+    this._aurora.forEach(function (m) {
+      m.material.uniforms.uOpacity.value = op * 0.95;
+      m.material.uniforms.uTime.value = ctx.time;
+      m.material.uniforms.uSunV.value.copy(sun);
+    });
+    this._feet.forEach(function (f) { f.material.opacity = op * 0.9; });
+    (this._extras || []).forEach(function (m) { m.material.uniforms.uOpacity.value = op * m.userData.gain; });
+    if (this._axes) this._axes.material.opacity = op * 0.7;
   }
 
   dispose() {
+    var self = this;
+    this._lineSets.forEach(function (s) { self._disposeMesh(s.mesh); });
+    this._shells.forEach(this._disposeMesh);
+    this._aurora.forEach(this._disposeMesh);
+    this._disposeMesh(this._axes);
+    (this._extras || []).forEach(this._disposeMesh);
+    this._setFeet([]);
     if (this.root.parent) this.root.parent.remove(this.root);
-    this._geos.forEach(function (g) { g.dispose(); });
-    this._mats.forEach(function (m) { m.dispose(); });
   }
 }
 
@@ -1733,36 +1956,38 @@ class ThreeJSRenderer {
     this.starCamera.up.set(0, -1, 0);
     this.starCamera.lookAt(0, 0, 1);
 
-    // Half the stars on small screens — invisible difference, real GPU savings
-    var N = window.innerWidth < 768 ? 1500 : 3000, R = 500;
-    var rand = _mulberry32(42);                       // same sky every session
-    var pos = new Float32Array(N * 3);
-    var col = new Float32Array(N * 3);
-    for (var i = 0; i < N; i++) {
-      var u = rand() * 2 - 1;                          // cos(theta) uniform on sphere
-      var phi = rand() * Math.PI * 2;
-      var s = Math.sqrt(1 - u * u);
-      pos[i * 3]     = R * s * Math.cos(phi);
-      pos[i * 3 + 1] = R * s * Math.sin(phi);
-      pos[i * 3 + 2] = R * u;
-      var b = 0.3 + rand() * 0.7;                      // brightness 0.3–1.0
-      var blue = 1 + rand() * 0.12;                    // slight blue-white tint
-      col[i * 3] = b; col[i * 3 + 1] = b; col[i * 3 + 2] = Math.min(1, b * blue);
-    }
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this._starMaterial = new THREE.PointsMaterial({
-      size: 1.2 * this.DPR,
-      sizeAttenuation: false,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-    });
-    var stars = new THREE.Points(geo, this._starMaterial);
-    stars.frustumCulled = false;
-    this.starScene.add(stars);
+    // The real sky: the 5,044 Hipparcos stars brighter than V = 6 (naked-eye
+    // limit), at their true directions in ecliptic J2000, colored by B−V.
+    // Three size classes by magnitude (one PointsMaterial each).
+    var self = this, R = 500;
+    this._starMaterials = [];
+    fetch('/data/stars.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d) return;
+      var s = d.s, n = s.length / 5, bins = [[], [], []];
+      for (var i = 0; i < n; i++) {
+        var m = s[i * 5 + 3];
+        bins[m < 1.5 ? 0 : m < 3.5 ? 1 : 2].push(i);
+      }
+      var sizes = [3.4, 2.2, 1.35];
+      bins.forEach(function (idx, b) {
+        var pos = new Float32Array(idx.length * 3), col = new Float32Array(idx.length * 3);
+        idx.forEach(function (i, k) {
+          pos[k * 3] = R * s[i * 5]; pos[k * 3 + 1] = R * s[i * 5 + 1]; pos[k * 3 + 2] = R * s[i * 5 + 2];
+          var c = _bvToRgb(s[i * 5 + 4]), lum = Math.max(0.28, Math.min(1, 0.3 + (6.2 - s[i * 5 + 3]) / 6.5));
+          col[k * 3] = c[0] * lum; col[k * 3 + 1] = c[1] * lum; col[k * 3 + 2] = c[2] * lum;
+        });
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        var mat = new THREE.PointsMaterial({ size: sizes[b] * self.DPR, sizeAttenuation: false, vertexColors: true,
+          transparent: true, opacity: 0.95, depthWrite: false });
+        if (b === 0) self._starMaterial = mat;
+        self._starMaterials.push(mat);
+        var pts = new THREE.Points(geo, mat);
+        pts.frustumCulled = false;
+        self.starScene.add(pts);
+      });
+    }).catch(function () {});
   }
 
   _buildSun() {
@@ -1816,6 +2041,19 @@ class ThreeJSRenderer {
     return tex;
   }
 
+  /** Replace the drawn orbit of one body (planet|neo|dwarf|comet, index) —
+   *  orbits change: osculating elements evolve, Apophis turns Apollo in 2029 */
+  setOrbitPoints(kind, idx, pts) {
+    var list = kind === 'planet' ? this.planets : kind === 'neo' ? this.neos
+      : kind === 'dwarf' ? this._dwarfs : kind === 'comet' ? this._comets : null;
+    var o = list && list[idx];
+    if (!o || !o.orbit || !pts || pts.length < 9) return;
+    var g = o.orbit.geometry;
+    g.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    g.computeBoundingSphere();
+    if (o.tail) o.tail._orbitPts = pts;
+  }
+
   _orbitLine(orbitPts, colorHex, opacity) {
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(orbitPts, 3));
@@ -1838,10 +2076,10 @@ class ThreeJSRenderer {
     this.planets = (this.opts.planets || []).map(function (def, i) {
       var group = new THREE.Group();
       group.visible = false;
-      // Axial tilt: the pole is baked along +Z, so tipping it needs a
-      // rotation about an IN-PLANE axis (y); rotating about z would just
-      // spin the pole in place.
-      group.rotation.y = (AXIAL_TILT[def.key] || 0) * Math.PI / 180;
+      // The pole is baked along +Z: the group carries the body's real pole
+      // frame (IAU), the sphere's rotation.z carries the prime meridian W
+      var pq = poleQuat(def.key);
+      if (pq) group.quaternion.copy(pq);
       self.scene.add(group);
 
       var isEarth = def.key === 'earth';
@@ -1853,6 +2091,8 @@ class ThreeJSRenderer {
         emissiveIntensity: isEarth ? 0.35 : 0,
       });
       var sphere = new THREE.Mesh(self._sphereGeoHi, mat);
+      // Oblate: the pole runs along local +Z, so the polar radius is R(1 − f)
+      sphere.scale.z = 1 - (FLATTENING[def.key] || 0);
       group.add(sphere);
 
       if (isEarth) {
@@ -1914,6 +2154,18 @@ class ThreeJSRenderer {
         ring = new THREE.Mesh(ringGeo, ringMat);
         group.add(ring);
       }
+      // The other giants' rings: faint, narrow, real radii (in planet radii)
+      var fr = FAINT_RINGS[def.key];
+      if (fr) {
+        fr.bands.forEach(function (b) {
+          var g = new THREE.RingGeometry(b[0] / fr.R, b[1] / fr.R, 192, 1);
+          var m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+            color: self._col(b[3]), transparent: true, opacity: b[2],
+            side: THREE.DoubleSide, depthWrite: false,
+          }));
+          group.add(m);
+        });
+      }
 
       var orbit = self._orbitLine(def.orbitPts, def.color, 0.25);
       orbit.visible = false;
@@ -1959,16 +2211,14 @@ class ThreeJSRenderer {
       group.visible = false;
       // The moon's own pole follows its orbital plane (the parent's equator):
       // the tidal-lock yaw below then turns it about the right axis
-      group.rotation.y = moonPlaneTilt(data);
+      var mq = moonPlaneQuat(data);
+      if (mq) group.quaternion.copy(mq);
       self.scene.add(group);
 
       // Orbit ring baked at radius a in the moon's orbital plane,
       // recentred on the parent every frame
-      var N = 96, pts = new Float32Array(N * 3), op = {};
-      for (var k = 0; k < N; k++) {
-        moonOrbitPoint(data, (k / N) * Math.PI * 2, op);
-        pts[k * 3] = op.x; pts[k * 3 + 1] = op.y; pts[k * 3 + 2] = op.z;
-      }
+      var N = 128, pts = new Float32Array(N * 3);
+      moonOrbitRing(data, 0, N, pts);
       var ogeo = new THREE.BufferGeometry();
       ogeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
       var orbit = new THREE.LineLoop(ogeo, new THREE.LineBasicMaterial({
@@ -2064,6 +2314,7 @@ class ThreeJSRenderer {
 
       // Particle tails (dust + ion) — pooled Points added to the main scene
       var tail = new CometTail(self.scene, self._glowTexture, def.tail_color, cd.orbitPts);
+      tail.Q1 = COMET_Q1[def.id] || 1e28;
 
       return {
         def: def, group: group, mesh: mesh, model: null,
@@ -2240,7 +2491,8 @@ class ThreeJSRenderer {
       this._ship.cam.updateProjectionMatrix();
     }
 
-    this._starMaterial.size = 1.2 * this.DPR;
+    var dpr = this.DPR, sz = [3.4, 2.2, 1.35];
+    (this._starMaterials || []).forEach(function (m, k) { m.size = sz[k] * dpr; });
     if (this._mpcPoints) this._mpcPoints.material.size = 1.0 * this.DPR;
   }
 
@@ -2768,19 +3020,22 @@ class ThreeJSRenderer {
       p.group.visible = f.visible;
       p.orbit.visible = showOrbits && !!(state.planetToggles && state.planetToggles[p.def.key]);
       if (!f.visible) continue;
-      p.group.position.set(f.x, f.y, 0);
+      p.group.position.set(f.x, f.y, f.z || 0);
       // Real radius with a min-px floor: a fixed dot from afar, true
       // perspective size up close (ring + halo are children — they inherit)
-      var wpp = this._wpp1 * this._camDist(f.x, f.y, 0);
+      var wpp = this._wpp1 * this._camDist(f.x, f.y, f.z || 0);
       var realR = REAL_RADIUS_AU[p.def.key] || 2e-5;
       var minPx = MIN_PX[p.def.key] || 3;
       var r = Math.max(realR, minPx * wpp);
       p.group.scale.setScalar(r);
-      // Sidereal rotation — set absolutely from simTime (days) so variable
-      // simulation speed never accumulates drift
-      var angleRad = (Math.PI * 2 / SIDEREAL_DAY[p.def.key]) * state.simTime;
+      // Rotation: the IAU prime meridian at this instant, set absolutely from
+      // simTime so variable simulation speed never accumulates drift. While
+      // the magnetic field of this planet is shown, the page may hold the
+      // spin to a slower display phase (frame.mag.W) so globe and field agree.
+      var angleRad = iauSpin(p.def.key, SIM_EPOCH_D_TT + state.simTime);
+      if (frame.mag && frame.mag.key === p.def.key && frame.mag.W != null) angleRad = frame.mag.W;
       p.sphere.rotation.z = angleRad;
-      if (p.clouds) p.clouds.rotation.z = angleRad * 1.006;
+      if (p.clouds) p.clouds.rotation.z = angleRad + 0.006 * (Math.PI * 2 / SIDEREAL_DAY[p.def.key]) * state.simTime;
       var conj = !!f.conj;
       // The additive glow sprite would wash out the textured close-up, so it
       // fades out once the true size beats the min-px floor
@@ -2798,7 +3053,7 @@ class ThreeJSRenderer {
       var dIdx = this._dwarfIdxById[m.data.parent];
       var pf = pIdx != null ? frame.planets[pIdx]
         : dIdx != null ? frame.dwarfPlanets[dIdx] : null;
-      var pz = pf && pIdx == null ? (pf.z || 0) : 0;      // planets live in the ecliptic plane
+      var pz = pf ? (pf.z || 0) : 0;                       // real ephemerides: planets have z too
       var visible = !!(pf && pf.visible);
       m.group.visible = visible;
       m.orbit.visible = false;
@@ -2845,7 +3100,17 @@ class ThreeJSRenderer {
       // the system, or Saturn would wear a dozen overlapping names from afar
       var inSystem = !m.data.minor || parentDist < m.data.a * 40;
       m.orbit.visible = !!state.showOrbits && nearParent && inSystem;
-      if (m.orbit.visible) m.orbit.position.set(pf.x, pf.y, pz);
+      if (m.orbit.visible) {
+        m.orbit.position.set(pf.x, pf.y, pz);
+        // The ring is the moon's current ellipse: re-bake it as the elements
+        // precess (and as the Moon's osculating orbit changes month to month)
+        if (m.ringT == null || Math.abs(state.simTime - m.ringT) > 0.5) {
+          var rpos = m.orbit.geometry.attributes.position;
+          moonOrbitRing(m.data, state.simTime, rpos.count, rpos.array);
+          rpos.needsUpdate = true;
+          m.ringT = state.simTime;
+        }
+      }
       m.labelOn = nearParent && inSystem && !!s && sep > 14;
     }
   }
@@ -2936,8 +3201,7 @@ class ThreeJSRenderer {
         this._cometPos.set(f.x, f.y, f.z);
         c.tail.update(this._cometPos, this._sunOrigin, sunDist, simDt, focusBoost);
       }
-      var act = c.tail ? c.tail.activity()
-        : Math.max(0, (COMET_ACTIVE_AU - sunDist) / COMET_ACTIVE_AU);
+      var act = c.tail ? c.tail.activity() : Math.min(1, cometG(sunDist));
       c.light.intensity = act > 0.02 ? 0.4 * Math.min(1, act * 2) : 0;
 
       // Coma sprite (scene-level, world units with a px floor so it also reads
@@ -3077,77 +3341,70 @@ class ThreeJSRenderer {
 
   /* ── Magnetosphere (focus mode toggle) ─────────────────────────────────── */
 
-  // frame.mag = { key, kind } names the body whose field is on (key into
-  // MAGNETOSPHERES; kind 'planet' | 'moon'), or key = null. Views are built on
-  // first use and cached; they cross-fade when the focus hops between bodies.
+  // frame.mag = { key, kind, data, products, W }: key names the body whose
+  // field is on (kind 'planet' | 'moon') or null; data and products are the
+  // physics worker's results, relayed by the page. Views are built on first
+  // use and cached; they cross-fade when the focus hops between bodies.
   _drawMagnetosphere(state, frame, dt) {
     var mag = frame.mag;
-    var want = mag && mag.key && MAGNETOSPHERES[mag.key] ? mag.key : null;
+    var want = mag && mag.key ? mag.key : null;
     if (!this._magViews) {
       if (!want) return;
       this._magViews = {};
       this._magTime = 0;
-      this._magIdentity = new THREE.Quaternion();
+      this._magRes = new THREE.Vector2();
     }
     this._magTime += dt;
     if (want && !this._magViews[want]) {
-      this._magViews[want] = new MagnetosphereView(this.scene, MAGNETOSPHERES[want]);
+      this._magViews[want] = new MagnetosphereView(this.scene, want, this._glowTexture);
       this._magViews[want].kind = mag.kind;
     }
+    if (want) {
+      var wv = this._magViews[want];
+      if (mag.data && mag.data.key === want) wv.setData(mag.data);
+      if (mag.products && mag.products.key === want) wv.setProducts(mag.products);
+    }
+    this._magRes.set(this.W, this.H);
     this._magLabel = null;
     for (var key in this._magViews) {
       var v = this._magViews[key];
-      var target = key === want ? 1 : 0;
+      var target = key === want && v.data ? 1 : 0;
       v.opacity += (target - v.opacity) * Math.min(1, dt * 4);
       if (target === 0 && v.opacity < 0.004) v.opacity = 0;
 
-      var pos = null, radius = 0, quat = this._magIdentity, trueAngle = 0, period = 0;
+      var pos = null, radius = 0;
       if (v.kind === 'planet') {
         var p = this.planets[this._planetIdxByKey[key]];
-        if (p && p.group.visible) {
-          pos = p.group.position; radius = REAL_RADIUS_AU[key];
-          quat = p.group.quaternion; trueAngle = p.sphere.rotation.z; period = SIDEREAL_DAY[key];
-        }
+        if (p && p.group.visible) { pos = p.group.position; radius = REAL_RADIUS_AU[key]; }
       } else {
         var m = this._moons[key];
-        if (m && m.group.visible) { pos = m.group.position; radius = m.data.r; quat = m.group.quaternion; }
+        if (m && m.group.visible) { pos = m.group.position; radius = m.data.r; }
       }
       if (!pos) { v.opacity = 0; v.root.visible = false; continue; }
-
-      // Rotation: locked to the real spin while it is slow enough to follow
-      // (always in live mode), otherwise turning at the cap in the true sense
-      var w = period ? (2 * Math.PI / period) * (frame.simRate || 0) : 0;
-      if (Math.abs(w) <= MAG_SPIN_CAP) v.phase = trueAngle;
-      else v.phase += (w > 0 ? 1 : -1) * MAG_SPIN_CAP * dt;
-
-      v.update(pos, radius, quat, v.phase, this._magTime);
-      if (key === want && v.shell) {
-        this._magLabel = { view: v, pos: pos, radius: radius };
-      }
+      v.update(pos, radius, { dt: dt, time: this._magTime, camera: this.camera, res: this._magRes });
+      if (key === want && v.data && v.data.meshes) this._magLabel = { view: v, pos: pos, radius: radius };
     }
   }
 
-  // Two words on the 2D overlay so the shape reads at a glance
+  // Names on the 2D overlay where the computed boundaries cross the Sun line
   _drawMagLabels(g) {
     var ml = this._magLabel;
     if (!ml || ml.view.opacity < 0.05) return;
-    var def = ml.view.def, p = ml.pos;
-    var L = Math.hypot(p.x, p.y, p.z) || 1;
-    var sx = -p.x / L, sy = -p.y / L, sz = -p.z / L;          // unit vector to the Sun
-    var nose = def.r0 * ml.radius, tail = def.tail * def.r0 * ml.radius * 0.62;
-    var a = this._ws(p.x + sx * nose, p.y + sy * nose, p.z + sz * nose);
-    var b = this._ws(p.x - sx * tail, p.y - sy * tail, p.z - sz * tail);
+    var d = ml.view.data.meshes, p = ml.pos, R = ml.radius, self = this;
+    var items = [['MAGNETOPAUSE', d.mpNose, 'rgba(170, 182, 255, 1)'],
+                 ['BOW SHOCK', d.bsNose, 'rgba(255, 196, 150, 1)'],
+                 ['MAGNETOTAIL', d.tailPt, 'rgba(170, 182, 255, 1)']];
     g.save();
     g.font = '9px "JetBrains Mono", monospace';
     g.globalAlpha = Math.min(1, ml.view.opacity) * 0.85;
-    g.fillStyle = 'rgba(170, 182, 255, 1)';
-    if (a && a.x > 0 && a.x < this.W && a.y > 0 && a.y < this.H) {
-      g.fillText('MAGNETOPAUSE', a.x + 8, a.y - 6);
-      g.beginPath(); g.arc(a.x, a.y, 2, 0, Math.PI * 2); g.fill();
-    }
-    if (b && b.x > 0 && b.x < this.W && b.y > 0 && b.y < this.H) {
-      g.fillText('MAGNETOTAIL', b.x + 8, b.y - 6);
-    }
+    items.forEach(function (it) {
+      var q = it[1], s = self._ws(p.x + q[0] * R, p.y + q[1] * R, p.z + q[2] * R);
+      if (!s || s.x < 0 || s.x > self.W || s.y < 0 || s.y > self.H) return;
+      g.fillStyle = it[2];
+      // the two noses can sit a few pixels apart: magnetopause above, shock below
+      g.fillText(it[0], s.x + 8, it[0] === 'BOW SHOCK' ? s.y + 13 : s.y - 6);
+      if (it[0] !== 'MAGNETOTAIL') { g.beginPath(); g.arc(s.x, s.y, 2, 0, Math.PI * 2); g.fill(); }
+    });
     g.restore();
   }
 
@@ -3484,7 +3741,7 @@ class ThreeJSRenderer {
         var f = frame.planets[i];
         if (!f.visible) continue;
         var p = this.planets[i];
-        var sp = this._ws(f.x, f.y, 0);
+        var sp = this._ws(f.x, f.y, f.z || 0);
         if (!sp) continue;
         g.fillStyle = PLANET_LABEL_COLOR[p.def.key] || 'rgba(200,215,255,0.9)';
         g.fillText(p.def.name, sp.x + p.def.r + 6, sp.y + 3);

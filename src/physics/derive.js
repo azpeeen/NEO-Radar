@@ -28,7 +28,41 @@ const G_SI         = 6.674e-11;       // m³ kg⁻¹ s⁻²
 const MSUN_KG      = 1.989e30;        // kg
 
 // Earth J2000 mean elements (for MOID calculation)
-const _EARTH = { a: 1.000000, e: 0.016709, i: 0.000013, Omega: 348.739, omega: 102.947 };
+// Earth for MOID: the current osculating orbit of the Earth-Moon barycentre
+// (astronomy-engine), recomputed daily. (The old fixed set paired node 348.7°
+// with omega 102.9°, putting Earth's perihelion 11° off.)
+const { moid: moidPrecise } = require('./moid');
+const { helioState } = require('./ephemeris');
+const GM_SUN_AU_D = 2.959122082855911e-4;
+let _earthCache = null, _earthDay = null;
+function earthOrbit() {
+  const day = Math.floor(Date.now() / 864e5);
+  if (_earthCache && _earthDay === day) return _earthCache;
+  const t = (Date.now() + 69184) / 864e5 + 2440587.5 - 2451545;
+  const { r, v } = helioState('emb', t);
+  const mu = GM_SUN_AU_D * (1 + 3.04e-6);
+  const rm = Math.hypot(...r), v2 = v[0] ** 2 + v[1] ** 2 + v[2] ** 2;
+  const h = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], hm = Math.hypot(...h);
+  const rv = r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
+  const ev = [0, 1, 2].map((k) => ((v2 - mu / rm) * r[k] - rv * v[k]) / mu), e = Math.hypot(...ev);
+  const node = Math.atan2(h[0], -h[1]), n = [Math.cos(node), Math.sin(node), 0], u = h.map((x) => x / hm);
+  const w = Math.atan2(ev[0] * (u[1] * n[2] - u[2] * n[1]) + ev[1] * (u[2] * n[0] - u[0] * n[2]) + ev[2] * (u[0] * n[1] - u[1] * n[0]), ev[0] * n[0] + ev[1] * n[1]);
+  const deg = (x) => ((x * 180 / Math.PI) % 360 + 360) % 360;
+  _earthCache = { a: 1 / (2 / rm - v2 / mu), e, i: Math.acos(h[2] / hm) * 180 / Math.PI, node: deg(node), w: deg(w) };
+  _earthDay = day;
+  return _earthCache;
+}
+// Heliocentric velocity (km/s) on an orbit at eccentric anomaly E
+function velocityAt(el, E) {
+  const D = Math.PI / 180, i = el.i * D, O = el.node * D, w = el.w * D;
+  const cO = Math.cos(O), sO = Math.sin(O), cw = Math.cos(w), sw = Math.sin(w), ci = Math.cos(i), si = Math.sin(i);
+  const P = [cO * cw - sO * sw * ci, sO * cw + cO * sw * ci, sw * si];
+  const Q = [-cO * sw - sO * cw * ci, -sO * sw + cO * cw * ci, cw * si];
+  const k = Math.sqrt(GM_SUN_AU_D / el.a) / (1 - el.e * Math.cos(E)) * AU_TO_KM / 86400;
+  const a = -Math.sin(E) * k, b = Math.sqrt(1 - el.e * el.e) * Math.cos(E) * k;
+  return [P[0] * a + Q[0] * b, P[1] * a + Q[1] * b, P[2] * a + Q[2] * b];
+}
+const V_ESC_EARTH = 11.186;   // km/s
 
 // Jupiter semi-major axis (for Tisserand)
 const A_JUP = 5.204267;
@@ -166,8 +200,15 @@ function deriveAll(ast) {
 
   // ── MOID ──────────────────────────────────────────────────────────────────
   // Prepare element object for MOID
-  const astEl = { a, e, i, Omega: ast.node || 0, omega: ast.w || 0 };
-  const MOID_AU = computeMOID(astEl, 400);
+  const astEl = { a, e, i, node: ast.node || 0, w: ast.w || 0 };
+  const earthEl = earthOrbit();
+  const mo = moidPrecise(astEl, earthEl);
+  const MOID_AU = mo.d;
+  // Encounter speed at the orbit crossing (Öpik): relative velocity of the two
+  // orbits at the MOID points, then Earth's gravity adds its escape speed
+  const va = velocityAt(astEl, mo.E1), ve = velocityAt(earthEl, mo.E2);
+  const v_inf_kms = Math.hypot(va[0] - ve[0], va[1] - ve[1], va[2] - ve[2]);
+  const v_impact_kms = Math.sqrt(v_inf_kms * v_inf_kms + V_ESC_EARTH * V_ESC_EARTH);
 
   // Potentially Hazardous: MOID ≤ 0.05 AU AND H ≤ 22.0
   const isPHA = (H != null) && (H <= 22.0) && (MOID_AU <= 0.05);
@@ -182,15 +223,16 @@ function deriveAll(ast) {
   if (H != null && isFinite(H)) {
     const mag = Math.pow(10, -H / 5);
     diam_dark_km   = (1329 / Math.sqrt(0.05)) * mag;   // dark/C-type, pv=0.05
-    diam_mid_km    = (1329 / Math.sqrt(0.14)) * mag;   // typical,     pv=0.14
+    diam_mid_km    = (1329 / Math.sqrt(0.154)) * mag;  // nominal, pv=0.154 (JPL Sentry convention)
     diam_bright_km = (1329 / Math.sqrt(0.25)) * mag;   // bright/S-type, pv=0.25
 
     // Mass: sphere at 2600 kg/m³ (average rocky asteroid density)
     const r_m = (diam_mid_km * 1000) / 2;
     mass_kg = (4 / 3) * Math.PI * r_m * r_m * r_m * 2600;
 
-    // Impact energy: ½mv² using v at perihelion (worst-case for Earth crossers)
-    const v_ms    = v_peri_kms * 1000;
+    // Impact energy: ½mv² at the speed it would really hit Earth with
+    // (encounter speed plus Earth's pull), not its speed around the Sun
+    const v_ms    = v_impact_kms * 1000;
     const E_J     = 0.5 * mass_kg * v_ms * v_ms;
     const MT_PER_J = 1 / 4.184e15;  // 1 Mt TNT = 4.184×10¹⁵ J
     impact_Mt = E_J * MT_PER_J;
@@ -211,6 +253,8 @@ function deriveAll(ast) {
     // Geometry
     q_AU: q,
     Q_AU: Q,
+    v_inf_kms,
+    v_impact_kms,
     q_km: q * AU_TO_KM,
     Q_km: Q * AU_TO_KM,
     P_yr,

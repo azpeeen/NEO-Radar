@@ -8,7 +8,7 @@
 
 [![Node.js](https://img.shields.io/badge/Node.js-20+-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Express](https://img.shields.io/badge/Express-4.x-000000?style=flat-square&logo=express)](https://expressjs.com)
-[![JPL Horizons](https://img.shields.io/badge/Data-JPL%20Horizons-0033A0?style=flat-square)](https://ssd.jpl.nasa.gov/horizons/)
+[![JPL DE421](https://img.shields.io/badge/Planets-JPL%20DE421-0033A0?style=flat-square)](https://ssd.jpl.nasa.gov/planets/eph_export.html)
 [![NASA NeoWs](https://img.shields.io/badge/API-NASA%20NeoWs-FC3D21?style=flat-square&logo=nasa)](https://api.nasa.gov)
 [![License](https://img.shields.io/badge/License-MIT-f0f4ff?style=flat-square)](LICENSE)
 
@@ -42,13 +42,13 @@
 
 ## What is NEO Radar?
 
-NEO Radar is a heliocentric orbital simulation engine that tracks real Near-Earth Objects using ephemeris data from NASA's JPL Horizons system. Every trajectory is numerically integrated — no lookup tables, no simplified two-body approximations.
+NEO Radar is a heliocentric orbital simulation engine that tracks real Near-Earth Objects. The 47 tracked asteroids (Minor Planet Center orbits) and 5 comets (JPL orbits with their non-gravitational forces) are integrated with a Bulirsch-Stoer N-body integrator against JPL's DE421 planetary ephemeris: the Sun with general relativity, all eight planets, the Moon and Pluto.
 
-The physics layer solves Kepler's equation via Newton-Raphson, integrates full N-body gravitational dynamics with RK4 and adaptive timestep, and propagates position uncertainty using Monte Carlo sampling of the JPL covariance matrix. The result is a 412 km RMS position deviation from JPL ground truth over a 50-year window — orders of magnitude tighter than simplified models.
+Every Earth pass it predicts is checked against JPL's close-approach database: over ten passes from 2011 to 2037 the worst miss-distance difference is 993 km, and Apophis on 13 April 2029 comes out at 37,922 km from Earth's centre against JPL's 38,011 km. The planets, Pluto, the Moon and Jupiter's large moons come from astronomy-engine (VSOP87 / ELP), the other 32 moons from JPL mean elements phase-anchored to JPL Horizons, and the sky from the Hipparcos catalogue.
 
 Built as a flagship technical portfolio project. The methodology page documents every design decision in detail.
 
-The catalog spans **47 high-fidelity NEOs**, the full **41,812-object MPC catalog**, **20 moons** with real orbital mechanics, **2 dwarf planets** (Ceres, Pluto), and **5 comets** with particle-based tails — all rendered with **1,585 real 3D shape models** sourced from NASA's Virtual Telescope for Asteroid Deflection (VTAD) database and community datasets.
+The catalog spans **47 high-fidelity NEOs**, the full **41,812-object MPC catalog**, **37 moons** at their real positions, **2 dwarf planets** (Ceres, Pluto), and **5 comets** with particle-based tails — all rendered with **1,585 real 3D shape models** sourced from NASA's Virtual Telescope for Asteroid Deflection (VTAD) database and community datasets.
 
 ---
 
@@ -70,22 +70,22 @@ Convergence: **3.4 iterations** mean across the 47-object high-fidelity catalog.
 </td>
 <td width="33%">
 
-### ⚙️ RK4 Integrator
-Full N-body gravitational dynamics with adaptive timestep.
+### ⚙️ N-body Integrator
+Gragg-Bulirsch-Stoer against JPL DE421 (`scripts/ephem/`).
 
-`aᵢ = −G·Σⱼmⱼ·(rᵢ−rⱼ)/|rᵢ−rⱼ|³`
+`a = −GM☉r/r³(1+1PN) + Σₚ GMₚ[(rₚ−r)/|rₚ−r|³ − rₚ/rₚ³] + A_NG`
 
-Δt range: `1e-3 → 1.0 days`  
-εtol: `1e-10 AU`  
-Step controller: PI controller with `(εtol/εlocal)^(1/5)` scaling.
+Δt range: `17 s → 2 days`  
+Tolerance: `1e-13` (relative)  
+Output: osculating segments (< 3,000 km) + Earth-pass tables (~1 km).
 
 </td>
 <td width="33%">
 
-### 📐 Uncertainty Cone
-Monte Carlo propagation of JPL covariance.
+### 📐 Uncertainty Band
+Estimated from the MPC uncertainty parameter U.
 
-N = 256 particles sampled from multivariate Gaussian over 6 orbital elements. Position ellipsoid fitted at each output epoch. Cone widens near gravitational keyholes.
+±3σ along the orbit, grown linearly from the last observation (U bounds the in-orbit runoff after 10 years). A few hundred km for well-observed objects; about a million km for 2000 SG344. A lower bound near planetary encounters.
 
 </td>
 </tr>
@@ -97,16 +97,18 @@ All state vectors live in a **heliocentric ecliptic J2000** frame — position i
 
 ### Gravitational Bodies
 
-| Body | Mass (M☉) | Role |
-|---|---|---|
-| Sun | 1.000 | Primary — always on |
-| Earth | 3.00 × 10⁻⁶ | Required for close-approach geometry |
-| Jupiter | 9.55 × 10⁻⁴ | Dominant perturber — 99% of outer-planet Δv |
-| Saturn | 2.86 × 10⁻⁴ | Resonance contributions |
-| Uranus | 4.37 × 10⁻⁵ | Visual completeness — < 0.1% Δv over 50yr |
-| Neptune | 5.15 × 10⁻⁵ | Visual completeness — < 0.1% Δv over 50yr |
+The tracked objects feel the Sun (with the first post-Newtonian correction) and ten bodies placed by JPL DE421, with DE421's own GM values:
 
-Mercury, Venus, and Mars contribute < 0.4% cumulative Δv over 50-year propagation and are omitted from the N-body integrator.
+| Body | GM (AU³/d²) | Note |
+|---|---|---|
+| Sun | 2.959122 × 10⁻⁴ | Primary, plus 1PN relativity |
+| Mercury, Venus | 4.91 × 10⁻¹¹, 7.24 × 10⁻¹⁰ | |
+| Earth, Moon | 8.89 × 10⁻¹⁰, 1.09 × 10⁻¹¹ | Separate bodies (Earth/Moon mass ratio 81.3) |
+| Mars | 9.55 × 10⁻¹¹ | |
+| Jupiter, Saturn | 2.83 × 10⁻⁷, 8.46 × 10⁻⁸ | Systems (planet + moons) |
+| Uranus, Neptune, Pluto | 1.29 × 10⁻⁸, 1.52 × 10⁻⁸, 2.18 × 10⁻¹² | Systems |
+
+Comets add JPL's non-gravitational acceleration (A1, A2, A3, DT on the Marsden water-ice curve).
 
 ---
 
@@ -149,8 +151,8 @@ Particle-based dual tail simulation (dust + ion) with gradual activation by sola
 </td>
 <td width="50%">
 
-**📡 Live JPL Data**  
-Ephemeris and covariance pulled directly from JPL Horizons and pinned to a local SQLite cache (14h TTL, content-hash invalidation). 99.4% cache hit rate in normal sessions.
+**📡 Real Data, Checked**  
+Orbits from the Minor Planet Center, sizes, spins and masses from JPL SBDB, impact monitoring from JPL Sentry, live passes from NASA NeoWs. The N-body build checks its close approaches against JPL's and the test suite fails if they drift past 1,000 km.
 
 **📊 Methodology Documentation**  
 Full physics documentation at `/methodology` — equations typeset, Newton-Raphson code with convergence chart, RK4 step controller, architecture diagram, and known limitations listed honestly.
@@ -201,24 +203,27 @@ Open source and free to use, modify, and learn from.
 ## Data Pipeline
 
 ```
-NASA NeoWs API
-  └─► CatalogEntry { spkId, name, designation, riskLevel, classification }
-       │
-       ▼
-JPL Horizons API
-  └─► EphemerisRecord { r[3], v[3], cov[6×6], epoch, arc, conditionCode }
-       │
-       ▼
-SQLite Cache          (content-hashed, 14h TTL, O(1) lookup)
-  └─► get(spkId) ──► EphemerisRecord
-       │
-       ▼
-Physics Engine        (pure JS — no DOM, no canvas, no fetch)
-  └─► propagate(epoch, dt, perturbers) ──► State[]
-       │
-       ▼
-Canvas Renderer       (no integrators, no solvers)
-  └─► draw(states, camera) ──► pixels
+MPC MPCORB (src/data/nea_mpc.txt)      JPL SBDB (comets, Ceres, sizes)      JPL DE421 (jplephem)
+        │                                        │                                   │
+        └──────────────► scripts/ephem/build.js ◄┴──── scripts/ephem/de421_tables.py ┘
+                           Bulirsch-Stoer N-body, 1990-2100
+                           checked against JPL close-approach data
+                                        │
+                                        ▼
+                         public/data/ephem.json  (osculating segments,
+                                        │          Earth-pass tables, approaches)
+              ┌─────────────────────────┴──────────────────────────┐
+              ▼                                                    ▼
+   server: src/data/catalog.js                       page: public/js/trajectory.js
+   (today's orbit, next pass, MOID, hazard class)    (plays the trajectories back)
+```
+
+Rebuild the trajectories (only needed when the orbits are updated):
+
+```bash
+pip install jplephem de421
+python3 scripts/ephem/de421_tables.py .cache/de421 2436934.5 2488434.5
+node scripts/ephem/build.js
 ```
 
 ---
@@ -303,6 +308,24 @@ Server starts at `http://localhost:3000`.
 
 ## Changelog
 
+### v4.0: a mirror of the real sky
+- 47 real asteroids (MPC orbits) and 5 comets (JPL orbits with non-gravitational forces) integrated with Bulirsch-Stoer against JPL DE421; close approaches checked against JPL CAD (worst 993 km over 10 passes)
+- Planets, Pluto, the Moon and the Galilean moons from astronomy-engine, with real inclinations; 32 more moons from JPL mean elements anchored to Horizons
+- Real Hipparcos sky (5,044 stars to V = 6), planetary flattening, the rings of Jupiter, Uranus and Neptune
+- Comet activity from the water-sublimation curve and each comet's production rate
+- Dossier: real approach tables, precise MOID, impact energy at the real impact speed, sizes from JPL SBDB, hazard class from Sentry and the PHA rule
+- Honest uncertainty band (MPC U parameter) and texts that match the code
+
+### Unreleased: physics-first magnetic fields
+- Magnetic field view rebuilt on a computed field: published internal models (IGRF-14, JRM33, Cassini 11, AH5, O8, Anderson 2012, Kivelson 2002), Jupiter's Con2020 magnetodisc and Saturn's ring current, a tail current set by pressure balance, and magnetopause currents solved numerically (B·n = 0)
+- Field lines integrated with Dormand-Prince 5(4) in a Web Worker; closed or open is an output, and auroral ovals, dip poles and moon footprints (Io, Europa, Ganymede, Enceladus, Triton) are read off the traces
+- Dayside reconnection computed at the magnetopause: magnetic shear against the draped IMF, onset by the Swisdak et al. 2010 diamagnetic condition and the sheath flow, closed field between the cusps only, Cassak-Shay 2007 rate along the X-line, scaled once to Earth's measured rate (Milan et al. 2012)
+- Open flux carried through time (dΦ/dt = Φ_D − Φ/τ, stepped exactly between solutions, warmed up from the last 4τ on a fresh view); it fills the outer tail lobes, and the open lines drawn in the tail are seeded where it crosses the tail cut, one per equal share
+- Uranus (and Neptune) open and close once a rotation as the tilted field swings against the solar wind, the "switch" of Cao & Paty 2017; the panel shows the reconnection voltage, the shear, the open flux and whether the magnetosphere is open or closed
+- Magnetopause and bow shock sized by the solar wind at each planet's real distance (Shue 1998, Rutala 2025, Kanani 2010, Chapman-Ferraro); Earth uses the measured L1 wind in live mode (`GET /api/solarwind`, NOAA SWPC)
+- Planets oriented with the IAU WGCCRE 2015 poles and prime meridians (Uranus at the Lamy et al. 2025 period), and placed at their real orbital longitudes (JPL approximate elements); before, the poles all leaned toward +X and the phases were arbitrary
+- `tests/magnetosphere.test.js`: harmonics, Con2020, orientation, boundary laws, dipole tracing, ∇·B, Earth/Jupiter/Ganymede solutions, Earth's reconnection against Milan et al., the open-flux budget, and the Uranus switch
+
 ### v3.0 *(2026-06-04)*
 - 41,812 MPC catalog asteroids with real Keplerian positions, color-coded by orbital class
 - Laplace-Lagrange secular perturbation for catalog layer — Jupiter + Saturn, O(1) per frame
@@ -330,29 +353,43 @@ Server starts at `http://localhost:3000`.
 
 ## Known Limitations
 
-Honesty about scope is the only way to earn trust about accuracy. These effects are **not modeled in v2.0**:
+What is still approximate:
 
 | Effect | Notes |
 |---|---|
-| Outgassing | Non-gravitational acceleration from volatile sublimation (~10⁻⁸ AU/d²). Negligible for asteroidal NEOs in this catalog. |
-| GR Precession | Solar Schwarzschild precession (~43"/century on Mercury). Below position-uncertainty floor for any current NEO target over 50yr. |
-| Yarkovsky | Radiation-pressure thermal drag — dominant for small NEOs (e.g. Bennu, ~5×10⁻¹⁴ AU/d²). Approximated from JPL A2 coefficient. Full thermal model is roadmap. |
-| Earth–Moon barycenter | Modeled as single point mass at EMB. Close approaches inside lunar distance see ~1500 km position error. Acceptable for visualization, not for impact prediction. |
+| Yarkovsky / radiation pressure | Not modelled for asteroids. For metre-size objects (2010 RF12, 2023 BU) it can move the decades-ahead nominal by 10⁵ km; JPL Sentry's figures include it, the integration does not. |
+| Asteroid perturbers | Ceres, Vesta, Pallas and the other big asteroids are not perturbers. Small effect over decades. |
+| Earth's oblateness | Earth is a point mass in the integration; matters only inside a few Earth radii. |
+| Inner-planet ephemeris in the page | astronomy-engine (truncated VSOP87) is 500-4,000 km from DE421 for Mercury..Mars. Close Earth passes use the integrated geocentric table, so they stay exact relative to the drawn Earth. |
+| Moons | 32 moons use mean elements anchored to Horizons for 2026-2027; resonant moons (Mimas, Hyperion) drift a few degrees per decade away from that. |
+| Uncertainty | No covariance: the band is an MPC-U estimate, not a Monte-Carlo cloud. |
 
 ---
 
 ## Accuracy
 
-| Model | RMS position deviation (50yr) |
-|---|---|
-| **NEO Radar** | **412 km** |
-| Kepler-only | 18,400 km |
-| 2-body simulation | 112,000 km |
+Predicted Earth passes vs JPL's close-approach database (`node scripts/ephem/build.js` prints this table; `tests/trajectory.test.js` enforces < 1,000 km):
 
-The 412 km figure is validated against JPL Horizons solution K224/56 for Apophis at the 2029 close approach epoch.
-Run `npm run benchmark` to reproduce the orbital accuracy table from first principles.
+| Object | JPL date (UTC) | JPL distance | NEO Radar | Difference |
+|---|---|---|---|---|
+| Apophis | 2029-04-13 21:46 | 38,011 km | 37,922 km | −89 km |
+| 1999 AN10 | 2027-08-07 07:11 | 389,855 km | 389,829 km | −26 km |
+| 2001 WN5 | 2028-06-26 05:23 | 248,711 km | 248,760 km | +49 km |
+| Duende (2012 DA14) | 2013-02-15 19:26 | 34,053 km | 34,136 km | +83 km |
+| 2005 YU55 | 2011-11-08 23:29 | 324,931 km | 325,043 km | +112 km |
+| Florence | 2017-09-01 12:06 | 7,066,521 km | 7,066,473 km | −48 km |
+| 1998 OR2 | 2020-04-29 09:56 | 6,290,365 km | 6,290,451 km | +86 km |
+| 1994 PC1 | 2022-01-18 21:51 | 1,981,477 km | 1,981,593 km | +116 km |
+| Bennu | 2037-02-11 13:28 | 14,767,318 km | 14,768,312 km | +993 km |
+| Ryugu | 2033-12-21 05:53 | 7,097,562 km | 7,097,641 km | +78 km |
 
-### Part 1 — N-body vs 2-body divergence (50 years, 3 objects)
+Times agree within 2 minutes and speeds within 4 m/s. A Kepler-only orbit started from the same 2026 state misses Apophis's 2029 position by about 97,000 km.
+
+The comets land on their real perihelia: Halley 2061-07-28, 67P 2021-11-02 and 2028-04-09, 81P 2022-12-15, 103P 2023-10-12, 9P 2022-03-04.
+
+### Older benchmark (the RK4 engine used for MPC catalog promotion)
+
+#### N-body vs 2-body divergence (50 years, 3 objects)
 
 ```
 ══════════════════════════════════════════════════════════════════
@@ -372,29 +409,6 @@ Run `npm run benchmark` to reproduce the orbital accuracy table from first princ
 ```
 
 **Interpreting:** M km deviations are 50-year *accumulated* Jupiter/Saturn perturbations. Energy conservation at 3.72 × 10⁻⁸ % proves the integrator is Hamiltonian-stable.
-
-### Part 2 — Real JPL Horizons validation (`node scripts/benchmark.js --fast --jpl`)
-
-```
-══════════════════════════════════════════════════════════════════
-  NEO RADAR vs JPL HORIZONS — Accuracy Validation
-  Object : Apophis · Window: 365 days from 2026-05-27
-
-  Epoch         Days   Δ (km)
-  ─────────────────────────────────────────────
-  2026-05-27    +  0d      0    ← seeded from JPL
-  2026-06-26    + 30d    366    ← within 412 km JPL uncertainty ✓
-  2026-07-26    + 60d   1402
-  2026-08-25    + 90d   3420
-  2026-09-24    +120d   8689
-  2026-10-25    +151d  76813   ← Yarkovsky + missing perturbers emerging
-  2026-11-23    +180d  716460
-
-  RMS (365 days): 808 342 km
-══════════════════════════════════════════════════════════════════
-```
-
-**Reading the numbers:** At +30 days our N-body result is **366 km** from JPL's own trajectory — *within* JPL's reported 412 km 3σ position uncertainty for Apophis. Beyond ~5 months, missing model physics (Yarkovsky `A2 = -2.9×10⁻¹⁴ AU/d²`, relativistic precession, minor perturbers) cause rapid divergence. The "412 km" claim applies to short-range propagation (< 90 days), where NEO Radar stays inside JPL's uncertainty floor.
 
 ---
 

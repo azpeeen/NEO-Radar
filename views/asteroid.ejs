@@ -180,19 +180,40 @@
       </h1>
       <div style="display:flex;align-items:center;gap:12px;margin-top:10px;">
         <span class="risk <%= neo.riskLevel %>"><%= neo.riskLevel.charAt(0).toUpperCase() + neo.riskLevel.slice(1) %></span>
-        <span class="jpl-badge subtle">Data · JPL Horizons</span>
-        <span style="font-family:var(--font-mono);font-size:11px;color:var(--ink-4);letter-spacing:0.1em;">Updated 2026·05·26 14:21 UTC</span>
+        <span class="jpl-badge subtle">Data · MPC orbit · JPL DE421</span>
+        <span style="font-family:var(--font-mono);font-size:11px;color:var(--ink-4);letter-spacing:0.1em;">Last observed <%= neo.lastObs ? neo.lastObs.replace(/(\d{4})(\d{2})(\d{2})/, '$1·$2·$3') : '—' %></span>
       </div>
+<%
+  const AUKM = 149597870.7;
+  const dKm = neo.diameter_km != null ? neo.diameter_km : neo.diameter_est_km;
+  const sizeTxt = dKm >= 1 ? dKm.toFixed(1) + ' km' : Math.round(dKm * 1000) + ' m';
+  const nextYear = neo.nextApproach ? neo.nextApproach.slice(0, 4) : null;
+  const fmtD = (iso) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: '2-digit', timeZone: 'UTC' });
+  // Uncertainty from the MPC U parameter: runoff in mean anomaly over 10 years (arcsec),
+  // geometric middle of the bin, grown linearly from the last observation
+  const U_RUNOFF = [0.5, 2.1, 9.3, 41, 182, 804, 3560, 15750, 69660, 305000];
+  const runoff = neo.uncertaintyU == null ? null : U_RUNOFF[neo.uncertaintyU];
+  const lastObsT = neo.lastObs ? Date.UTC(+neo.lastObs.slice(0, 4), +neo.lastObs.slice(4, 6) - 1, +neo.lastObs.slice(6, 8)) : Date.now();
+  const atT = neo.nextApproach ? Date.parse(neo.nextApproach + 'T00:00:00Z') : Date.now();
+  const yrs = Math.max(0.5, (atT - lastObsT) / 3.15576e10);
+  const sigmaKm = runoff == null ? null : runoff / 206265 * neo.a * AUKM * (yrs / 10);
+%>
       <p class="summary">
-        Discovered in 2004, <%= neo.name %> is an <%= neo.group %>-group asteroid whose
-        <%= new Date(neo.nextApproach).getFullYear() %> close approach will bring it to
-        <%= neo.missDist_km.toLocaleString() %> km from Earth — <%= neo.missDist_ld %> lunar
-        distances — at <%= neo.velocity_kms %> km/s.
+        <%= neo.name %> is <%= /^[AEIOU]/.test(neo.group) ? 'an' : 'a' %> <%= neo.group %>-class near-Earth asteroid,
+        <%= neo.diameter_km != null ? 'about ' + sizeTxt + ' across (measured)' : 'roughly ' + sizeTxt + ' across (estimated from its brightness, H = ' + neo.H + ')' %>.
+        <% if (neo.nextApproachKind === 'approach') { %>
+        Its next pass within 0.2 AU of Earth is on <%= neo.nextApproach %>, at
+        <%= neo.missDist_km.toLocaleString('en-US') %> km (<%= neo.missDist_ld %> lunar distances) and <%= neo.velocity_kms %> km/s.
+        <% } else if (neo.nextApproach) { %>
+        It does not come within 0.2 AU of Earth before 2100; its closest pass in that time is on <%= neo.nextApproach %>,
+        at <%= neo.missDist_km.toLocaleString('en-US') %> km.
+        <% } %>
+        <% if (neo.sentry) { %>JPL Sentry lists it with a cumulative impact probability of <%= neo.sentry.ip < 0.01 ? (neo.sentry.ip * 100).toPrecision(2) + ' %' : (neo.sentry.ip * 100).toFixed(1) + ' %' %> over <%= neo.sentry.years %> (Palermo <%= neo.sentry.ps %>).<% } %>
       </p>
     </div>
 
     <div class="countdown">
-      <div class="label">⊙ Next Close Approach</div>
+      <div class="label">⊙ <%= neo.nextApproachKind === 'approach' ? 'Next Close Approach' : 'Closest Pass Before 2100' %></div>
       <div class="time">
         <div class="cell"><div class="v num" id="cd-d">—</div><div class="k">Days</div></div>
         <div class="cell"><div class="v num" id="cd-h">—</div><div class="k">Hours</div></div>
@@ -200,8 +221,8 @@
         <div class="cell"><div class="v num" id="cd-s">—</div><div class="k">Sec</div></div>
       </div>
       <div class="meta">
-        <span><strong><%= neo.nextApproach.replace(/-/g, '·') %></strong></span>
-        <span>Miss distance <strong><%= neo.missDist_km.toLocaleString() %> km</strong></span>
+        <span><strong><%= neo.nextApproach ? neo.nextApproach.replace(/-/g, '·') : '—' %></strong></span>
+        <span>Miss distance <strong><%= neo.missDist_km != null ? neo.missDist_km.toLocaleString('en-US') + ' km' : '—' %></strong></span>
       </div>
     </div>
   </section>
@@ -210,39 +231,39 @@
     <div class="stub">
       <div class="n">01</div>
       <h2>Orbital Elements</h2>
-      <p>Keplerian elements from JPL Horizons — epoch JD 2461000.5, heliocentric ecliptic J2000.</p>
+      <p>Osculating elements of the current orbit, from the N-body integration of the Minor Planet Center orbit (JPL DE421 planets) — epoch JD <%= neo.epochJD.toFixed(3) %>, heliocentric ecliptic J2000.</p>
     </div>
     <div>
       <div class="elements-grid">
         <div class="cell">
           <div class="k">Semi-major (a)</div>
-          <div class="v"><%= neo.a %> <small>AU</small></div>
-          <div class="d">Period <%= (Math.pow(neo.a, 1.5) * 365.25).toFixed(1) %> d</div>
+          <div class="v"><%= neo.a.toFixed(5) %> <small>AU</small></div>
+          <div class="d">Period <%= (Math.pow(neo.a, 1.5) * 365.25636).toFixed(1) %> d</div>
         </div>
         <div class="cell">
           <div class="k">Eccentricity (e)</div>
-          <div class="v"><%= neo.e %></div>
-          <div class="d"><%= neo.group %>-type, crosses Earth's orbit</div>
+          <div class="v"><%= neo.e.toFixed(5) %></div>
+          <div class="d">q = <%= (neo.a * (1 - neo.e)).toFixed(4) %> AU · Q = <%= (neo.a * (1 + neo.e)).toFixed(4) %> AU</div>
         </div>
         <div class="cell">
           <div class="k">Inclination (i)</div>
-          <div class="v"><%= neo.i %><small>°</small></div>
+          <div class="v"><%= neo.i.toFixed(4) %><small>°</small></div>
           <div class="d">w.r.t. ecliptic plane</div>
         </div>
         <div class="cell">
           <div class="k">Longitude (Ω)</div>
-          <div class="v"><%= neo.Omega %><small>°</small></div>
+          <div class="v"><%= neo.Omega.toFixed(4) %><small>°</small></div>
           <div class="d">Ascending node</div>
         </div>
         <div class="cell">
           <div class="k">Arg. periapsis (ω)</div>
-          <div class="v"><%= neo.omega %><small>°</small></div>
+          <div class="v"><%= neo.omega.toFixed(4) %><small>°</small></div>
           <div class="d">Orientation in plane</div>
         </div>
         <div class="cell">
-          <div class="k">Mean anomaly (M)</div>
-          <div class="v"><%= neo.M %><small>°</small></div>
-          <div class="d">At epoch JD 2461000.5</div>
+          <div class="k">Earth MOID</div>
+          <div class="v"><%= neo.moid_au < 0.01 ? Math.round(neo.moid_au * AUKM).toLocaleString('en-US') : neo.moid_au %><small><%= neo.moid_au < 0.01 ? ' km' : ' AU' %></small></div>
+          <div class="d">Closest distance between the two orbits<%= neo.pha ? ' · potentially hazardous' : '' %></div>
         </div>
       </div>
 
@@ -250,7 +271,7 @@
         <div class="legend">
           <div class="it"><span class="d" style="background:#ffd87a"></span>Sun</div>
           <div class="it"><span class="d" style="background:#4f8fff"></span>Earth · 1.00 AU</div>
-          <div class="it"><span class="d" style="background:#ff8a55"></span><%= neo.name %> · <%= neo.a %> AU</div>
+          <div class="it"><span class="d" style="background:#ff8a55"></span><%= neo.name %> · <%= neo.a.toFixed(3) %> AU</div>
         </div>
         <canvas id="mini-orbit-canvas"></canvas>
       </div>
@@ -258,45 +279,48 @@
       <table class="approaches">
         <thead><tr><th>Year</th><th>Date</th><th>Miss · km</th><th>Miss · LD</th><th>Velocity</th><th>Body</th></tr></thead>
         <tbody>
-          <tr class="past"><td class="year">2004</td><td>Dec 21</td><td>14,200,000</td><td>36.93</td><td>5.86 km/s</td><td class="name">Earth</td></tr>
-          <tr class="past"><td class="year">2013</td><td>Jan 09</td><td>14,460,000</td><td>37.60</td><td>5.84 km/s</td><td class="name">Earth</td></tr>
-          <tr class="past"><td class="year">2021</td><td>Mar 06</td><td>16,910,000</td><td>43.98</td><td>5.79 km/s</td><td class="name">Earth</td></tr>
-          <tr class="now"><td class="year"><%= new Date(neo.nextApproach).getFullYear() %></td><td><%= new Date(neo.nextApproach).toLocaleDateString('en-US',{month:'short',day:'numeric'}) %></td><td><strong><%= neo.missDist_km.toLocaleString() %></strong></td><td><strong><%= neo.missDist_ld %></strong></td><td><%= neo.velocity_kms %> km/s</td><td class="name">Earth</td></tr>
-          <tr><td class="year">2036</td><td>Apr 13</td><td>27,840,000</td><td>72.39</td><td>6.21 km/s</td><td class="name">Earth</td></tr>
-          <tr><td class="year">2051</td><td>Apr 12</td><td>1,930,000</td><td>5.02</td><td>9.32 km/s</td><td class="name">Earth</td></tr>
-          <tr><td class="year">2066</td><td>Apr 13</td><td>11,640,000</td><td>30.28</td><td>5.94 km/s</td><td class="name">Earth</td></tr>
+          <% (neo.pastApproaches || []).slice(-3).forEach(c => { %>
+          <tr class="past"><td class="year"><%= c.date.slice(0, 4) %></td><td><%= fmtD(c.date) %></td><td><%= c.km.toLocaleString('en-US') %></td><td><%= c.ld %></td><td><%= c.vrel %> km/s</td><td class="name">Earth</td></tr>
+          <% }) %>
+          <% (neo.approaches || []).slice(0, 5).forEach((c, k) => { %>
+          <tr class="<%= k === 0 ? 'now' : '' %>"><td class="year"><%= c.date.slice(0, 4) %></td><td><%= fmtD(c.date) %></td><td><%- k === 0 ? '<strong>' + c.km.toLocaleString('en-US') + '</strong>' : c.km.toLocaleString('en-US') %></td><td><%= c.ld %></td><td><%= c.vrel %> km/s</td><td class="name">Earth</td></tr>
+          <% }) %>
+          <% if (!(neo.approaches || []).length) { %>
+          <tr><td class="year">—</td><td colspan="5">No pass within 0.2 AU (29.9 million km) of Earth before 2100</td></tr>
+          <% } %>
         </tbody>
       </table>
+      <p style="font-family:var(--font-mono);font-size:10.5px;color:var(--ink-4);margin-top:10px;letter-spacing:0.04em;">Every Earth pass within 0.2 AU, 1990 to 2100, from the integration. Times TDB.</p>
     </div>
   </section>
 
-  <section class="a-section" data-screen-label="03 Asteroid — JPL Accuracy">
+  <section class="a-section" data-screen-label="03 Asteroid — Orbit Quality">
     <div class="stub">
       <div class="n">02</div>
-      <h2>JPL Accuracy</h2>
-      <p>Solution quality, observation arc, and position uncertainty — pulled from JPL Horizons.</p>
+      <h2>Orbit Quality</h2>
+      <p>How well the orbit is known: the Minor Planet Center's uncertainty parameter, observation record and physical data.</p>
     </div>
     <div>
       <div class="jpl-grid">
         <div class="jpl-stat feature">
-          <div class="k">Position uncertainty (σ)</div>
-          <div class="v">412 <small>km</small></div>
-          <div class="d">3σ along-track deviation at the close approach, propagated forward from JPL Horizons covariance matrix.</div>
+          <div class="k">Position uncertainty (1σ, along track)</div>
+          <div class="v"><%= sigmaKm == null ? '—' : sigmaKm < 1000 ? Math.max(1, Math.round(sigmaKm)) : (sigmaKm < 1e6 ? Math.round(sigmaKm).toLocaleString('en-US') : (sigmaKm / 1e6).toFixed(1) + 'M') %> <small>km</small></div>
+          <div class="d">At the <%= nextYear || 'next' %> approach. Estimated from MPC uncertainty U = <%= neo.uncertaintyU == null ? '—' : neo.uncertaintyU %> (in-orbit runoff about <%= runoff == null ? '—' : runoff %>″ per decade), grown from the last observation; close encounters can amplify it.</div>
         </div>
         <div class="jpl-stat">
-          <div class="k">Observation arc</div>
-          <div class="v">21.7 <small>years</small></div>
-          <div class="d">8,792 individual astrometric observations across 47 observatories.</div>
+          <div class="k">Observations</div>
+          <div class="v"><%= neo.nObs ? neo.nObs.toLocaleString('en-US') : '—' %></div>
+          <div class="d">Arc <%= neo.arc || '—' %> · last observed <%= neo.lastObs ? neo.lastObs.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') : '—' %> (MPCORB).</div>
         </div>
         <div class="jpl-stat">
-          <div class="k">Last updated</div>
-          <div class="v">14h <small>ago</small></div>
-          <div class="d">JPL Horizons solution K224/56 · pulled 2026·05·26 14:21 UTC into local cache.</div>
+          <div class="k">Size</div>
+          <div class="v"><%= sizeTxt %></div>
+          <div class="d"><%= neo.diameter_km != null ? 'Measured (JPL SBDB)' + (neo.albedo ? ', albedo ' + neo.albedo : '') : 'Estimated for albedo 0.154; ' + neo.diameter_range_km[0] + '–' + neo.diameter_range_km[1] + ' km for albedo 0.25–0.05' %><%= neo.rotation_h ? ' · rotates in ' + neo.rotation_h + ' h' : '' %>.</div>
         </div>
         <div class="jpl-stat">
-          <div class="k">Condition code</div>
-          <div class="v">0 <small>/ 9</small></div>
-          <div class="d">0 = essentially deterministic. This trajectory is among the most precisely known in the catalog.</div>
+          <div class="k">Impact monitoring</div>
+          <div class="v"><%= neo.sentry ? 'Sentry' : 'None' %></div>
+          <div class="d"><%= neo.sentry ? 'On JPL Sentry: impact probability ' + neo.sentry.ip.toExponential(2) + ' (' + neo.sentry.years + '), Palermo ' + neo.sentry.ps + '.' : 'Not on JPL Sentry: no known impact possibility in the next century.' %></div>
         </div>
       </div>
     </div>
@@ -305,57 +329,58 @@
   <section class="a-section" data-screen-label="03 Asteroid — Jupiter Perturbation">
     <div class="stub">
       <div class="n">03</div>
-      <h2>Jupiter Perturbation</h2>
-      <p>How outer-planet gravity bends the trajectory between now and the 2068 century-of-uncertainty mark.</p>
+      <h2>Planetary Perturbation</h2>
+      <p>How far the real path (Sun, eight planets, Moon and Pluto) drifts from the Kepler ellipse it was on in 2026, out to 2068.</p>
     </div>
     <div>
       <div class="pert-toggle">
-        <button class="active" data-mode="on">With Jupiter</button>
-        <button data-mode="off">Without Jupiter</button>
+        <button class="active" data-mode="on">N-body</button>
+        <button data-mode="off">Kepler only</button>
         <button data-mode="diff">Difference</button>
       </div>
       <div class="pert-canvas"><canvas id="pert-canvas"></canvas></div>
       <div class="pert-diff">
         <% if (perturbData && perturbData.stats) { %>
         <div class="stat"><div class="k">Δposition · 2068</div><div class="v"><%= perturbData.stats.finalDevKm.toLocaleString() %> <small>km</small></div></div>
-        <div class="stat"><div class="k">Δvelocity · cumulative</div><div class="v"><%= perturbData.stats.dvKms %> <small>km/s</small></div></div>
+        <div class="stat"><div class="k">Δvelocity · 2068</div><div class="v"><%= perturbData.stats.dvKms %> <small>km/s</small></div></div>
         <div class="stat"><div class="k">Max divergence</div><div class="v"><%= perturbData.stats.maxDevKm.toLocaleString() %> <small>km</small></div></div>
         <% } else { %>
         <div class="stat"><div class="k">Δposition · 2068</div><div class="v">— <small>km</small></div></div>
-        <div class="stat"><div class="k">Δvelocity · cumulative</div><div class="v">— <small>km/s</small></div></div>
+        <div class="stat"><div class="k">Δvelocity · 2068</div><div class="v">— <small>km/s</small></div></div>
         <div class="stat"><div class="k">Max divergence</div><div class="v">— <small>km</small></div></div>
         <% } %>
       </div>
     </div>
   </section>
 
+<% if (neo.missDist_km != null && neo.missDist_km < 2e6) { %>
   <section class="a-section" data-screen-label="03 Asteroid — Context">
     <div class="stub">
       <div class="n">04</div>
-      <h2>What does <%= neo.missDist_km.toLocaleString() %> km mean?</h2>
-      <p>A tasteful, accurate comparison — without the clickbait. Against other known orbital references.</p>
+      <h2>What does <%= neo.missDist_km.toLocaleString('en-US') %> km mean?</h2>
+      <p>The pass on <%= neo.nextApproach %> against familiar distances around Earth.</p>
     </div>
     <div>
+<% const ref = Math.max(384400, neo.missDist_km); const pct = (km) => Math.max(0.3, Math.min(100, km / ref * 100)).toFixed(1); %>
       <div class="compare-strip">
-        <div class="row"><div class="lbl">Low Earth Orbit<small>ISS · 408 km</small></div><div class="scale"><div class="fill" style="width:0.5%"></div></div><div class="val">408 km</div></div>
-        <div class="row"><div class="lbl">Geostationary belt<small>Communications satellites</small></div><div class="scale"><div class="fill" style="width:50%"></div></div><div class="val">35,786 km</div></div>
-        <div class="row this"><div class="lbl"><%= neo.name %><small>This object's close approach</small></div><div class="scale"><div class="fill" style="width:<%= Math.min(99, (neo.missDist_km / 384400 * 100)).toFixed(1) %>%"></div></div><div class="val"><%= neo.missDist_km.toLocaleString() %> km</div></div>
-        <div class="row"><div class="lbl">Moon<small>Mean orbital distance</small></div><div class="scale"><div class="fill" style="width:100%"></div></div><div class="val">384,400 km</div></div>
+        <div class="row"><div class="lbl">Low Earth Orbit<small>ISS · 408 km</small></div><div class="scale"><div class="fill" style="width:<%= pct(408 + 6371) %>%"></div></div><div class="val">408 km</div></div>
+        <div class="row"><div class="lbl">Geostationary belt<small>Communications satellites</small></div><div class="scale"><div class="fill" style="width:<%= pct(42164) %>%"></div></div><div class="val">35,786 km</div></div>
+        <div class="row this"><div class="lbl"><%= neo.name %><small>Distance from Earth's centre</small></div><div class="scale"><div class="fill" style="width:<%= pct(neo.missDist_km) %>%"></div></div><div class="val"><%= neo.missDist_km.toLocaleString('en-US') %> km</div></div>
+        <div class="row"><div class="lbl">Moon<small>Mean orbital distance</small></div><div class="scale"><div class="fill" style="width:<%= pct(384400) %>%"></div></div><div class="val">384,400 km</div></div>
       </div>
       <div class="context-note">
-        <%= neo.name %> will pass at <strong><%= neo.missDist_ld %> lunar distances</strong> — closer than
-        the geostationary belt that hosts your TV and GPS satellites.
-        At <%= neo.velocity_kms %> km/s relative velocity, this is one of the most significant
-        close approaches of our generation.
+        <%= neo.name %> passes at <strong><%= neo.missDist_ld %> lunar distances</strong> from Earth's centre<%= neo.missDist_km < 42164 ? ', inside the geostationary ring' : neo.missDist_km < 384400 ? ', inside the Moon\'s orbit' : '' %>,
+        moving at <%= neo.velocity_kms %> km/s relative to Earth<%= neo.vinf_kms ? ' (' + neo.vinf_kms + ' km/s before Earth\'s gravity speeds it up)' : '' %>.
       </div>
     </div>
   </section>
+<% } %>
 </main>
 
 <footer class="footer" data-screen-label="03 Asteroid — Footer">
   <div style="display:flex;align-items:center;gap:12px;">
     <svg width="20" height="20" viewBox="0 0 64 64" fill="none"><g transform="translate(32 32) rotate(-18)"><ellipse cx="0" cy="0" rx="26" ry="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="18" cy="-5.4" r="2.2" fill="currentColor"/><circle cx="-15" cy="5.6" r="2.2" fill="currentColor"/></g><path d="M32 6 L34.6 30 L48 32 L34.6 34 L32 58 L29.4 34 L16 32 L29.4 30 Z" fill="currentColor"/></svg>
-    <span class="credit">Built with JPL Horizons · NASA NeoWs</span>
+    <span class="credit">Orbits: Minor Planet Center · Planets: JPL DE421 · Sizes: JPL SBDB</span>
   </div>
   <div style="display:flex; align-items:center; gap:12px; font-family:var(--font-mono); font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-3);">
     <span>Developed by Davi Martins</span>
@@ -377,7 +402,7 @@
 </footer>
 
 <script>
-// Physics data bridge — computed server-side via integrator.js
+// Physics data bridge — N-body path (public/data/ephem.json) vs Kepler ellipse
 window.PERTURB_DATA = <%- perturbData ? JSON.stringify({
   epochs: perturbData.epochs,
   devKm:  perturbData.devKm,
@@ -386,7 +411,7 @@ window.PERTURB_DATA = <%- perturbData ? JSON.stringify({
 
 // Countdown to neo.nextApproach
 (function() {
-  const target = new Date('<%- neo.nextApproach %>T21:46:00Z');
+  const target = new Date(<%- JSON.stringify(neo.nextApproachTime || ((neo.nextApproach || '2100-01-01') + 'T00:00:00Z')) %>);
   function tick() {
     let diff = Math.max(0, target - new Date()) / 1000;
     const d = Math.floor(diff / 86400); diff %= 86400;
@@ -553,7 +578,7 @@ window.PERTURB_DATA = <%- perturbData ? JSON.stringify({
       pathDev(0.09, '#ff8a55');
       ctx.fillStyle = 'rgba(255,138,85,0.85)';
       ctx.font = '11px Space Grotesk';
-      ctx.fillText('N-body (with Jupiter) divergence', left + 8, top + 14);
+      ctx.fillText('N-body path vs 2026 Kepler ellipse', left + 8, top + 14);
     } else if (mode === 'off') {
       // Reference flat line — Kepler-only has zero perturbation by definition
       ctx.beginPath(); ctx.moveTo(left, bottom - 8); ctx.lineTo(right, bottom - 8);

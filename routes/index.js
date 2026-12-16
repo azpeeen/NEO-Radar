@@ -124,7 +124,14 @@ router.get('/', async (req, res) => {
     console.warn('[index] 30-day feed failed:', err.message);
   }
 
-  const mergedFeed = monthFeed || catalog;
+  // Without the NASA feed, fall back to the passes the catalog really has in
+  // the next 30 days (from the N-body integration), not to the catalog size
+  const in30 = Date.now() + 30 * 86400000;
+  const catalogPasses = catalog
+    .flatMap((c) => (c.approaches || []).map((a) => ({ ...c, date: a.date, missDist_ld: a.ld, missDist_km: a.km, velocity_kms: a.vrel })))
+    .filter((p) => Date.parse(p.date) >= Date.now() - 86400000)
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+  const mergedFeed = monthFeed || catalogPasses.filter((p) => Date.parse(p.date) <= in30 && p.missDist_ld <= 19.5);
   if (!monthFeed) console.log('[feed] API failed, using catalog fallback');
 
   const monthlyCount = mergedFeed.length;
@@ -142,7 +149,7 @@ router.get('/', async (req, res) => {
     })),
   });
 
-  const firstApproach = mergedFeed
+  const firstApproach = (mergedFeed.length ? mergedFeed : catalogPasses)
     .filter(n => n.date || n.nextApproach)
     .sort((a, b) => new Date(a.date || a.nextApproach) - new Date(b.date || b.nextApproach))[0];
 
@@ -157,8 +164,27 @@ router.get('/', async (req, res) => {
     ? Math.round((Math.floor(Date.now() / 1000) - fetchedAt) / 3600)
     : null;
 
+  // Hero card: the next real Earth passes (NASA feed when it answers, else the catalog)
+  const heroList = (monthFeed && monthFeed.length ? monthFeed : catalogPasses).slice(0, 4).map((n) => ({
+    name: n.name || n.designation, desig: n.designation || '', risk: n.riskLevel || 'safe',
+    date: n.date || n.nextApproach, ld: n.missDist_ld != null ? +n.missDist_ld : null, km: n.missDist_km != null ? +n.missDist_km : null,
+  }));
+  const month = new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).toUpperCase().replace(' ', ' · ');
+  // Accuracy: the integration against JPL's close-approach data
+  const { EPHEM } = require('../src/data/catalog');
+  const validation = EPHEM.meta.validation;
+  const worstKm = Math.max(...validation.map((v) => Math.abs(v.diff_km)));
+  const apo = validation.find((v) => v.id === '99942');
+  let keplerApoKm = null;
+  try {
+    // 2029-04-13 21:46 TDB = J2000 + 10695.407 d
+    keplerApoKm = Math.round(require('./asteroid').keplerDriftKm('99942', 10695.407));
+  } catch (e) { /* non-fatal */ }
   res.render('index', {
     page: 'index',
+    heroList,
+    month,
+    validation, worstKm, apo, keplerApoKm,
     neos,
     liveDataAvailable,
     monthlyCount,

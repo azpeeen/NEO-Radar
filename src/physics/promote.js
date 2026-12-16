@@ -20,7 +20,7 @@
 
 const { keplerToCartesian, G, BODIES, orbitalPeriod } = require('./bodies');
 const { propagate }                                    = require('./integrator');
-const { ephemerisAt, planetPositions, PLANET_ELEMENTS, MEAN_MOTIONS } = require('./ephemeris');
+const { ephemerisAt, planetPositions, helioState } = require('./ephemeris');
 
 const J2000_JD       = 2451545.0;
 const DAYS_PER_YEAR  = 365.25;
@@ -37,9 +37,8 @@ function jdToJ2000(jd) { return jd - J2000_JD; }
  * Compute Earth's heliocentric state [x,y,z,vx,vy,vz] at time t (J2000 days).
  */
 function earthStateAt(t) {
-  const el = PLANET_ELEMENTS.earth;
-  const M  = el.M0 + MEAN_MOTIONS.earth * t;   // degrees
-  return keplerToCartesian({ ...el, M });
+  // Real ephemeris (astronomy-engine), same {r, v} shape keplerToCartesian returns
+  return helioState('earth', t);
 }
 
 /**
