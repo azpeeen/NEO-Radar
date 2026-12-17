@@ -264,8 +264,37 @@ router.get('/asteroid/:designation', async (req, res) => {
 // same key share one worker instead of starting a second run.
 const TRAJ_WORKER   = path.join(__dirname, '..', 'src', 'physics', 'promoteWorker.js');
 const TRAJ_CACHE_MAX = 32;
+// Each promotion pins a core for ~70 s, so only a couple may run at once and
+// the rest wait. Past TRAJ_QUEUE_MAX waiting the answer is 503: better a quick
+// refusal than a queue nobody will still be around to receive.
+const TRAJ_MAX_ACTIVE = 2;
+const TRAJ_QUEUE_MAX  = 8;
 const trajCache    = new Map();
 const trajInFlight = new Map();
+const trajQueue    = [];
+let   trajActive   = 0;
+
+function trajPump() {
+  while (trajActive < TRAJ_MAX_ACTIVE && trajQueue.length) {
+    const job = trajQueue.shift();
+    trajActive++;
+    promoteOffThread(job.ast, job.jd, job.opts)
+      .then(job.resolve, job.reject)
+      .finally(() => { trajActive--; trajPump(); });
+  }
+}
+
+// Resolves once a slot frees up. Throws QueueFullError straight away when the
+// backlog is already at the limit.
+class QueueFullError extends Error {}
+
+function schedulePromote(ast, jd, opts) {
+  if (trajQueue.length >= TRAJ_QUEUE_MAX) return Promise.reject(new QueueFullError('queue full'));
+  return new Promise((resolve, reject) => {
+    trajQueue.push({ ast, jd, opts, resolve, reject });
+    trajPump();
+  });
+}
 
 function promoteOffThread(ast, jd, opts) {
   return new Promise((resolve, reject) => {
@@ -303,7 +332,7 @@ router.get('/asteroid/:designation/trajectory', async (req, res) => {
 
   let pending = trajInFlight.get(key);
   if (!pending) {
-    pending = promoteOffThread(ast, jd, {
+    pending = schedulePromote(ast, jd, {
       backYears: 2,
       fwdYears:  5,
       outputDt:  1,    // 1-day output cadence
@@ -317,6 +346,9 @@ router.get('/asteroid/:designation/trajectory', async (req, res) => {
   try {
     result = await pending;
   } catch (err) {
+    if (err instanceof QueueFullError) {
+      return res.status(503).json({ error: 'Trajectory queue full, try again shortly' });
+    }
     return res.status(500).json({ error: `promote: ${err.message}` });
   }
 

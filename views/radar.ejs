@@ -894,7 +894,7 @@
       </div>
 
       <div class="mpc-dos-section">
-        <div class="mpc-dos-sh">Close Approach · N-body RK4 + Monte Carlo</div>
+        <div class="mpc-dos-sh" id="dos-ca-head">Close Approach · N-body RK4 + Monte Carlo</div>
         <div id="dos-ca-idle" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-4);padding:2px 0 6px;">
           Loading trajectory…
         </div>
@@ -904,13 +904,19 @@
         </div>
         <div id="dos-ca-error" style="display:none;font-family:var(--font-mono);font-size:10px;color:var(--amber);padding:6px 0;"></div>
         <div id="dos-ca-content" style="display:none;">
+          <div id="dos-ca-approx" style="display:none;font-family:var(--font-mono);font-size:9.5px;line-height:1.45;color:var(--amber);border:1px solid rgba(255,176,32,0.35);border-radius:6px;padding:7px 9px;margin-bottom:8px;">
+            Approximate: propagated from MPC elements, not validated against JPL.
+          </div>
           <div class="dos-ca-box">
             <div class="dos-ca-lbl">Min. Distance in −2 / +5 yr Window</div>
             <div class="dos-ca-fig" id="dos-ca-dist">—</div>
             <div class="dos-ca-sub" id="dos-ca-sub">—</div>
           </div>
-          <div style="font-family:var(--font-mono);font-size:10px;color:var(--ink-3);">
+          <div id="dos-sigma-row" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-3);">
             Monte Carlo 3σ spread: <span id="dos-sigma" style="color:var(--ink);">—</span>
+          </div>
+          <div id="dos-ca-src" style="display:none;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);">
+            Source: <span style="color:var(--ink);">integrated trajectory (ephem.json)</span>
           </div>
         </div>
       </div>
@@ -1718,18 +1724,23 @@ function _renderDossierTrajectory(result) {
   document.getElementById('dos-ca-idle').style.display = 'none';
   document.getElementById('dos-ca-error').style.display = 'none';
   document.getElementById('dos-ca-content').style.display = '';
+  document.getElementById('dos-ca-approx').style.display = '';
+  document.getElementById('dos-sigma-row').style.display = '';
+  document.getElementById('dos-ca-src').style.display = 'none';
+  const head = document.getElementById('dos-ca-head');
+  if (head) head.textContent = 'Close Approach · N-body RK4 + Monte Carlo';
 
-  // Distance
+  // Distance. This came from RK4 over raw MPC elements with no JPL check, so
+  // it is shown to 2 significant figures rather than to the kilometre.
   let distStr = '—', subStr = '—';
   if (ca.dist_AU != null) {
-    if (ca.dist_AU < 0.00257) {
-      distStr = (ca.dist_AU / 0.00257 * 384400).toFixed(0) + ' <small>km</small>';
-    } else {
-      distStr = (ca.dist_AU / 0.00257).toFixed(3) + ' <small>LD</small>';
-    }
-    subStr = (ca.date || '—') + ' · ' +
-             ca.dist_AU.toFixed(5) + ' AU · ' +
-             (ca.rel_vel_kms != null ? ca.rel_vel_kms.toFixed(2) + ' km/s relative' : '—');
+    const km = ca.dist_AU * _AU_KM;
+    distStr = km < 384400
+      ? _sig2(km).toLocaleString('en-US') + ' <small>km</small>'
+      : _sig2(ca.dist_AU / _LD_AU) + ' <small>LD</small>';
+    subStr = (ca.date || '—') + ' · ~' +
+             _sig2(ca.dist_AU) + ' AU · ' +
+             (ca.rel_vel_kms != null ? _sig2(ca.rel_vel_kms) + ' km/s relative' : '—');
   }
   _setText('dos-ca-dist', distStr);
   _setText('dos-ca-sub',  subStr);
@@ -1744,6 +1755,104 @@ function _renderDossierTrajectory(result) {
     result.trajectory || [],
     (result.uncertainty && result.uncertainty.caPositions) || []
   );
+}
+
+// ─── High-fidelity objects ───────────────────────────────────────────────────
+// The 47 tracked objects carry an integrated trajectory in ephem.json, checked
+// against JPL close-approach data. The /api/.../trajectory route instead
+// propagates raw MPC elements with RK4 and is far coarser, so for these the
+// dossier must never call it: everything comes from the ephem tables.
+function _dossKey(v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+
+const _hiFiByKey = new Map();
+NEOS.forEach((o) => {
+  [o.id, o.name, o.desig].forEach((v) => { const k = _dossKey(v); if (k) _hiFiByKey.set(k, o); });
+});
+
+// An MPC row names numbered objects "(99942) Apophis" and unnumbered ones
+// "2023 BU"; try the catalogue number, the bare name and the packed designation.
+function _hiFiFor(ast) {
+  if (!ast) return null;
+  const nm = String(ast.name || '');
+  const num = nm.match(/^\((\d+)\)/);
+  const cands = [num ? num[1] : '', nm, nm.replace(/^\(\d+\)\s*/, ''), ast.designation];
+  for (const c of cands) { const k = _dossKey(c); if (k && _hiFiByKey.has(k)) return _hiFiByKey.get(k); }
+  return null;
+}
+
+const _AU_KM = 149597870.7, _LD_AU = 0.00257;
+function _dateFromTJ(t) {
+  return new Date((t + 2451545.0 - 2440587.5) * 864e5).toISOString().slice(0, 10);
+}
+// 2 significant figures: the MPC propagation does not justify more
+function _sig2(v) { return Number(v.toPrecision(2)); }
+
+// Minimum geocentric distance over [t0, t1], sampled from an integrated
+// trajectory: a daily sweep, then a finer pass around the best day.
+function _minGeoDistance(traj, t0, t1) {
+  if (!traj) return null;
+  const pos = [0, 0, 0];
+  const at = (t) => {
+    const p = traj.position(t, _earthArr, pos), e = _earthArr(t);
+    return Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]);
+  };
+  let bt = null, bd = Infinity;
+  for (let t = t0; t <= t1; t += 1) { const d = at(t); if (d < bd) { bd = d; bt = t; } }
+  if (bt == null) return null;
+  for (let t = bt - 1; t <= bt + 1; t += 0.02) {
+    if (t < t0 || t > t1) continue;
+    const d = at(t); if (d < bd) { bd = d; bt = t; }
+  }
+  return { au: bd, t: bt };
+}
+
+// Closest Earth pass inside the same -2 / +5 yr window the MPC path reports,
+// straight from the integrated close-approach table.
+function _renderDossierHiFi(o) {
+  document.getElementById('dos-ca-spinner').style.display = 'none';
+  document.getElementById('dos-ca-idle').style.display = 'none';
+  document.getElementById('dos-ca-error').style.display = 'none';
+  document.getElementById('dos-ca-content').style.display = '';
+  document.getElementById('dos-ca-approx').style.display = 'none';
+  document.getElementById('dos-sigma-row').style.display = 'none';
+  document.getElementById('dos-ca-src').style.display = '';
+  const head = document.getElementById('dos-ca-head');
+  if (head) head.textContent = 'Close Approach · integrated N-body (DE421)';
+
+  const tj = _tJ(state.simTime), t0 = tj - 2 * 365.25, t1 = tj + 5 * 365.25;
+  const ca = (o.traj && o.traj.ca) || [];
+  let best = null;
+  for (let k = 0; k < ca.length; k++) {
+    const c = ca[k];
+    if (c[0] >= t0 && c[0] <= t1 && (!best || c[1] < best[1])) best = c;
+  }
+  let distStr = '—', subStr = '—';
+  if (best) {
+    // A catalogued pass: the encounter tables carry it to about a kilometre.
+    const km = best[1] * _AU_KM;
+    distStr = km < 384400
+      ? Math.round(km).toLocaleString('en-US') + ' <small>km</small>'
+      : (best[1] / _LD_AU).toFixed(3) + ' <small>LD</small>';
+    subStr = _dateFromTJ(best[0]) + ' · ' + best[1].toFixed(5) + ' AU · ' +
+             (best[2] != null ? best[2].toFixed(2) + ' km/s relative' : '—');
+  } else {
+    // Nothing catalogued in the window, which only means the object never came
+    // close enough to earn an entry. Sample the same integrated trajectory for
+    // the minimum: a distant miss needs no better resolution than this.
+    const samp = _minGeoDistance(o.traj, t0, t1);
+    if (samp) {
+      distStr = _sig2(samp.au / _LD_AU) + ' <small>LD</small>';
+      subStr = 'closest around ' + _dateFromTJ(samp.t) + ' · ~' + _sig2(samp.au) +
+               ' AU · sampled from the integrated trajectory';
+    } else {
+      subStr = 'No Earth pass inside the window';
+    }
+  }
+  _setText('dos-ca-dist', distStr);
+  _setText('dos-ca-sub', subStr);
+  // The object is already drawn from its integrated trajectory, so no
+  // promoted overlay is added here.
+  _promotedResult = null;
 }
 
 // ─── Open / close dossier ─────────────────────────────────────────────────────
@@ -1789,7 +1898,12 @@ async function openMPCDossier(entry) {
     console.warn('[Dossier] static fetch error:', e.message);
   }
 
-  // ── Fetch RK4 trajectory ───────────────────────────────────────────────
+  // ── Close approach ─────────────────────────────────────────────────────
+  // One of the 47? Then its integrated trajectory is already loaded: read the
+  // pass from there and never touch the MPC promotion route.
+  const hiFi = _hiFiFor(ast);
+  if (hiFi && hiFi.traj) { _renderDossierHiFi(hiFi); return; }
+
   document.getElementById('dos-ca-idle').style.display = 'none';
   document.getElementById('dos-ca-spinner').style.display = '';
 
