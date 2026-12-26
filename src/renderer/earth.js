@@ -105,13 +105,14 @@ var EARTH_FS = [
   '  if (uMixC > 0.0) { x = texture2D(tC1, a + da * uDt.y).rgb; y = texture2D(tC1, b + db * uDt.y).rgb; c = mix(c, vec3(x.r, y.g, y.g > x.r ? y.b : x.b), uMixC); }',
   '  return c * uHasC;',
   '}',
-  'vec2 winQ(vec2 uv, vec4 d) { return vec2(fract(uv.x - d.x), uv.y - d.y) * d.zw; }',          // 0-1 across a window of 4 x 4 tiles
-  'vec2 winT(vec2 uv, vec4 d) { return vec2(fract(uv.x), 1.0 - uv.y) * d.zw; }',                  // tiles sit in the texture modulo 4
-  'float inside(vec2 q) { vec2 e = smoothstep(vec2(0.0), vec2(0.07), q) * smoothstep(vec2(0.0), vec2(0.07), 1.0 - q); return e.x * e.y; }',
+  'vec2 winQ(vec2 uv, vec4 d) { return vec2(fract(uv.x - d.x), uv.y - d.y) * d.zw; }',          // 0-1 across a window of 8 x 5 tiles
+  'vec2 winT(vec2 uv, vec4 d) { return vec2(fract(uv.x), 1.0 - uv.y) * d.zw; }',                  // tiles sit in the texture modulo 8 and 5
+  'float inside(vec2 q) { vec2 e = smoothstep(vec2(0.0), vec2(0.05), q) * smoothstep(vec2(0.0), vec2(0.05), 1.0 - q); return e.x * e.y; }',
   'float aur(vec3 p) {',                                       // oval intensity at a point of the sky, with curtains
   '  vec2 uv = toUv(p); float a = texture2D(tAurora, uv).r; if (a < 0.012) return 0.0;',
-  '  float c = texture2D(tNoise, vec2(uv.x * 9.0 + uT * 0.0011, uv.y * 3.0 + uT * 0.0004)).r, f = texture2D(tNoise, vec2(uv.x * 46.0 - uT * 0.004, uv.y * 7.0 + c * 0.35)).b;',
-  '  return a * a * (0.45 + 1.2 * smoothstep(0.35, 0.8, c)) * (0.60 + 0.75 * smoothstep(0.3, 0.8, f)) * 2.0 + a * 0.08;',
+  // arcs run along the oval, folded; faint rays cross them
+  '  float w = texture2D(tNoise, vec2(uv.x * 2.0 + uT * 0.0009, uv.y * 3.0), 2.6).r - 0.5, c = texture2D(tNoise, vec2(uv.x * 3.0 - uT * 0.0012, uv.y * 13.0 + w * 0.45 + uT * 0.0005), 2.6).r, f = texture2D(tNoise, vec2(uv.x * 24.0 - uT * 0.004, uv.y * 4.0 + c * 0.2), 1.0).r;',
+  '  return a * a * (0.28 + 2.1 * smoothstep(0.42, 0.86, c)) * (0.65 + 0.70 * smoothstep(0.3, 0.8, f)) * 2.0 + a * 0.10;',
   '}',
 
   'void main() {',
@@ -168,11 +169,13 @@ var EARTH_FS = [
   '#ifndef EARTH_LITE',
   '    if (fine > 0.0 && C.x + C.y > 0.004) {',
   '      vec3 pn = N - E * (dL.x * uDt.x * TAU * cl) - Nn * (dL.y * uDt.x * PI);',                  // the pattern travels with its cloud
-  '      vec3 w0 = tri(pn, 150.0) - 0.5; pn += (E * w0.r + Nn * w0.b * 0.7 + E * w0.g * 0.5) * 0.0011;',   // folded, or the cells would read as snowflakes
-  '      vec3 a = tri(pn, 61.0), b = tri(pn, 340.0); float f2 = 1.0 - smoothstep(0.15, 1.2, foot); vec3 z = mix(vec3(0.5), tri(pn, 1900.0), f2);',
-  '      float n1 = clamp(0.5 + (a.r * 0.30 + a.g * 0.16 + b.g * 0.22 + b.r * 0.18 + z.g * 0.14 - 0.5) * 1.75, 0.0, 1.0), n2 = clamp(0.5 + (a.r * 0.5 + b.r * 0.33 + z.b * 0.17 - 0.5) * 1.7, 0.0, 1.0);',
+  // every octave on axes of its own, folded at two scales: no grid shows through
+  '      vec3 pr = vec3(0.36 * pn.x + 0.48 * pn.y - 0.80 * pn.z, -0.80 * pn.x + 0.60 * pn.y, 0.48 * pn.x + 0.64 * pn.y + 0.60 * pn.z);',
+  '      vec3 w0 = tri(pr, 23.0) - 0.5, w1 = tri(pn, 97.0) - 0.5; pn += (E * w0.r + Nn * w0.b) * 0.0060 + (E * w1.b + Nn * w1.r) * 0.0014; pr += (E * w0.b - Nn * w0.r) * 0.0050 + (E * w1.r - Nn * w1.b) * 0.0010;',
+  '      vec3 a = tri(pn, 14.0), b = tri(pr, 47.0); float f2 = 1.0 - smoothstep(0.5, 3.0, foot), f3 = 1.0 - smoothstep(0.12, 0.8, foot); vec3 z = mix(vec3(0.5), tri(pn.zxy, 163.0), f2), y = mix(vec3(0.5), tri(pr.yzx, 560.0), f3);',
+  '      float n1 = clamp(0.5 + ((a.r - 0.5) * 0.34 + (b.r - 0.5) * 0.34 + (z.r - 0.5) * 0.26 + (y.r - 0.5) * 0.16) * 1.75, 0.0, 1.0), n2 = clamp(0.5 + ((a.r - 0.5) * 0.52 + (b.r - 0.5) * 0.32 + (z.b - 0.5) * 0.12) * 1.6, 0.0, 1.0);',
   '      float k = fine * (1.0 - uDetK.z * inside(winQ(uL, uDetC)) * smoothstep(0.10, 0.28, dot(N, uSunC)) * 0.80);',
-  '      C.x = mix(C.x, smoothstep(n1 - 0.30, n1 + 0.30, C.x + 0.02) * (0.62 + 0.38 * C.x), k * 0.80 * (1.0 - C.x * C.x));',
+  '      C.x = mix(C.x, smoothstep(n1 - 0.24, n1 + 0.34, C.x + 0.02) * (0.62 + 0.38 * C.x), k * 0.80 * (1.0 - C.x * C.x));',
   '      C.y = mix(C.y, smoothstep(n2 - 0.42, n2 + 0.42, C.y) * (0.45 + 0.55 * C.y), k * 0.70 * (1.0 - C.y * C.y));',
   '    }',
   '#endif',
@@ -299,7 +302,7 @@ var EARTH_FS = [
   '      for (int j = 0; j < 2; j++) {',
   '        float t = j == 0 ? q.x : q.y; if (t < 0.0 || (j == 1 && hit)) continue;',
   '        vec3 p = normalize(uCam + rd * t); float c = abs(dot(p, rd)), dk = 1.0 - smoothstep(-0.20, -0.02, dot(p, uSun)); if (dk <= 0.0) continue;',
-  '        float e = aur(p) * min(1.0 / max(c, 0.02), k == 0 ? 7.0 : 5.0) * dk; au += (k == 0 ? vec3(0.10, 1.0, 0.36) * 0.105 : vec3(0.85, 0.10, 0.26) * 0.020) * e;',
+  '        float e = aur(p) * clamp(1.0 / max(c, 0.02), 2.6, k == 0 ? 7.0 : 5.0) * dk; au += (k == 0 ? vec3(0.10, 1.0, 0.36) * 0.105 : vec3(0.85, 0.10, 0.26) * 0.020) * e;',
   '      }',
   '    }',
   '    col += au * (1.0 - uLayerK);',
@@ -362,7 +365,7 @@ class EarthView {
   // 512 x 512, tileable: r soft fractal noise, g billows (inverted cells), b fine grain
   _noise() {
     var S = 512, d = new Uint8Array(S * S * 4), seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    var lat = function (n) { var a = new Float32Array(n * n); for (var i = 0; i < a.length; i++) a[i] = rnd(); return function (x, y) { var X = Math.floor(x), Y = Math.floor(y), f = x - X, g = y - Y; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); var p = function (i, j) { return a[((j % n + n) % n) * n + ((i % n + n) % n)]; }; return (p(X, Y) * (1 - f) + p(X + 1, Y) * f) * (1 - g) + (p(X, Y + 1) * (1 - f) + p(X + 1, Y + 1) * f) * g; }; };
+    var lat = function (n) { var a = new Float32Array(n * n * 2); for (var i = 0; i < n * n; i++) { var h = rnd() * 6.2831853; a[i * 2] = Math.cos(h); a[i * 2 + 1] = Math.sin(h); } return function (x, y) { var X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, f = u * u * u * (u * (u * 6 - 15) + 10), g = v * v * v * (v * (v * 6 - 15) + 10); var p = function (i, j) { var k = (((Y + j) % n) * n + (X + i) % n) * 2; return a[k] * (u - i) + a[k + 1] * (v - j); }; return 0.5 + 0.99 * ((p(0, 0) * (1 - f) + p(1, 0) * f) * (1 - g) + (p(0, 1) * (1 - f) + p(1, 1) * f) * g); }; };
     var cell = function (n) { var a = new Float32Array(n * n * 2); for (var i = 0; i < a.length; i++) a[i] = rnd(); return function (x, y) { var X = Math.floor(x), Y = Math.floor(y), m = 9; for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) { var k = (((Y + j) % n + n) % n * n + ((X + i) % n + n) % n) * 2, dx = X + i + a[k] - x, dy = Y + j + a[k + 1] - y, q = dx * dx + dy * dy; if (q < m) m = q; } return Math.max(0, 1 - Math.sqrt(m)); }; };
     var L = [8, 16, 32, 64, 128, 256].map(lat), C = [12, 28, 60].map(cell);
     for (var y = 0; y < S; y++) for (var x = 0; x < S; x++) {
@@ -370,7 +373,7 @@ class EarthView {
       for (var k = 0; k < 6; k++) { var n = 8 << k; r += w * L[k](u * n, v * n); w *= 0.52; }
       var g = 0.5 * C[0](u * 12, v * 12) + 0.32 * C[1](u * 28, v * 28) + 0.18 * C[2](u * 60, v * 60);
       d[o] = Math.max(0, Math.min(255, ((r - 0.49) * 2.1 + 0.5) * 255)); d[o + 1] = Math.max(0, Math.min(255, ((g - 0.47) * 2.3 + 0.5) * 255));
-      d[o + 2] = Math.max(0, Math.min(255, (0.5 * L[4](u * 128, v * 128) + 0.5 * L[5](u * 256, v * 256) - 0.5) * 330 + 128)); d[o + 3] = 255;
+      d[o + 2] = Math.max(0, Math.min(255, (0.5 * L[3](u * 64 + 0.31, v * 64 + 0.17) + 0.5 * L[4](u * 128 + 0.27, v * 128 + 0.41) - 0.5) * 330 + 128)); d[o + 3] = 255;
     }
     var t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
   }
@@ -461,7 +464,7 @@ class EarthView {
     U.uPx.value = H._wpp1 / H.DPR;
     var inn = U.uCam.value.length() < EARTH_SHELL * 1.004 ? THREE.BackSide : THREE.FrontSide; if (this.ball.material.side !== inn) this.ball.material.side = inn;   // flying inside the shell
     // Moonlight, by phase (full Moon = 1), as a long exposure would show it
-    var ml = U.uMoon.value.length(), cp = U.uMoon.value.dot(U.uSun.value) / ml; U.uMoonE.value = 0.040 * Math.pow(Math.max(0, (1 - cp) / 2), 2.2);
+    var ml = U.uMoon.value.length(), cp = U.uMoon.value.dot(U.uSun.value) / ml; U.uMoonE.value = 0.058 * Math.pow(Math.max(0, (1 - cp) / 2), 2.2);
     this._clock = (this._clock + dt) % 7200; U.uT.value = this._clock;
     var D = new Date(e.t), m = D.getUTCMonth() + (D.getUTCDate() - 15) / 30.4, m0 = Math.floor(m); U.uMonth.value.set((m0 + 12) % 12, (m0 + 13) % 12, m - m0);
     // Clouds are carried from their picture to now, three hours at most
@@ -489,7 +492,7 @@ var GIBS = 'https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/';
 class TileWindow {
   constructor(host, url) { this.host = host; this.url = url; this.z = 0; this.k = 0; this.slots = []; this.busy = 0; this.q = []; }
   _make() {
-    var t = this.tex = new THREE.DataTexture(new Uint8Array(2048 * 2048 * 4), 2048, 2048, THREE.RGBAFormat);
+    var t = this.tex = new THREE.DataTexture(new Uint8Array(4096 * 2560 * 4), 4096, 2560, THREE.RGBAFormat);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
     this.empty = new THREE.DataTexture(new Uint8Array(512 * 512 * 4), 512, 512, THREE.RGBAFormat);
   }
@@ -497,34 +500,34 @@ class TileWindow {
   aim(lat, lon, z, uni) {
     if (!this.tex) this._make();
     var span = 288 / Math.pow(2, z), nx = Math.round(360 / span), ny = Math.ceil(180 / span);
-    var x0 = Math.round((lon + 180) / span) - 2, y0 = Math.max(0, Math.min(ny - 4, Math.round((90 - lat) / span) - 2));
+    var x0 = Math.round((lon + 180) / span) - 4, y0 = Math.max(0, Math.min(ny - 5, Math.floor((90 - lat) / span) - 2));
     if (z !== this.z) { this.z = z; this.slots = []; this.x0 = null; }
     if (this.x0 !== x0 || this.y0 !== y0) {
       this.x0 = x0; this.y0 = y0; this.q = [];
-      for (var j = 0; j < 4; j++) for (var i = 0; i < 4; i++) {
-        var x = ((x0 + i) % nx + nx) % nx, y = y0 + j, s = (y % 4) * 4 + x % 4, id = z + '/' + y + '/' + x;
+      for (var j = 0; j < 5; j++) for (var i = 0; i < 8; i++) {
+        var x = ((x0 + i) % nx + nx) % nx, y = y0 + j, s = (y % 5) * 8 + x % 8, id = z + '/' + y + '/' + x;
         if (this.slots[s] && this.slots[s].id === id) { if (!this.slots[s].ok) this.q.push([s, id, i, j]); continue; }
         this.slots[s] = { id: id, ok: false }; this._put(s, this.empty); this.q.push([s, id, i, j]);
       }
-      this.q.sort(function (a, b) { return Math.hypot(a[2] - 1.5, a[3] - 1.5) - Math.hypot(b[2] - 1.5, b[3] - 1.5); });
+      this.q.sort(function (a, b) { return Math.hypot(a[2] - 3.5, a[3] - 2) - Math.hypot(b[2] - 3.5, b[3] - 2); });
     }
-    uni.set(x0 * span / 360, 1 - (y0 + 4) * span / 180, 90 / span, 45 / span); this._pump();
+    uni.set(x0 * span / 360, 1 - (y0 + 5) * span / 180, 45 / span, 36 / span); this._pump();
   }
-  _put(s, tex) { this.host.renderer.copyTextureToTexture({ x: (s % 4) * 512, y: Math.floor(s / 4) * 512 }, tex, this.tex); }
+  _put(s, tex) { this.host.renderer.copyTextureToTexture({ x: (s % 8) * 512, y: Math.floor(s / 8) * 512 }, tex, this.tex); }
   _pump() {
     var self = this;
-    while (this.busy < 5 && this.q.length) {
+    while (this.busy < 8 && this.q.length) {
       var job = this.q.shift(); this.busy++;
-      (function (s, id) {
+      (function (s, id, job) {
         var done = function () { self.busy--; self._pump(); };
         fetch(self.url(id)).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { return createImageBitmap(b); }).then(function (img) {
           var S = self.slots[s]; if (S && S.id === id) { self._put(s, { image: img }); S.ok = true; self.fresh = true; }
           if (img.close) img.close(); done();
-        }).catch(done);
-      })(job[0], job[1]);
+        }).catch(function () { var S = self.slots[s]; job.n = (job.n || 0) + 1; if (S && S.id === id && job.n < 4) setTimeout(function () { if (self.slots[s] === S) { self.q.push(job); self._pump(); } }, 700 * job.n); done(); });
+      })(job[0], job[1], job);
     }
   }
-  drop() { this.x0 = null; this.q = []; this.slots = []; if (this.tex) for (var s = 0; s < 16; s++) this._put(s, this.empty); }
+  drop() { this.x0 = null; this.q = []; this.slots = []; if (this.tex) for (var s = 0; s < 40; s++) this._put(s, this.empty); }
 }
 
 // Which camera sees a longitude best, and where its 10 min pictures live
@@ -543,7 +546,7 @@ class EarthDetail {
   }
   update(e, dt, px) {
     var V = this.view, U = V.U, K = U.uDetK.value, c = U.uCam.value, R = c.length(), alt = R - 1, H = V.host, f = this._f, n = this._n;
-    var foot = U.uPx.value * alt * EARTH_KM, on = foot < 4.4 && !e.mag && typeof fetch !== 'undefined' && typeof createImageBitmap !== 'undefined';
+    var foot = U.uPx.value * alt * EARTH_KM, on = foot < 3.4 && !e.mag && typeof fetch !== 'undefined' && typeof createImageBitmap !== 'undefined';
     if (!on) { K.multiplyScalar(Math.exp(-dt * 5)); return; }
     // Middle of the window: straight down, pulled toward what the camera looks at
     var m = H.camera.matrixWorld.elements, q = V._q, W = V.ball.rotation.z, cs = Math.cos(W), sn = Math.sin(W);
@@ -551,8 +554,12 @@ class EarthDetail {
     n.copy(c).multiplyScalar(1 / R); var d = -f.dot(n), side = f.addScaledVector(n, d), L = side.length();
     if (L > 1e-4) n.addScaledVector(side, Math.min(L / Math.max(d, 0.05) * alt, alt * 1.6, 0.16) / L).normalize();
     var lat = Math.asin(n.z) * 57.29578, lon = Math.atan2(n.y, n.x) * 57.29578, mu = n.dot(U.uSun.value);
-    var z = Math.max(4, Math.min(7, Math.ceil(Math.log(62.6 / foot) / Math.LN2 - 0.35)));
+    var z = Math.max(5, Math.min(7, Math.ceil(Math.log(62.6 / foot) / Math.LN2 - 0.35)));
     if (this._z && Math.abs(Math.log(62.6 / foot) / Math.LN2 - 0.35 - this._z + 0.5) < 0.75) z = this._z; this._z = z;      // no flicker between levels
+    // The window reaches 3.5 tiles to each side and two up and down: a level that would
+    // leave the corners of a wide screen without picture gives way to the next
+    var C0 = H.camera, tv = Math.tan(C0.fov * 0.008726646), reach = function (t) { var a = Math.atan(t), q = R * Math.sin(a); return (q >= 1 ? Math.acos(1 / R) : Math.asin(q) - a) * 57.29578; };
+    var nx = reach(tv * C0.aspect) / Math.max(0.2, Math.cos(lat / 57.29578)), ny = reach(tv); while (z > 5 && (950 / Math.pow(2, z) < nx || 530 / Math.pow(2, z) < ny)) z--;
     var ease = 1 - Math.exp(-dt * 3);
     this.day.aim(lat, lon, z, U.uDet.value); U.tDet.value = this.day.tex; K.x += ((this.day.fresh ? 1 : 0) - K.x) * ease;
     if (mu < 0.16) { this.night.aim(lat, lon, z, U.uDet.value); U.tDetN.value = this.night.tex; }

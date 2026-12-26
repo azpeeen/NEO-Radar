@@ -157,7 +157,7 @@ class SatView {
   /** s: frame.sats from the page, or null. eg: the Earth's group (already placed) */
   update(s, eg, dt) {
     var H = this.host, U = this.U, G = this.group;
-    U.uShow.value += ((s && s.show ? 1 : 0) - U.uShow.value) * (1 - Math.exp(-dt * 4)); 
+    U.uShow.value += ((s && s.show ? 1 : 0) - U.uShow.value) * (1 - Math.exp(-dt * 4));
     G.visible = !!s && U.uShow.value > 0.01; this.on = false;
     if (!s) return;
     G.position.copy(eg.position); G.scale.setScalar(1 / SAT_AU_KM); G.quaternion.copy(eg.quaternion).multiply(this._q.setFromAxisAngle(this._z, s.spin));
