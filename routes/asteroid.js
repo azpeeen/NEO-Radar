@@ -132,6 +132,7 @@ router.get('/:id?', (req, res, next) => {
   }
 
   res.render('asteroid', {
+    pageUrl:     'https://neoradar.space/asteroid/' + neo.id,          // also reached by name
     page:        'asteroid',
     title:       `${neo.name} · Asteroid Dossier — NEO Radar`,
     neo,

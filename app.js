@@ -74,6 +74,12 @@ const releases = require('./src/data/releases');
 app.locals.siteVersion = releases.version;
 app.locals.newest      = releases.latest;
 
+// The page's one official address, for search engines and link previews
+app.use((req, res, next) => {
+  res.locals.pageUrl = 'https://neoradar.space' + (req.path.replace(/\/+$/, '') || '/');
+  next();
+});
+
 // SEO routes — registered before express.static so they take priority over
 // the (stale) public/robots.txt and public/sitemap.xml files.
 app.get('/sitemap.xml', (req, res) => {
