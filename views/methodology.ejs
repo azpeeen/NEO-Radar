@@ -503,7 +503,8 @@
     <a href="#magnetic"><span class="num">08</span>Magnetic fields</a>
     <a href="#rings"><span class="num">09</span>Saturn's rings</a>
     <a href="#sun"><span class="num">10</span>The Sun</a>
-    <a href="#limits"><span class="num">11</span>Known limitations</a>
+    <a href="#earth"><span class="num">11</span>The live Earth</a>
+    <a href="#limits"><span class="num">12</span>Known limitations</a>
   </nav>
 
   <!-- ARTICLE -->
@@ -1044,8 +1045,55 @@ corona           K(r) = 10<sup>−6</sup>(3.670 r<sup>−18</sup> + 1.939 r<sup>
     </section>
 
     <!-- 11 -->
+    <section class="chapter" id="earth">
+      <div class="num">11 · The live Earth</div>
+      <h2>The clouds that are out there now, and 17,000 satellites above them.</h2>
+      <p>
+        Nothing on this Earth is a loop. Clouds come from NOAA's hourly mosaic of the
+        geostationary satellites (GMGSI). The infrared channel gives the height: the
+        colder a pixel is than the ground under a clear sky would look, the higher the
+        cloud. By day the visible channel gives its brightness, and by night the
+        difference between 3.9 and 11 µm finds the low clouds the infrared misses. Then
+        the wind of the GFS model, at 850 and 300 hPa, carries both layers from the time
+        of the picture to this minute. Beyond 72.7° of latitude those satellites see
+        nothing, and the cloud cover is the model's.
+      </p>
+      <p>
+        Weather, snow, sea ice and the wind that spreads the Sun's glitter on the sea
+        (Cox &amp; Munk 1954) are the GFS 0.25° fields for the current hour. The auroral
+        oval is NOAA's OVATION forecast. Lightning is flash by flash from the GLM cameras
+        of GOES-18 and 19, replayed 105 seconds late in its real order. Below about
+        2,500 km the ground becomes NASA's 500 m map, and by day the clouds of the
+        Americas and the Pacific become the satellites' own 1 to 2 km pictures.
+      </p>
+      <p>
+        Every active satellite flies on CelesTrak's elements through SGP4, dimmed in the
+        Earth's shadow and hidden behind the globe. Greenwich follows the IAU Earth
+        rotation angle, so what is drawn over a city is over that city, to a few hundred
+        metres. The Space Station uses NASA's published trajectory or the latest tracking
+        data, whichever is fresher, NASA's own 3D model, and joint angles computed to hold
+        its arrays square to the Sun.
+      </p>
+      <div class="codeblock">
+        <div class="head"><span>src/physics/earth.js</span><span>rotation, shadow, sea</span></div>
+        <pre>
+ERA        2π(0.7790572732640 + 1.00273781191135448 (JD<sub>UT1</sub> − 2451545.0))
+cloud top  h ≈ (T<sub>clear</sub> − T<sub>11µm</sub>) / 6.6 K km⁻¹
+sea slope  σ² = 0.003 + 0.00512 U<sub>10</sub></pre>
+      </div>
+      <p>
+        What it is not: the ground is Blue Marble (2004) tinted to the month, not a photo of
+        today, and the city lights are from 2016. No public camera records lightning
+        over Europe, Africa and Asia, so there is none there. Cloud detail finer than the
+        pictures is drawn, not observed. City lights, moonlit clouds and aurora are
+        shown as a long exposure would, next to a day side that would burn it out. All
+        satellites but the Station have a generic shape, and its attitude and joints are
+        computed, not telemetry.
+      </p>
+    </section>
+
     <section class="chapter limits" id="limits">
-      <div class="num">11 · Known limitations</div>
+      <div class="num">12 · Known limitations</div>
       <h2>What NEO Radar does not yet model.</h2>
       <p>
         Honesty about scope is the only way to earn trust about accuracy.

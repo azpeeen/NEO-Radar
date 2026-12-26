@@ -512,6 +512,43 @@
   #focus-hud .fh-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
   #focus-hud .fh-chips button { padding: 4px 8px; background: none; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-3); font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.1em; cursor: pointer; pointer-events: auto; transition: color 160ms, border-color 160ms; }
   #focus-hud .fh-chips button:hover, #focus-hud .fh-chips button:focus-visible { color: var(--ink); border-color: #58d0ff; }
+  #focus-hud .fh-chips button.on { color: var(--ink); border-color: rgba(88,208,255,0.6); background: rgba(88,208,255,0.10); }
+  #focus-hud .fh-chips.dots button { padding: 3px 7px 3px 6px; opacity: 0.45; letter-spacing: 0.04em; }
+  #focus-hud .fh-chips.dots button.on { opacity: 1; background: none; border-color: var(--line-strong); }
+  #focus-hud .fh-chips.dots button::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: var(--dot); vertical-align: 1px; }
+  #focus-hud .fh-go { margin-top: 11px; }
+  #focus-hud #fh-live { max-width: none; }
+  #focus-hud { max-height: calc(100% - 32px); overflow-y: auto; scrollbar-width: none; }
+  #focus-hud.show:has(#fh-live:not([hidden])) { pointer-events: auto; }
+  #fh-live-earth { max-width: 268px; }
+  #fh-live-scale { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 0; margin-top: 9px; font-size: 8.5px; letter-spacing: 0.06em; color: var(--ink-3); }
+  #fh-live-scale i { flex: 0 0 100%; height: 6px; border-radius: 3px; }
+  #earth-pin {
+    position: absolute; left: 0; top: 0; z-index: 5; width: 204px; padding: 11px 13px; pointer-events: none;
+    background: rgba(5,6,12,0.84); border: 1px solid var(--line-strong); border-radius: 9px;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-family: var(--font-mono); color: var(--ink);
+  }
+  #earth-pin[hidden] { display: none; }
+  #earth-pin header { font-size: 9px; letter-spacing: 0.06em; color: var(--ink-4); }
+  #earth-pin .ep-big { margin: 5px 0 7px; font-family: var(--font-display); font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
+  #earth-pin .ep-big small { margin-left: 8px; font-size: 11px; color: var(--ink-3); }
+  #earth-pin .fh-kv { display: flex; justify-content: space-between; gap: 12px; margin: 3px 0; font-size: 10px; }
+  #earth-pin .fh-kv .k { color: var(--ink-4); letter-spacing: 0.1em; }
+  #earth-pin .fh-kv .v { text-align: right; font-variant-numeric: tabular-nums; }
+  #earth-pin .ep-load, #earth-pin .ep-src { margin: 7px 0 0; font-size: 9px; line-height: 1.5; color: var(--ink-4); }
+  /* On a phone the globe matters more than the numbers: a short sheet at the bottom */
+  @media (max-width: 767px) {
+    .canvas-area.earth-on #focus-hud { top: auto; bottom: 10px; left: 10px; right: 10px; min-width: 0; max-height: 44%; padding: 10px 12px; }
+    .canvas-area.earth-on #focus-hud > .fh-title, .canvas-area.earth-on #focus-hud > .fh-rule, .canvas-area.earth-on #focus-hud > .fh-desig, .canvas-area.earth-on #fh-mag, .canvas-area.earth-on #fh-live > .fh-rule,
+    .canvas-area.earth-on:not(.sat-on) #focus-hud > .fh-kv, .canvas-area.earth-on:not(.sat-on) #fh-exit,
+    #fh-live .fh-note, #fh-live-rows .fh-kv:nth-child(n+4), .canvas-area.sat-on #fh-live-rows .fh-kv:nth-child(n+3), .canvas-area.earth-on #controls-hint { display: none !important; }
+    .canvas-area.earth-on #focus-hud .fh-name { margin-bottom: 5px; font-size: 14px; }
+    .canvas-area.earth-on #fh-exit { margin-top: 9px; }
+    .canvas-area.earth-on #repr-notice { top: 24px; bottom: auto !important; left: 14px !important; transform: none !important; max-width: calc(100% - 84px); }
+    #focus-hud .fh-chips button { padding: 6px 9px; }
+    #fh-live-earth { max-width: none; }
+    #earth-pin { width: 178px; padding: 9px 11px; }
+  }
   #focus-hud .fh-note { margin: 8px 0 0; font-size: 9.5px; line-height: 1.55; color: var(--ink-3); letter-spacing: 0.02em; white-space: normal; }
   #focus-hud .fh-note.caps { font-size: 8.5px; letter-spacing: 0.12em; color: var(--ink-4); }
   #focus-hud .fh-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 9px; font-size: 8.5px; letter-spacing: 0.12em; color: var(--ink-4); }
@@ -821,6 +858,19 @@
       <div class="fh-kv"><span class="k" id="fh-vel-k">VELOCITY</span><span class="v" id="fh-vel">—</span></div>
       <div class="fh-kv"><span class="k" id="fh-sun-k">DIST SUN</span><span class="v" id="fh-sun">—</span></div>
       <div class="fh-kv"><span class="k" id="fh-earth-k">DIST EARTH</span><span class="v" id="fh-earth">—</span></div>
+      <!-- The live Earth and its satellites (public/js/earthpage.js) -->
+      <section class="fh-mag" id="fh-live" hidden>
+        <section class="fh-rule"></section>
+        <section id="fh-live-rows"></section>
+        <section id="fh-live-earth">
+          <section class="fh-chips" id="fh-live-layers" aria-label="Map layer"></section>
+          <section id="fh-live-scale" hidden></section>
+          <section class="fh-chips" id="fh-live-show" aria-label="Show on the globe"></section>
+          <section class="fh-chips dots" id="fh-live-kinds" aria-label="Satellite groups" hidden></section>
+          <p class="fh-note">Click the globe for the weather there. Double-click a satellite to ride along.</p>
+        </section>
+        <button class="fh-toggle fh-go" id="fh-iss-btn" type="button"><span class="kbd-esc">I</span>SPACE STATION<span class="fh-sw">GO</span></button>
+      </section>
       <!-- Magnetic field: shown for planets and moons (see "Magnetic field" in the script) -->
       <section class="fh-mag" id="fh-mag" hidden>
         <section class="fh-rule"></section>
@@ -853,6 +903,9 @@
       <div class="fh-rule"></div>
       <div class="fh-exit" id="fh-exit"><span class="kbd-esc">ESC</span>EXIT FOCUS</div>
     </div>
+
+    <!-- Weather at the clicked point of the Earth -->
+    <aside id="earth-pin" aria-live="polite" hidden></aside>
 
     <!-- Circular exit button — shown only while .canvas-area has .focus-active -->
     <button id="focus-exit-btn" aria-label="Exit focus" title="Exit focus">✕</button>
@@ -1168,12 +1221,20 @@
 <script src="<%= asset('/js/trajectory.js') %>"></script>
 <script src="<%= asset('/js/saturnrings.js') %>"></script>
 <script src="<%= asset('/js/sun.js') %>"></script>
+<script src="<%= asset('/js/earth.js') %>"></script>
+<script src="<%= asset('/js/satellites.js') %>"></script>
 <script src="<%= asset('/js/renderer3d.js') %>"></script>
 <script src="<%= asset('/js/magphysics.js') %>"></script>
 <script src="<%= asset('/js/ringphysics.js') %>"></script>
 <script src="<%= asset('/js/sunphysics.js') %>"></script>
+<script src="<%= asset('/js/earthphysics.js') %>"></script>
 <script src="<%= asset('/js/ringdive.js') %>"></script>
 <script src="<%= asset('/js/sunpage.js') %>"></script>
+<!-- satellite.js (MIT): the SGP4 propagator only, bundled by scripts/buildSGP4.sh -->
+<script src="<%= asset('/js/vendor/satellite.min.js') %>"></script>
+<script src="<%= asset('/js/satrec.js') %>"></script>
+<script>window.SAT_WORKER = '<%= asset('/js/satworker.js') %>';</script>
+<script src="<%= asset('/js/earthpage.js') %>"></script>
 <script src="<%= asset('/js/areapick.js') %>"></script>
 
 <script>
@@ -2381,6 +2442,7 @@ function tick(now) {
   }
 
   areaTick(dt);
+  _epBasis(t);
   _rdHorizon(dt);
 
   // ── Focus mode: cinematic dolly + follow, all on the main camera ──
@@ -2416,6 +2478,9 @@ function tick(now) {
       state.cam.theta = A.theta + (B.theta - A.theta) * e2;
       state.cam.phi = A.phi + (B.phi - A.phi) * e2;
       if (_exitAnim.t >= 1) _finishExitFocus();
+    } else if (!_focusFollow && _ep.fly) {
+      _epFlyStep(dt, t);                               // to or from a satellite: a path around the globe
+      updateFocusHud(_focusTargetPos(t), t);
     } else if (!_focusFollow) {
       // Entry: ~1.4 s dolly. The target lerps against the object's CURRENT
       // position every frame (it keeps moving on its orbit), and dist lerps
@@ -2436,7 +2501,7 @@ function tick(now) {
         state.cam.theta = S.theta + om.dTheta * eF;
         state.cam.phi = S.phi + (om.phi - S.phi) * eF;
       } else if (state._focusOrientTarget) {
-        const o = _cometViewOrient(tp);
+        const o = state._focusOrientTarget === 'earth' ? _earthOrient(t) : _cometViewOrient(tp);
         let dTheta = o.theta - S.theta;
         while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
         while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
@@ -2497,10 +2562,13 @@ function tick(now) {
   _frame.cam.dist = state.cam.dist; _frame.cam.theta = state.cam.theta; _frame.cam.phi = state.cam.phi;
   _rdFrame(dt, t);
   _frame.sun = _sunFrame(t);
+  _earthTick(dt, t);
 
   _renderer.render(state, _frame);
   areaLabels(_renderer.octx);
+  _earthLabels(_renderer.octx);
   _rdHud(now);
+  _epHud();
   updateScaleBar();
   updateClock();
   requestAnimationFrame(tick);
@@ -2568,7 +2636,7 @@ function visVivaKms(a, r) {
 function _cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
 function _focusFromSearch(target){
   // Piloting: a search result is a destination, the autopilot takes it
-  if (_pilot && _pilot.active) { _pilotSetTarget(target, true); return; }
+  if (_pilot && _pilot.active) { _pilotSetTarget(target.type === 'sat' ? { type: 'planet', idx: 2 } : target, true); return; }
   // From the map: enterFocus. Already focused: hot-swap without an exit trip.
   if (state.focusMode && !_exitAnim) _switchFocus(target);
   else enterFocus(target);
@@ -2586,7 +2654,7 @@ function _focusMPCByName(keys){
 }
 const _BADGE_COLORS = {
   NEO:'#6fb4ff', STAR:'#ffd27a', PLANET:'#e8cda0', MOON:'#c0c6d8',
-  DWARF:'#c4ceb6', COMET:'#8cd6e0', MODEL:'#d0a0ff',
+  DWARF:'#c4ceb6', COMET:'#8cd6e0', MODEL:'#d0a0ff', SAT:'#79f7a8',
 };
 const SEARCH_INDEX = (function(){
   const idx=[];
@@ -2601,6 +2669,9 @@ const SEARCH_INDEX = (function(){
     onPick(){ _focusFromSearch({type:'dwarf',idx:i}); } }));
   COMETS.forEach((c,i)=>idx.push({ name:c.name, sub:'Comet', kind:'COMET',
     onPick(){ _focusFromSearch({type:'comet',idx:i}); } }));
+  idx.push({ name:'International Space Station', sub:'ISS · where it is right now', kind:'SAT', onPick(){ _satFocusId(25544); } });
+  idx.push({ name:'Tiangong Space Station', sub:'CSS · where it is right now', kind:'SAT', onPick(){ _satFocusId(48274); } });
+  idx.push({ name:'Hubble Space Telescope', sub:'HST · where it is right now', kind:'SAT', onPick(){ _satFocusId(20580); } });
   idx.push({ name:'Vesta', sub:'Asteroid (shape model)', kind:'MODEL',
     onPick(){ _focusMPCByName(['vesta','4']); } });
   // Dedup by lowercased name — earlier wins, so Toutatis stays a NEO and Ceres
@@ -2617,18 +2688,18 @@ function renderList() {
     // ── Search mode — every body type, type badges, direct focus on click ──
     const results=SEARCH_INDEX.filter(r=>
       r.name.toLowerCase().includes(q)||(r.sub&&r.sub.toLowerCase().includes(q))
-    ).slice(0,80);
+    ).concat(_satSearch(q)).slice(0,80);
     document.getElementById('result-count').textContent=`${results.length} result${results.length===1?'':'s'}`;
     listEl.innerHTML=results.map(r=>{
       const col=_BADGE_COLORS[r.kind]||'#aab4d2';
       const badge=`<span style="font-family:var(--font-mono);font-size:8.5px;letter-spacing:0.12em;padding:2px 6px;border-radius:999px;border:1px solid ${col}55;color:${col};margin-left:7px;vertical-align:middle;">${r.kind}</span>`;
-      return `<div class="neo-item search-item" data-sidx="${SEARCH_INDEX.indexOf(r)}">
+      return `<div class="neo-item search-item" data-sidx="${results.indexOf(r)}">
         <div class="name">${r.name}${badge}</div>
         <div class="desig">${r.sub||''}</div>
       </div>`;
     }).join('');
     listEl.querySelectorAll('.search-item').forEach(el=>el.addEventListener('click',()=>{
-      const r=SEARCH_INDEX[+el.dataset.sidx]; if(r&&r.onPick)r.onPick();
+      const r=results[+el.dataset.sidx]; if(r&&r.onPick)r.onPick();
     }));
     return;
   }
@@ -3092,6 +3163,8 @@ function _refreshReprNotice() {
     txt = _promoModelText || '⚠ ARTISTIC REPRESENTATION · ACTUAL SHAPE UNKNOWN';
   } else if (tg && tg.type === 'sun') {
     txt = _sunNotice();
+  } else if (_epActive()) {
+    txt = _epNotice();
   } else if (_promotedAst) {
     txt = _promoModelText || '⚠ ARTISTIC REPRESENTATION';
   }
@@ -3157,6 +3230,7 @@ function _focusTargetPos(t) {
   if (tg.type === 'moon')   return _moonWorldPos(tg.id, t);
   if (tg.type === 'dwarf')  return orbitPos(DWARF_ELEMS[tg.idx], t);
   if (tg.type === 'comet')  return orbitPos(COMET_ELEMS[tg.idx], t);
+  if (tg.type === 'sat')    return _satPos(tg, t);
   return getMPCPosition(tg.ast, _SIM_EPOCH_JD + t);
 }
 
@@ -3176,6 +3250,7 @@ function updateFocusHud(pos, t) {
   var tg = state.focusTarget;
   if (!tg) return;
   if (tg.type === 'sun') { _sunHud(t); return; }
+  if (_epActive()) { _epFocusHud(t); return; }
   var pz = pos.z || 0;
   var r = Math.hypot(pos.x, pos.y, pz);
   var ep = orbitPos(PLANETS[2], t);
@@ -3223,7 +3298,8 @@ function _setFocusDollyTargets(radiusAU, kind) {
   var distGuess = Math.max(radiusAU * 4, 0.002);
   var minWorldR = 6 * (2 * distGuess * Math.tan(FOV_RAD / 2) / H);
   var rEff = Math.max(radiusAU, minWorldR);
-  if (kind === 'earth')     _focusDistTarget = Math.max(radiusAU * 8, 0.0003);
+  if (kind === 'earth')     _focusDistTarget = radiusAU * (W < H ? 7.6 : 4.4);
+  else if (kind === 'sat')  _focusDistTarget = radiusAU * (W < H ? 6.6 : 3.9);
   // Moons: the 0.00005 AU (~7,500 km) absolute floor keeps tiny moons
   // (Phobos/Deimos) at a sane framing — their r×8 would be sub-near-plane
   else if (kind === 'luna') _focusDistTarget = Math.max(radiusAU * 8, 0.00005);
@@ -3236,6 +3312,10 @@ function _setFocusDollyTargets(radiusAU, kind) {
     _focusMinDist = Math.max(radiusAU * 1.2, 8e-6);
   } else if (kind === 'sun') {
     _focusMinDist = radiusAU * SUN_FLOOR;
+  } else if (kind === 'earth') {
+    _focusMinDist = radiusAU * EP_FLOOR;
+  } else if (kind === 'sat') {
+    _focusMinDist = radiusAU * 1.15;
   } else if (kind === 'ast') {
     // NEO/MPC: while focused the renderer freezes the PROMO_MIN_PX floor at
     // FOCUS_FRAME_DIST (renderer3d.js), so the on-screen rock keeps an
@@ -3289,9 +3369,12 @@ function _cometViewOrient(pos) {
 // radius + dolly kind, starts the glide and refreshes mesh/notice/HUD. Used
 // by enterFocus (map → focus) and _switchFocus (focus → focus).
 function _applyFocusTarget(target) {
-  var radiusAU = 0, focusKind = null;
+  var radiusAU = 0, focusKind = null, was = state.focusTarget;
   _rdOff(); _rd.last = 0;                      // hopping bodies: angles back on the ecliptic
-  if (target.type === 'sun') {
+  _epBasisOff();
+  if (target.type === 'sat') {
+    radiusAU = target.size / 2 / 1000 / EP_AU; focusKind = 'sat';
+  } else if (target.type === 'sun') {
     target.a = 0; target.name = 'Sun';
     target.desig = 'G2V STAR · 5,772 K · 1,391,400 KM ACROSS';
     radiusAU = REAL_RADIUS_AU.sun; focusKind = 'sun';
@@ -3355,6 +3438,8 @@ function _applyFocusTarget(target) {
     state._focusOrientTarget = _cometViewOrient(cp);
   }
 
+  if (target.type === 'planet' && PLANETS[target.idx].key === 'earth' && !(was && was.type === 'sat')) state._focusOrientTarget = 'earth';
+
   // Magnetic field already on (hopping between bodies): land on its framing
   _focusBaseDist = _focusDistTarget;
   _magDolly = null;
@@ -3365,12 +3450,15 @@ function _applyFocusTarget(target) {
   }
 
   _beginFocusGlide();
+  _epFlyStart(was, target);
   _syncAsteroidMesh();                         // NEO/MPC: 3D mesh in the MAIN scene
   _refreshReprNotice();
   _refreshMagHud();
 
   document.getElementById('fh-name').textContent = target.name;
   document.getElementById('fh-desig').textContent = target.desig;
+  document.getElementById('fh-exit').lastChild.nodeValue = target.type === 'sat' ? 'BACK TO EARTH' : 'EXIT FOCUS';
+  _epHud(true);
 }
 
 function enterFocus(target) {
@@ -3409,6 +3497,11 @@ function _sameFocusTarget(a, b) {
 // target descriptor or null.
 function _focusHitTest(mx, my) {
   var t = state.simTime;
+  if (_epActive() && _frame.earth && _frame.earth.near) {        // around the Earth: satellites, the Moon, the Sun
+    var hs = _epHit(mx, my); if (hs || _epSat()) return hs;
+    var hm = _renderer.getMoonScreenPos('moon'); if (hm && hm.sep > 3 && Math.hypot(mx - hm.x, my - hm.y) < hm.r + 8 && !_epPick(hm.x, hm.y)) return { type: 'moon', id: 'moon' };
+    return _sunHit(mx, my) && !_epPick(mx, my) ? { type: 'sun' } : null;
+  }
   var bestIdx = -1, bestD = 22;
   for (var i = 0; i < NEOS.length; i++) {
     var p = orbitPos(NEOS[i], t), s = ws(p.x, p.y, p.z);
@@ -3461,8 +3554,8 @@ function exitFocus() {
   if (!state.focusMode) return;
   state.focusMode = false;
   _focusFollow = false;                        // follow off at animation start
-  var deep = _rd.on;
-  _rdOff();                                    // angles back on the ecliptic; the camera stays put
+  var deep = _rd.on || !!_epSat();
+  _rdOff(); _epBasisOff(); _ep.fly = null;     // angles back on the ecliptic; the camera stays put
   _exitAnim = { from: Object.assign({}, state.cam), t: 0, deep: deep };
   _magDolly = null;
   document.getElementById('focus-hud').classList.remove('show');
@@ -3482,7 +3575,7 @@ function _finishExitFocus() {                  // called by tick() once the glid
 // where the wheel put it and the map takes over from there.
 function exitFocusSilent() {
   if (!state.focusTarget) return;
-  _rdOff();
+  _rdOff(); _epBasisOff(); _ep.fly = null;
   state.focusMode = false;
   state.focusTarget = null;
   state.focusLerp = 0;
@@ -3496,7 +3589,7 @@ function exitFocusSilent() {
   _container.classList.remove('focus-active');
 }
 
-document.getElementById('fh-exit').addEventListener('click', function () { if (!_rdBack()) exitFocus(); });
+document.getElementById('fh-exit').addEventListener('click', function () { if (!_rdBack() && !_epBack()) exitFocus(); });
 document.getElementById('fh-mag-btn').addEventListener('click', function () { setMagField(!state.showMag); });
 document.getElementById('focus-exit-btn').addEventListener('click', exitFocus);
 document.getElementById('focus-btn').addEventListener('click', function (e) {
@@ -3692,7 +3785,7 @@ function enterPilot() {
   if (P.active || window.innerWidth < 768) return;
   // Start next to whatever is focused, otherwise next to Earth
   var startTg = state.focusTarget
-    ? Object.assign({}, state.focusTarget)
+    ? Object.assign({}, _epSat() ? { type: 'planet', idx: 2 } : state.focusTarget)
     : { type: 'planet', idx: PLANETS.findIndex(function (p) { return p.key === 'earth'; }) };
   // The camera to come back to on exit. With a focus active, state.cam is the
   // close-up of that object (a point in space, far smaller than a planet), so
@@ -4101,7 +4194,8 @@ function _handleDoubleActivate(mx, my) {
   if (state.focusTarget) {
     // A double-click that lands on any object is a focus switch (the single
     // click already handled it) — never an exit
-    if (_focusHitTest(mx, my)) return;
+    if (!_epActive() && _focusHitTest(mx, my)) return;
+    if (_epActive()) { const st = _epHit(mx, my, true); if (st) _switchFocus(st); return; }
     if (_rd.on) return;                          // inside the rings: ESC or the wheel leave, not a stray tap
     // Exit when the double-click lands on empty space (off the focused body)
     const tp = _focusTargetPos(state.simTime);
@@ -4327,6 +4421,7 @@ cv.addEventListener('click',e=>{
       const rc=cv.getBoundingClientRect();
       const hit=_focusHitTest(e.clientX-rc.left,e.clientY-rc.top);
       if(hit && !_sameFocusTarget(hit,state.focusTarget) && !(_frame.ring && _frame.ring.close && hit.type!=='moon')) _switchFocus(hit);
+      else if(!hit) _epPin(e.clientX-rc.left,e.clientY-rc.top);
     }
     return;
   }
@@ -4362,12 +4457,13 @@ cv.addEventListener('wheel',e=>{
       // Dolly floor is dynamic in focus follow (just above the surface)
       const minD = _focusFollow ? _focusMinDist : 0.0005;
       if (state.focusTarget.type === 'sun') _sunDolly(factor);
+      else if (_epActive()) _epDolly(factor);
       else state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * factor));
     } else mapZoom(factor, _mouseX, _mouseY);      // whatever is under the cursor stays there
     // Zooming far out of a focused object (4× the dolly target) leaves focus
     // silently — no return glide, the camera keeps this exact distance
-    if (state.focusMode && _focusFollow && !_exitAnim &&
-        state.cam.dist > _focusDistTarget * 4) {
+    if (state.focusMode && _focusFollow && !_exitAnim && !_epSat() &&
+        state.cam.dist > _focusDistTarget * (_epEarth() ? 14 : 4)) {
       exitFocusSilent();
     }
   }
@@ -4379,7 +4475,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&_area.arm){areaArm(false);return;}
   if((e.key==='z'||e.key==='Z')&&!e.ctrlKey&&!e.metaKey&&!state.focusTarget){areaArm(!_area.arm);return;}
   if(e.key==='Escape'&&!state.focusMode&&_area.list){areaClear();return;}
-  if(e.key==='Escape'&&state.focusMode){if(!_rdBack())exitFocus();return;}
+  if(e.key==='Escape'&&state.focusMode){if(!_rdBack()&&!_epBack())exitFocus();return;}
+  if((e.key==='i'||e.key==='I')&&!e.ctrlKey&&!e.metaKey&&(!state.focusMode||_epActive())){_satFocusId(25544);return;}
   if((e.key==='r'||e.key==='R')&&state.focusMode&&_rdActive()){if(!_rdBack())_rdGo('A');return;}
   if((e.key==='m'||e.key==='M')&&state.focusMode&&_magKey(state.focusTarget)){setMagField(!state.showMag);return;}
   if((e.key==='f'||e.key==='F')&&!state.focusTarget){
@@ -4555,6 +4652,7 @@ function _mobileTap(x, y) {
       var hitF = _focusHitTest(x, y);
       if (hitF && !_sameFocusTarget(hitF, state.focusTarget) &&
           !(_frame.ring && _frame.ring.close && hitF.type !== 'moon')) _switchFocus(hitF);
+      else if (!hitF) _epPin(x, y);
     }
     return;
   }
@@ -4740,6 +4838,7 @@ function _mobileTap(x, y) {
           else if (state.focusTarget) {
             var minD = _focusFollow ? _focusMinDist : 0.0005;
             if (state.focusTarget.type === 'sun') _sunDolly(ratio);
+            else if (_epActive()) _epDolly(ratio);
             else state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * ratio));
           } else mapZoom(ratio, pmx, pmy);
         }

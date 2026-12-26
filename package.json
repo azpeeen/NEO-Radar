@@ -25,6 +25,7 @@
     "express": "^4.22.3",
     "express-rate-limit": "^8.6.2",
     "helmet": "^8.2.0",
+    "jsfive": "^0.4.2",
     "node-fetch": "^3.3.2",
     "sharp": "^0.35.4"
   },
@@ -50,6 +51,7 @@
   },
   "homepage": "https://neo-radar.azpen.dev",
   "devDependencies": {
-    "obj2gltf": "^3.2.0"
+    "obj2gltf": "^3.2.0",
+    "satellite.js": "^7.2.0"
   }
 }

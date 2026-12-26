@@ -29,7 +29,6 @@ const TEXTURES = {
   'mercury.jpg':      '2k_mercury.jpg',
   'venus.jpg':        '2k_venus_surface.jpg',
   'earth.jpg':        '2k_earth_daymap.jpg',
-  'earth_clouds.jpg': '2k_earth_clouds.jpg',
   'mars.jpg':         '2k_mars.jpg',
   'jupiter.jpg':      '2k_jupiter.jpg',
   'saturn.jpg':       '2k_saturn.jpg',

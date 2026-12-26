@@ -9,7 +9,8 @@ const compression = require('compression');
 
 const app = express();
 
-app.use(compression());
+// GLB models are not on the middleware's own list of compressible types, and shrink by half
+app.use(compression({ filter: (req, res) => /\.glb$/i.test(req.path) || compression.filter(req, res) }));
 
 if (!process.env.KO_FI_TOKEN) {
   console.warn('[Ko-fi] KO_FI_TOKEN not set — webhook will reject all requests');
@@ -25,8 +26,9 @@ app.use(helmet({
       // blob: — three.js GLTFLoader unpacks GLB-embedded textures into blob
       // URLs and reads them via fetch/createImageBitmap; without it every
       // NASA shape model silently falls back to the procedural mesh.
-      connectSrc: ["'self'", "blob:"],
-      imgSrc:     ["'self'", "data:", "blob:"],
+      // gibs: NASA's map tiles, for the ground and clouds of the Earth up close
+      connectSrc: ["'self'", "blob:", "https://gibs.earthdata.nasa.gov"],
+      imgSrc:     ["'self'", "data:", "blob:", "https://gibs.earthdata.nasa.gov"],
     }
   }
 }));
@@ -47,6 +49,9 @@ const ASSET_FILES = {
   '/js/ringphysics.js': path.join(__dirname, 'src', 'physics', 'rings.js'),
   '/js/sun.js': path.join(__dirname, 'src', 'renderer', 'sun.js'),
   '/js/sunphysics.js': path.join(__dirname, 'src', 'physics', 'sun.js'),
+  '/js/earth.js': path.join(__dirname, 'src', 'renderer', 'earth.js'),
+  '/js/satellites.js': path.join(__dirname, 'src', 'renderer', 'satellites.js'),
+  '/js/earthphysics.js': path.join(__dirname, 'src', 'physics', 'earth.js'),
 };
 const _assetCache = new Map();
 app.locals.asset = function asset(url) {
@@ -182,11 +187,23 @@ app.get('/js/sunphysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'sun.js'));
 });
 
+// The Earth: renderer modules + pure physics module (UMD)
+app.get('/js/earth.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'earth.js'));
+});
+app.get('/js/satellites.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'satellites.js'));
+});
+app.get('/js/earthphysics.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'physics', 'earth.js'));
+});
+
 app.use('/',            require('./routes/index'));
 app.use('/radar',       require('./routes/radar'));
 app.use('/asteroid',    require('./routes/asteroid'));
 app.use('/methodology', require('./routes/methodology'));
 app.use('/about',       require('./routes/about'));
+app.use('/api/earth',   require('./routes/earth'));
 app.use('/api',         require('./routes/api'));
 
 app.use((req, res) => {

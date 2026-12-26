@@ -114,12 +114,15 @@ var SIDEREAL_DAY = {
 // instant, so Earth's lit side matches the real time of day. Uranus turns at
 // the Lamy et al. 2025 period (17.247864 h, anchored to the IAU/Voyager frame
 // at the 1986 encounter) so the globe and its magnetic field stay together.
+// The Earth uses the IAU 2000 Earth rotation angle instead of the WGCCRE line
+// (0.09° behind by now, 10 km at the equator): cities must sit under the
+// satellites that are really above them.
 // Same numbers as src/physics/magnetosphere.js: the layers share data, never
 // code, and tests/magnetosphere.test.js checks that the two copies agree.
 var IAU_ROT = {
   mercury: [281.0103, -0.0328, 61.4155, -0.0049, 329.5988, 6.1385108],
   venus:   [272.76, 0, 67.16, 0, 160.20, -1.4813688],
-  earth:   [0.00, -0.641, 90.00, -0.557, 190.147, 360.9856235],
+  earth:   [0.00, -0.641, 90.00, -0.557, 190.1715625, 360.98562984],
   mars:    [317.269202, -0.10927547, 54.432516, -0.05827105, 176.049863, 350.891982443297],
   jupiter: [268.056595, -0.006499, 64.495303, 0.002413, 284.95, 870.5360000],
   saturn:  [40.589, -0.036, 83.537, -0.004, 38.90, 810.7939024],
@@ -2055,19 +2058,9 @@ class ThreeJSRenderer {
         // inherits. Range 0.05 AU: with the near-zero ambient a system-wide
         // reach would tint half the map blue.
         group.add(new THREE.PointLight(0x4488ff, 0.5, 0.05));
-        // Atmosphere: back-face shell slightly larger than the globe reads as
-        // a bright rim from every angle.
-        var halo = new THREE.Mesh(
-          new THREE.SphereGeometry(1.08, 32, 16),
-          new THREE.MeshBasicMaterial({
-            color: 0x224488,
-            transparent: true,
-            opacity: 0.30,
-            side: THREE.BackSide,
-            depthWrite: false,
-          })
-        );
-        group.add(halo);
+        // Everything seen from closer than a dot: src/renderer/earth.js
+        self._earthView = new EarthView(self, group);
+        self._satView = new SatView(self);          // src/renderer/satellites.js
       }
 
       // Glow sprite (Earth/Jupiter always, any planet during a conjunction).
@@ -2116,7 +2109,6 @@ class ThreeJSRenderer {
         def: def,
         group: group,
         sphere: sphere,
-        clouds: null,                                 // Earth only, added on texture load
         ring: ring,
         glow: glow,
         orbit: orbit,
@@ -2360,20 +2352,6 @@ class ThreeJSRenderer {
         p.sphere.material.color.set(0xffffff);
         p.sphere.material.needsUpdate = true;
       });
-      if (p.def.key === 'earth') {
-        load('earth_clouds.jpg', function (tex) {
-          var mat = new THREE.MeshBasicMaterial({
-            map: tex,
-            transparent: true,
-            opacity: 0.35,
-            depthWrite: false,
-          });
-          var cloudGeo = new THREE.SphereGeometry(1.035, 32, 16);
-          cloudGeo.rotateX(Math.PI / 2);              // same pole-to-+Z bake as the globe
-          p.clouds = new THREE.Mesh(cloudGeo, mat);
-          p.group.add(p.clouds);
-        });
-      }
     });
   }
 
@@ -2956,9 +2934,12 @@ class ThreeJSRenderer {
     if (E) E.sphere.material.emissiveIntensity = 0.35 * (1 - 0.92 * dark);
   }
 
+  // Inside Saturn's rings or near the Earth, the map of the solar system (orbit
+  // lines, names, asteroid dots) would only cover what the camera came to see
+  _clean(frame) { return !!((frame.ring && frame.ring.close) || (frame.earth && frame.earth.near)); }
+
   _drawPlanets(state, frame, dt) {
-    // Inside the rings the orbit lines of the whole system would cross the view
-    var showOrbits = state.showPlanets && state.showOrbits && !(frame.ring && frame.ring.close);
+    var showOrbits = state.showPlanets && state.showOrbits && !this._clean(frame);
     for (var i = 0; i < this.planets.length; i++) {
       var p = this.planets[i];
       var f = frame.planets[i];
@@ -2981,7 +2962,7 @@ class ThreeJSRenderer {
       if (frame.mag && frame.mag.key === p.def.key && frame.mag.W != null) angleRad = frame.mag.W;
       p.sphere.rotation.z = angleRad;
       if (p.def.ring && this._rings) this._rings.update(f, r, angleRad, frame.ring || null);
-      if (p.clouds) p.clouds.rotation.z = angleRad + 0.006 * (Math.PI * 2 / SIDEREAL_DAY[p.def.key]) * state.simTime;
+      if (i === this._earthIdx) { this._earthView.update(frame.earth, r, angleRad, dt); p.sphere.visible = !this._earthView.on; this._satView.update(frame.sats || null, p.group, dt); }
       var conj = !!f.conj;
       // The additive glow sprite would wash out the textured close-up, so it
       // fades out once the true size beats the min-px floor
@@ -3045,7 +3026,7 @@ class ThreeJSRenderer {
       // Small inner moons: ring and label only once the camera is well inside
       // the system, or Saturn would wear a dozen overlapping names from afar
       var inSystem = !m.data.minor || parentDist < m.data.a * 40;
-      m.orbit.visible = !!state.showOrbits && nearParent && inSystem && !(frame.ring && frame.ring.close);
+      m.orbit.visible = !!state.showOrbits && nearParent && inSystem && !this._clean(frame);
       if (m.orbit.visible) {
         m.orbit.position.set(pf.x, pf.y, pz);
         // The ring is the moon's current ellipse: re-bake it as the elements
@@ -3089,7 +3070,7 @@ class ThreeJSRenderer {
       var f = frame.dwarfPlanets[i];
       var visible = !!(f && f.visible);
       d.group.visible = visible;
-      d.orbit.visible = visible && !!state.showOrbits && !(frame.ring && frame.ring.close);
+      d.orbit.visible = visible && !!state.showOrbits && !this._clean(frame);
       if (!visible) { d.screen = null; continue; }
       d.group.position.set(f.x, f.y, f.z);
       // Min-px 3: smaller than planets, bigger than the asteroid cloud
@@ -3119,7 +3100,7 @@ class ThreeJSRenderer {
       var f = frame.comets[i];
       var visible = !!(f && f.visible);
       c.group.visible = visible;
-      c.orbit.visible = visible && !!state.showOrbits && !(frame.ring && frame.ring.close);
+      c.orbit.visible = visible && !!state.showOrbits && !this._clean(frame);
       if (!visible) {
         c.screen = null; c.coma.visible = false; c.light.intensity = 0;
         if (c.tail) c.tail.hide();
@@ -3177,8 +3158,8 @@ class ThreeJSRenderer {
       var n = this.neos[i];
       var f = frame.neos[i];
       var isSel = i === frame.selIdx;
-      n.group.visible = i !== focusNeo && !(frame.ring && frame.ring.close);
-      n.orbit.visible = !(frame.ring && frame.ring.close);
+      n.group.visible = i !== focusNeo && !this._clean(frame);
+      n.orbit.visible = !this._clean(frame);
       if (n.group.visible) {
         n.group.position.set(f.x, f.y, f.z);
         // Catalog NEOs carry no reliable physical radius (1e-9 AU stand-in):
@@ -3191,7 +3172,7 @@ class ThreeJSRenderer {
       }
       n.orbit.material.opacity = isSel ? n.style.sel : n.style.base;
     }
-    var sel = frame.selIdx >= 0 ? this.neos[frame.selIdx] : null;
+    var sel = frame.selIdx >= 0 && !this._clean(frame) ? this.neos[frame.selIdx] : null;
     this._selWire.visible = !!sel;
     this._selLight.visible = !!sel;
     if (sel) {
@@ -3235,7 +3216,7 @@ class ThreeJSRenderer {
   _drawMPCAsteroids(state, frame) {
     if (!this._mpcPoints) return;
     // From inside Saturn's rings the asteroid belt is far too faint to see
-    var show = !!(state.showMPC && frame.mpcDirty) && !(frame.ring && frame.ring.close);
+    var show = !!(state.showMPC && frame.mpcDirty) && !this._clean(frame);
     this._mpcPoints.visible = show;
     this._mpcU.uDist.value = frame.cam.dist;
     this._mpcU.uZoom.value = (frame.ship && frame.ship.active) || state.focusTarget ? 0
@@ -3691,12 +3672,19 @@ class ThreeJSRenderer {
       g.beginPath(); g.rect(0, 0, this.W, this.H); g.arc(ss.x, ss.y, sr, 0, 6.2832); g.clip('evenodd');
     }
 
+    // Same around the Earth's disc
+    var ev = this._earthView, ef = ev && ev.on && !(frame.ring && frame.ring.close) ? frame.planets[this._earthIdx] : null, es = ef && this._ws(ef.x, ef.y, ef.z || 0);
+    if (es) {
+      var eR = this.planets[this._earthIdx].group.scale.x, eD = this._camDist(ef.x, ef.y, ef.z || 0), ep = eR / Math.sqrt(Math.max(1e-14, eD * eD - eR * eR)) / this._wpp1;
+      if (ep > 24) { g.beginPath(); g.rect(0, 0, this.W, this.H); g.arc(es.x, es.y, ep, 0, 6.2832); g.clip('evenodd'); }
+    }
+
     // Planet labels — _ws() returns null behind the camera: skip those
     if (state.showPlanets) {
       g.font = '10px "JetBrains Mono", monospace';
       for (var i = 0; i < this.planets.length; i++) {
         var f = frame.planets[i];
-        if (!f.visible || (frame.ring && frame.ring.close)) continue;
+        if (!f.visible || this._clean(frame)) continue;
         var p = this.planets[i];
         var sp = this._ws(f.x, f.y, f.z || 0);
         if (!sp) continue;
@@ -3717,7 +3705,7 @@ class ThreeJSRenderer {
     }
 
     // Dwarf planet + comet labels (screen positions cached by their draws)
-    if ((this._dwarfs || this._comets) && !(frame.ring && frame.ring.close)) {
+    if ((this._dwarfs || this._comets) && !this._clean(frame)) {
       g.save();
       g.font = '10px "JetBrains Mono", monospace';
       var dl = this._dwarfs || [];
@@ -3737,13 +3725,13 @@ class ThreeJSRenderer {
       g.restore();
     }
 
-    if (!(frame.ring && frame.ring.close)) this._drawConjunctions(state, frame, g);
+    if (!this._clean(frame)) this._drawConjunctions(state, frame, g);
     this._drawMagLabels(g);
     if (this._rings) this._rings.drawLabels(g);
 
     // Jupiter Δv vector
     var jv = frame.jup;
-    if (jv && jv.active) {
+    if (jv && jv.active && !this._clean(frame)) {
       var a = this._ws(jv.ax, jv.ay, jv.az || 0), b = this._ws(jv.bx, jv.by, jv.bz || 0);
       if (a && b) {
         g.strokeStyle = 'rgba(255,107,43,0.75)';
@@ -3795,7 +3783,7 @@ class ThreeJSRenderer {
     var labelIdx = [frame.selIdx, frame.hovIdx];
     for (var li = 0; li < labelIdx.length; li++) {
       var idx = labelIdx[li];
-      if (idx < 0 || (li === 1 && idx === frame.selIdx)) continue;
+      if (idx < 0 || (li === 1 && idx === frame.selIdx) || this._clean(frame)) continue;
       var nf = frame.neos[idx];
       var np = this._ws(nf.x, nf.y, nf.z);
       if (!np) continue;
@@ -3926,6 +3914,10 @@ class ThreeJSRenderer {
 
     // Saturn's rings up close: a second pass in metres from the camera
     if (this._rings && !piloting) { this._rings.render(this.renderer); this._rings.pace(dt); }
+    this._earthView.pace(dt);
+
+    // The satellite in focus: a pass of its own, in metres
+    if (!piloting) this._satView.render(this.renderer);
 
     // Light shafts and lens glare, over everything but the ship
     this._sunView.render(this.renderer);

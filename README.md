@@ -332,6 +332,13 @@ Server starts at `http://localhost:3000`.
 - Focus on the Sun: double-click, F, or search. The wheel goes down to 8,300 km above the surface
 - Light shafts when a body covers the Sun, and rings that light up against it. The shafts are a lens and dust effect: empty space does not do that
 - What is not data about the Sun: the arrangement of spots inside each region (NOAA gives position, area and count), each granule and each prominence. The corona is drawn far brighter than it is, or the disc would hide it, and the granules move faster than real time
+- The live Earth, one ray-traced ellipsoid (`src/renderer/earth.js`). Clouds: NOAA's hourly mosaic of the geostationary satellites (GMGSI), turned into cloud amount and height on the server and carried to the present minute by the GFS wind. Weather, snow, sea ice and sea state: GFS 0.25 degrees. Aurora: OVATION. Lightning: GOES GLM, flash by flash. City lights, moonlight from the real Moon, solar eclipses, single-scattering air. Up close, NASA GIBS tiles at 500 m and the satellites' own 1-2 km pictures
+- Layers for temperature, rain and wind, earthquakes (USGS), cyclones (GDACS), volcanoes (NASA EONET), fires (NASA FIRMS). Click the globe for the weather at that point
+- Every active satellite (17,001 today) on SGP4 from CelesTrak elements, in a Web Worker. Hover for the name, double-click or search to ride along. The Space Station (key I) flies on NASA's trajectory or the latest tracking data, whichever is fresher, with NASA's own 3D model (reduced from 96 to 8 MB by `scripts/buildISS.mjs`) and its arrays turned to the Sun
+- The feeds live in `src/data/live` and `GET /api/earth/*`. They refresh on demand, never on a timer, and keep the last good copy in `.cache/earth`. New dependencies: `jsfive` (reads netCDF-4) and `satellite.js` (SGP4, bundled in `public/js/vendor`)
+- Fixed: the globe was 0.09 degrees behind the real rotation (10 km at the equator). Greenwich now follows the IAU 2000 Earth rotation angle
+- What is not data about the Earth: the ground is Blue Marble (2004) tinted to the month, city lights are from 2016, lightning is missing where no public camera sees it (Europe, Africa, Asia), cloud detail finer than the pictures is drawn, satellites other than the Station have a generic shape
+- `tests/earth.test.js`: sidereal time and SGP4 against published vectors, the GRIB2 reader against ecCodes, geodesy, shadow, array joints and the cloud retrieval
 - `tests/sun.test.js`: Carrington longitude against Meeus and against NOAA's own, spot areas, the feed parser and the cycle
 - `tests/rings.test.js`: ring edges against the PDS table, periods against Pan, Daphnis and Atlas, size laws against the optical depth, and the zoom anchor
 

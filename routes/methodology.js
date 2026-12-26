@@ -25,7 +25,7 @@ const STATS = (() => {
   }, 0);
   const dir = (d, re) => { try { return fs.readdirSync(path.join(root, d)).filter((f) => re.test(f)).map((f) => d + '/' + f); } catch (e) { return []; } };
   const physics = loc(dir('src/physics', /\.js$/).concat(dir('scripts/ephem', /\.(js|py)$/), ['public/js/trajectory.js']));
-  const renderer = loc(['src/renderer/threejs.js', 'src/renderer/saturnRings.js', 'src/renderer/sun.js']);
+  const renderer = loc(['src/renderer/threejs.js', 'src/renderer/saturnRings.js', 'src/renderer/sun.js', 'src/renderer/earth.js', 'src/renderer/satellites.js']);
   let worst = null, apo = null;
   try {
     const { EPHEM } = require('../src/data/catalog');
