@@ -362,7 +362,7 @@ class SunView {
 
     var b = this.best, out = Math.max(Math.abs(s.x / W - 0.5), Math.abs(s.y / Hh - 0.5)), want = 0;
     if (b && H.shafts !== false) {
-      want = Math.max(0, Math.min(1, (b.c - 0.04) / 0.26)); want *= want * (3 - 2 * want); want *= Math.max(0, Math.min(1, (0.95 - out) / 0.3)) * Math.max(0, Math.min(1, (b.R - 0.012) / 0.03)) * (1 - near);
+      want = Math.max(0, Math.min(1, (b.c - 0.04) / 0.26)); want *= want * (3 - 2 * want); want *= Math.max(0, Math.min(1, (0.95 - out) / 0.3)) * Math.max(0, Math.min(1, (b.R - 0.012) / 0.03)) * (1 - near) * (H._satView && H._satView.on ? 0.55 : 1);
       var sg = Math.max(0.045, Math.min(0.20, 0.54 * Math.tan(Math.min(b.R, 1)) / (2 * Math.tan(FOV_DEG * Math.PI / 360))));
       var kk = this.level < 0.02 ? 1 : k; this.sig.x += (sg - this.sig.x) * kk; this.sig.y = this.sig.x * 3.2;
     }

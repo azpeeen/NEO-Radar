@@ -3917,10 +3917,10 @@ class ThreeJSRenderer {
     this._earthView.pace(dt);
 
     // The satellite in focus: a pass of its own, in metres
-    if (!piloting) this._satView.render(this.renderer);
 
     // Light shafts and lens glare, over everything but the ship
     this._sunView.render(this.renderer);
+    if (!piloting) this._satView.render(this.renderer);          // the spacecraft you ride stands in front of the light shafts
 
     // Pilot mode: the ship is a third pass on a cleared depth buffer
     if (piloting) {
