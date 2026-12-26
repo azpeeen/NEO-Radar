@@ -1,0 +1,81 @@
+<%- include('partials/head', { title: 'Updates · NEO Radar' }) %>
+
+<style>
+  body { overflow-x: hidden; }
+  .up { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 72px 40px 120px; }
+  .up-top h1 { font-family: var(--font-display); font-weight: 500; font-size: clamp(44px, 6vw, 76px); letter-spacing: -0.035em; line-height: 1; margin: 0 0 20px; }
+  .up-top p { font-size: 17px; color: var(--ink-2); max-width: 56ch; margin: 0; }
+
+  .rel { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 48px; padding: 64px 0; border-top: 1px solid var(--line); scroll-margin-top: 24px; }
+  .up-top + .rel { margin-top: 56px; }
+  .rel-when { position: sticky; top: 32px; align-self: start; }
+  .rel-when a { color: var(--ink); text-decoration: none; font-family: var(--font-display); font-weight: 500; font-size: 26px; letter-spacing: -0.02em; line-height: 1.1; }
+  .rel-when a:hover { color: var(--cobalt-soft); }
+  .rel-when time { display: block; margin-top: 8px; color: var(--ink-3); font-size: 13.5px; }
+  .rel h2 { font-family: var(--font-display); font-weight: 500; font-size: clamp(26px, 3.2vw, 38px); letter-spacing: -0.025em; line-height: 1.1; margin: 0 0 14px; max-width: 22ch; text-wrap: balance; }
+  .rel-sum { font-size: 16px; line-height: 1.6; color: var(--ink-2); max-width: 62ch; margin: 0; }
+  .rel img { display: block; width: 100%; height: auto; border-radius: var(--r-lg); background: var(--bg-1); }
+  .rel-hero { margin: 32px 0 0; }
+
+  .grp { margin-top: 44px; }
+  .grp.plain { margin-top: 22px; }
+  .grp.has-pic { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; align-items: start; }
+  .grp h3 { font-family: var(--font-display); font-weight: 500; font-size: 20px; letter-spacing: -0.01em; margin: 0 0 12px; }
+  .grp ul { margin: 0; padding: 0; list-style: none; max-width: 62ch; }
+  .grp li { position: relative; padding-left: 20px; margin-bottom: 10px; color: var(--ink-2); font-size: 15px; line-height: 1.6; }
+  .grp li::before { content: ''; position: absolute; left: 2px; top: 0.72em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-4); }
+  .grp .go { display: inline-block; margin-top: 8px; color: var(--cobalt-soft); font-size: 14.5px; font-weight: 500; text-decoration: none; }
+  .grp .go:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .up a:focus-visible { outline: 2px solid var(--cobalt-soft); outline-offset: 4px; border-radius: 4px; }
+
+  @media (max-width: 860px) {
+    .up { padding: 48px 20px 80px; }
+    .rel { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 48px 0; }
+    .rel-when { position: static; display: flex; align-items: baseline; gap: 14px; }
+    .rel-when time { margin: 0; }
+    .grp.has-pic { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  }
+</style>
+
+<section class="space-bg" aria-hidden="true"></section>
+<%- include('partials/nav') %>
+
+<%
+  const day = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const month = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' });
+%>
+<main class="up">
+  <header class="up-top">
+    <h1>Updates</h1>
+    <p>Everything that changed on NEO Radar, newest first.</p>
+  </header>
+
+  <% releases.forEach(function (r, n) { const anchor = 'v' + r.id.replace(/\./g, '-'); %>
+  <article class="rel" id="<%= anchor %>">
+    <section class="rel-when">
+      <a href="#<%= anchor %>"><%= r.version ? 'v' + r.version : month(r.date) %></a>
+      <% if (r.version) { %><time datetime="<%= r.date %>"><%= day(r.date) %></time><% } %>
+    </section>
+    <section>
+      <h2><%= r.title %></h2>
+      <% if (r.summary) { %><p class="rel-sum"><%= r.summary %></p><% } %>
+      <% if (r.image) { %><img class="rel-hero" src="<%= r.image.src %>" alt="<%= r.image.alt %>" width="1280" height="720"<% if (n) { %> loading="lazy"<% } %>><% } %>
+      <% r.groups.forEach(function (g) { %>
+      <section class="grp<%= g.image ? ' has-pic' : g.title ? '' : ' plain' %>">
+        <% if (g.image) { %><img src="<%= g.image.src %>" alt="<%= g.image.alt %>" width="1080" height="607" loading="lazy"><% } %>
+        <section>
+          <% if (g.title) { %><h3><%= g.title %></h3><% } %>
+          <ul>
+            <% g.items.forEach(function (i) { %><li><%= i %></li>
+            <% }) %>
+          </ul>
+          <% if (g.go) { %><a class="go" href="/radar?go=<%= g.go %>"><%= g.goLabel %></a><% } %>
+        </section>
+      </section>
+      <% }) %>
+    </section>
+  </article>
+  <% }) %>
+</main>
+
+<%- include('partials/scripts') %>

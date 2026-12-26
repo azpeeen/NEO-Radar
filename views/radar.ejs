@@ -100,6 +100,10 @@
   .btn-live .live-dot { width:6px; height:6px; border-radius:50%; background:var(--cobalt-soft); flex-shrink:0; }
   .btn-live.is-live .live-dot { animation:pulse-live 1.4s ease-in-out infinite; }
 
+  /* Laptops: the source badge gives its place to the links */
+  .topbar .brand .name { white-space: nowrap; }
+  @media (max-width: 1500px) { .topbar .right .jpl-badge { display: none; } .topbar .links { gap: 16px; } .topbar .left { gap: 22px; } }
+
   /* ── Tablet ────────────────────────────────────────────────── */
   @media (max-width: 1100px) {
     .radar-shell { grid-template-columns: 1fr; grid-template-rows: 60px 60vh 1fr; grid-template-areas: "topbar" "canvas" "sidebar"; }
@@ -745,6 +749,7 @@
         <a href="/radar" class="active">Radar</a>
         <a href="/asteroid/99942">Catalog</a>
         <a href="/methodology">Methodology</a>
+        <a href="/updates">Updates</a>
       </div>
     </div>
     <div class="sim-clock">
@@ -2641,6 +2646,16 @@ function _focusFromSearch(target){
   if (state.focusMode && !_exitAnim) _switchFocus(target);
   else enterFocus(target);
 }
+// /radar?go=earth (iss, sun, saturn): where the links of the updates page land
+window.radarGo = function (name) {
+  if (name === 'iss') { _satFocusId(25544); return; }
+  const r = SEARCH_INDEX.find(x => x.name.toLowerCase() === name); if (r && r.onPick) r.onPick();
+};
+(function () {
+  const go = (location.search.match(/[?&]go=(earth|iss|sun|saturn)\b/) || [])[1], el = document.querySelector('.radar-loader'); if (!go) return;
+  const o = new MutationObserver(() => { if (el.classList.contains('is-done')) { o.disconnect(); setTimeout(() => radarGo(go), 500); } });
+  o.observe(el, { attributes: true, attributeFilter: ['class'] });
+})();
 function _focusMPCByName(keys){
   // Bodies without their own orbit in the app (e.g. Vesta, a main-belt shape
   // model) resolve to the MPC cloud by name/number when it's loaded.

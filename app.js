@@ -69,6 +69,11 @@ app.locals.asset = function asset(url) {
   }
 };
 
+// The newest update: version in the header, and the pop-up in partials/whatsnew
+const releases = require('./src/data/releases');
+app.locals.siteVersion = releases.version;
+app.locals.newest      = releases.latest;
+
 // SEO routes — registered before express.static so they take priority over
 // the (stale) public/robots.txt and public/sitemap.xml files.
 app.get('/sitemap.xml', (req, res) => {
@@ -77,6 +82,7 @@ app.get('/sitemap.xml', (req, res) => {
     { url: '/radar',         changefreq: 'daily',   priority: '0.9' },
     { url: '/asteroid/99942', changefreq: 'weekly',  priority: '0.8' },
     { url: '/methodology',   changefreq: 'monthly', priority: '0.7' },
+    { url: '/updates',       changefreq: 'weekly',  priority: '0.6' },
   ];
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -136,6 +142,7 @@ close approaches.
 - Radar: https://neoradar.space/radar
 - Catalog: https://neoradar.space/asteroid/99942
 - Methodology: https://neoradar.space/methodology
+- Updates: https://neoradar.space/updates
 - GitHub: https://github.com/azpeeen/NEO-Radar
 
 ## Author
@@ -203,6 +210,8 @@ app.use('/radar',       require('./routes/radar'));
 app.use('/asteroid',    require('./routes/asteroid'));
 app.use('/methodology', require('./routes/methodology'));
 app.use('/about',       require('./routes/about'));
+app.use('/updates',     require('./routes/updates'));
+app.use('/api/updates', require('./routes/updates').api);
 app.use('/api/earth',   require('./routes/earth'));
 app.use('/api',         require('./routes/api'));
 

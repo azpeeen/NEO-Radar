@@ -1146,3 +1146,50 @@ body { overflow-x: hidden; }
   .space-bg::before, .space-bg::after { animation: none; }
   .live-dot::before { animation: none; box-shadow: 0 0 0 3px rgba(47,208,122,0.4); }
 }
+
+/* ── Pop-up of the newest update (partials/whatsnew.ejs) ───── */
+.whatsnew {
+  width: min(560px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(860px, calc(100dvh - 32px));
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xl);
+  background: var(--panel-solid);
+  color: var(--ink);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7);
+  outline: none;
+}
+.whatsnew::backdrop { background: rgba(2, 3, 8, 0.72); }
+.whatsnew[open] { animation: wn-in 420ms cubic-bezier(0.16, 1, 0.3, 1); }
+.whatsnew[open]::backdrop { animation: wn-dim 300ms ease-out; }
+@keyframes wn-in  { from { opacity: 0; transform: translateY(18px); } }
+@keyframes wn-dim { from { opacity: 0; } }
+.whatsnew .wn-pic { position: relative; }
+.whatsnew .wn-pic img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--bg); }
+.whatsnew .wn-x {
+  position: absolute; top: 12px; right: 12px;
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: rgba(5, 5, 8, 0.66); color: var(--ink);
+  cursor: pointer; transition: background 160ms;
+}
+.whatsnew .wn-x:hover { background: rgba(5, 5, 8, 0.92); }
+.whatsnew .wn-body { padding: 24px 28px 28px; }
+.whatsnew .wn-tag { margin: 0 0 8px; font-size: 13.5px; font-weight: 500; color: var(--cobalt-soft); }
+.whatsnew h2 { margin: 0 0 18px; font-family: var(--font-display); font-weight: 500; font-size: 25px; line-height: 1.16; letter-spacing: -0.02em; text-wrap: balance; }
+.whatsnew dl { margin: 0 0 24px; }
+.whatsnew dt { font-weight: 600; font-size: 14.5px; }
+.whatsnew dd { margin: 2px 0 14px; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); }
+.whatsnew .wn-act { display: flex; gap: 10px; flex-wrap: wrap; }
+.whatsnew .wn-act .btn { flex: 1 1 180px; justify-content: center; }
+.whatsnew :is(a, button):focus-visible { outline: 2px solid var(--cobalt-soft); outline-offset: 3px; }
+@media (max-width: 767px) {
+  .whatsnew { width: 100vw; max-height: calc(100dvh - 28px); margin: auto 0 0; border-width: 1px 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0; }
+  .whatsnew .wn-body { padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .whatsnew h2 { font-size: 22px; }
+}

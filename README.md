@@ -311,15 +311,9 @@ Server starts at `http://localhost:3000`.
 
 ## Changelog
 
-### v4.0: a mirror of the real sky
-- 47 real asteroids (MPC orbits) and 5 comets (JPL orbits with non-gravitational forces) integrated with Bulirsch-Stoer against JPL DE421; close approaches checked against JPL CAD (worst 993 km over 10 passes)
-- Planets, Pluto, the Moon and the Galilean moons from astronomy-engine, with real inclinations; 32 more moons from JPL mean elements anchored to Horizons
-- Real Hipparcos sky (5,044 stars to V = 6), planetary flattening, the rings of Jupiter, Uranus and Neptune
-- Comet activity from the water-sublimation curve and each comet's production rate
-- Dossier: real approach tables, precise MOID, impact energy at the real impact speed, sizes from JPL SBDB, hazard class from Sentry and the PHA rule
-- Honest uncertainty band (MPC U parameter) and texts that match the code
+The short version for visitors is at [`/updates`](https://neoradar.space/updates). It reads `src/data/releases.js`, and so do the pop-up and the version in the header: to announce an update, add an entry at the top of that file and deploy. The pop-up opens once per browser and never again after it is dismissed (`public/js/whatsnew.js`).
 
-### Unreleased: into Saturn's rings, and one asteroid out of 41,812
+### v4.1 *(2026-12-26)*: a live Earth, a real Sun, and Saturn's rings down to the ice
 - Saturn's rings drawn from Cassini data: the optical depth measured by UVIS (Beta Centauri occultation, 2008, PDS volume COUVIS_8001), one sample per km from the C ring to the F ring, 66,304 in all. The old ring image had the Encke gap about 3,300 km too close to the planet, which left the moon Pan outside the A ring instead of in its gap
 - Reflected and transmitted light follow from that optical depth (single scattering): lit and unlit faces, the globe's shadow on the rings, the rings' shadow on the globe, the globe seen through the C ring
 - Zoom continuously from the whole planet to 3 m from the ice. Particle sizes and numbers follow the size laws from the Cassini and Voyager occultations (Miller et al. 2023), the local optical depth decides how many there are, and they drift with the real Keplerian shear. Self-gravity wakes have the Toomre spacing (~50 m) and trailing angle Cassini measured. Press R, or point at the rings and scroll
@@ -342,7 +336,15 @@ Server starts at `http://localhost:3000`.
 - `tests/sun.test.js`: Carrington longitude against Meeus and against NOAA's own, spot areas, the feed parser and the cycle
 - `tests/rings.test.js`: ring edges against the PDS table, periods against Pan, Daphnis and Atlas, size laws against the optical depth, and the zoom anchor
 
-### Unreleased: physics-first magnetic fields
+### v4.0 *(2026-12-16)*: a mirror of the real sky
+- 47 real asteroids (MPC orbits) and 5 comets (JPL orbits with non-gravitational forces) integrated with Bulirsch-Stoer against JPL DE421; close approaches checked against JPL CAD (worst 993 km over 10 passes)
+- Planets, Pluto, the Moon and the Galilean moons from astronomy-engine, with real inclinations; 32 more moons from JPL mean elements anchored to Horizons
+- Real Hipparcos sky (5,044 stars to V = 6), planetary flattening, the rings of Jupiter, Uranus and Neptune
+- Comet activity from the water-sublimation curve and each comet's production rate
+- Dossier: real approach tables, precise MOID, impact energy at the real impact speed, sizes from JPL SBDB, hazard class from Sentry and the PHA rule
+- Honest uncertainty band (MPC U parameter) and texts that match the code
+
+### v4.0, physics-first magnetic fields
 - Magnetic field view rebuilt on a computed field: published internal models (IGRF-14, JRM33, Cassini 11, AH5, O8, Anderson 2012, Kivelson 2002), Jupiter's Con2020 magnetodisc and Saturn's ring current, a tail current set by pressure balance, and magnetopause currents solved numerically (B·n = 0)
 - Field lines integrated with Dormand-Prince 5(4) in a Web Worker; closed or open is an output, and auroral ovals, dip poles and moon footprints (Io, Europa, Ganymede, Enceladus, Triton) are read off the traces
 - Dayside reconnection computed at the magnetopause: magnetic shear against the draped IMF, onset by the Swisdak et al. 2010 diamagnetic condition and the sheath flow, closed field between the cusps only, Cassak-Shay 2007 rate along the X-line, scaled once to Earth's measured rate (Milan et al. 2012)

@@ -1,0 +1,29 @@
+<%# The newest update, shown once per browser. Every visitor gets the same HTML,
+    so pages stay cacheable: public/js/whatsnew.js decides whether to open it. %>
+<% if (newest.popup) { %>
+<% if (locals.page !== 'updates') { %>
+<dialog class="whatsnew" id="whatsnew" aria-labelledby="whatsnew-title">
+  <section class="wn-pic">
+    <img data-src="<%= newest.image.src %>" alt="<%= newest.image.alt %>" width="1280" height="720">
+    <button type="button" class="wn-x" data-close aria-label="Close">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </section>
+  <section class="wn-body">
+    <p class="wn-tag">New in <%= newest.version ? 'v' + newest.version : 'NEO Radar' %></p>
+    <h2 id="whatsnew-title"><%= newest.title %></h2>
+    <dl>
+      <% newest.popup.points.forEach(function (p) { %>
+      <dt><%= p[0] %></dt>
+      <dd><%= p[1] %></dd>
+      <% }) %>
+    </dl>
+    <section class="wn-act">
+      <a class="btn btn-cobalt" href="/radar?go=<%= newest.popup.go %>" data-go="<%= newest.popup.go %>"><%= newest.popup.cta %></a>
+      <a class="btn btn-ghost" href="/updates">All updates</a>
+    </section>
+  </section>
+</dialog>
+<% } %>
+<script src="<%= asset('/js/whatsnew.js') %>" data-id="<%= newest.id %>"<% if (locals.page === 'updates') { %> data-read<% } %>></script>
+<% } %>
