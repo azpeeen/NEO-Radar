@@ -818,7 +818,7 @@
       <div class="fh-name" id="fh-name">—</div>
       <div class="fh-desig" id="fh-desig">—</div>
       <div class="fh-rule fh-kv-rule"></div>
-      <div class="fh-kv"><span class="k">VELOCITY</span><span class="v" id="fh-vel">—</span></div>
+      <div class="fh-kv"><span class="k" id="fh-vel-k">VELOCITY</span><span class="v" id="fh-vel">—</span></div>
       <div class="fh-kv"><span class="k" id="fh-sun-k">DIST SUN</span><span class="v" id="fh-sun">—</span></div>
       <div class="fh-kv"><span class="k" id="fh-earth-k">DIST EARTH</span><span class="v" id="fh-earth">—</span></div>
       <!-- Magnetic field: shown for planets and moons (see "Magnetic field" in the script) -->
@@ -1167,10 +1167,13 @@
 <script src="<%= asset('/js/vendor/astronomy.browser.min.js') %>"></script>
 <script src="<%= asset('/js/trajectory.js') %>"></script>
 <script src="<%= asset('/js/saturnrings.js') %>"></script>
+<script src="<%= asset('/js/sun.js') %>"></script>
 <script src="<%= asset('/js/renderer3d.js') %>"></script>
 <script src="<%= asset('/js/magphysics.js') %>"></script>
 <script src="<%= asset('/js/ringphysics.js') %>"></script>
+<script src="<%= asset('/js/sunphysics.js') %>"></script>
 <script src="<%= asset('/js/ringdive.js') %>"></script>
+<script src="<%= asset('/js/sunpage.js') %>"></script>
 <script src="<%= asset('/js/areapick.js') %>"></script>
 
 <script>
@@ -2493,6 +2496,7 @@ function tick(now) {
   _frame.cam.tx = state.cam.tx; _frame.cam.ty = state.cam.ty; _frame.cam.tz = state.cam.tz;
   _frame.cam.dist = state.cam.dist; _frame.cam.theta = state.cam.theta; _frame.cam.phi = state.cam.phi;
   _rdFrame(dt, t);
+  _frame.sun = _sunFrame(t);
 
   _renderer.render(state, _frame);
   areaLabels(_renderer.octx);
@@ -2581,13 +2585,14 @@ function _focusMPCByName(keys){
   return false;
 }
 const _BADGE_COLORS = {
-  NEO:'#6fb4ff', PLANET:'#e8cda0', MOON:'#c0c6d8',
+  NEO:'#6fb4ff', STAR:'#ffd27a', PLANET:'#e8cda0', MOON:'#c0c6d8',
   DWARF:'#c4ceb6', COMET:'#8cd6e0', MODEL:'#d0a0ff',
 };
 const SEARCH_INDEX = (function(){
   const idx=[];
   NEOS.forEach((n,i)=>idx.push({ name:n.name, sub:n.desig, kind:'NEO',
     onPick(){ state.selectedId=n.id; renderSelected(); _focusFromSearch({type:'neo',idx:i}); } }));
+  idx.push({ name:'Sun', sub:'Star · Sol', kind:'STAR', onPick(){ _focusFromSearch({type:'sun'}); } });
   PLANETS.forEach((p,i)=>idx.push({ name:p.name, sub:'Planet', kind:'PLANET',
     onPick(){ _focusFromSearch({type:'planet',idx:i}); } }));
   MOONS.forEach(m=>idx.push({ name:m.name, sub:'Moon of '+_cap(m.parent), kind:'MOON',
@@ -3085,6 +3090,8 @@ function _refreshReprNotice() {
     txt = '⚠ BLOCK SHAPES ARE MODELLED · NEVER SEEN UP CLOSE';
   } else if (tg && (tg.type === 'neo' || tg.type === 'mpc')) {
     txt = _promoModelText || '⚠ ARTISTIC REPRESENTATION · ACTUAL SHAPE UNKNOWN';
+  } else if (tg && tg.type === 'sun') {
+    txt = _sunNotice();
   } else if (_promotedAst) {
     txt = _promoModelText || '⚠ ARTISTIC REPRESENTATION';
   }
@@ -3144,6 +3151,7 @@ function buildMPCOrbitPts(ast, segments) {
 
 function _focusTargetPos(t) {
   var tg = state.focusTarget;
+  if (tg.type === 'sun')    return { x: 0, y: 0, z: 0 };
   if (tg.type === 'planet') return orbitPos(PLANETS[tg.idx], t);
   if (tg.type === 'neo')    return orbitPos(NEOS[tg.idx], t);
   if (tg.type === 'moon')   return _moonWorldPos(tg.id, t);
@@ -3153,6 +3161,7 @@ function _focusTargetPos(t) {
 }
 
 var _fhVel    = document.getElementById('fh-vel');
+var _fhVelK   = document.getElementById('fh-vel-k');
 var _fhSun    = document.getElementById('fh-sun');
 var _fhEarth  = document.getElementById('fh-earth');
 var _fhSunK   = document.getElementById('fh-sun-k');
@@ -3166,10 +3175,12 @@ function _speedKms(posFn, t) {
 function updateFocusHud(pos, t) {
   var tg = state.focusTarget;
   if (!tg) return;
+  if (tg.type === 'sun') { _sunHud(t); return; }
   var pz = pos.z || 0;
   var r = Math.hypot(pos.x, pos.y, pz);
   var ep = orbitPos(PLANETS[2], t);
   if (tg.type === 'moon') {
+    _fhVelK.textContent = 'VELOCITY';
     // Speed and distance relative to the parent, from the moon's real orbit
     var md = MOONS_BY_ID[tg.id];
     var rel = function (tt) { return moonLocalPos(md, tt); };
@@ -3181,6 +3192,7 @@ function updateFocusHud(pos, t) {
     _fhEarth.textContent  = Math.round(Math.hypot(lp.x, lp.y, lp.z) * 1.495978707e8).toLocaleString('en-US') + ' km';
     return;
   }
+  _fhVelK.textContent   = 'VELOCITY';
   _fhSunK.textContent   = 'DIST SUN';
   _fhEarthK.textContent = 'DIST EARTH';
   _fhVel.textContent = tg.type === 'mpc' ? (tg.a && r > 0 ? visVivaKms(tg.a, r).toFixed(1) + ' km/s' : '—')
@@ -3216,11 +3228,14 @@ function _setFocusDollyTargets(radiusAU, kind) {
   // (Phobos/Deimos) at a sane framing — their r×8 would be sub-near-plane
   else if (kind === 'luna') _focusDistTarget = Math.max(radiusAU * 8, 0.00005);
   else if (kind === 'gas')  _focusDistTarget = radiusAU * 5;
+  else if (kind === 'sun')  _focusDistTarget = radiusAU * (W < H ? 7.6 : 4.4);
   else                      _focusDistTarget = 0.0006;   // asteroids + rocky planets
   // Dolly floor: moons and asteroids may scroll in VERY close; the big
   // bodies keep the tighter surface-hugging floor.
   if (kind === 'luna') {
     _focusMinDist = Math.max(radiusAU * 1.2, 8e-6);
+  } else if (kind === 'sun') {
+    _focusMinDist = radiusAU * SUN_FLOOR;
   } else if (kind === 'ast') {
     // NEO/MPC: while focused the renderer freezes the PROMO_MIN_PX floor at
     // FOCUS_FRAME_DIST (renderer3d.js), so the on-screen rock keeps an
@@ -3276,7 +3291,12 @@ function _cometViewOrient(pos) {
 function _applyFocusTarget(target) {
   var radiusAU = 0, focusKind = null;
   _rdOff(); _rd.last = 0;                      // hopping bodies: angles back on the ecliptic
-  if (target.type === 'planet') {
+  if (target.type === 'sun') {
+    target.a = 0; target.name = 'Sun';
+    target.desig = 'G2V STAR · 5,772 K · 1,391,400 KM ACROSS';
+    radiusAU = REAL_RADIUS_AU.sun; focusKind = 'sun';
+    _sunFetch();
+  } else if (target.type === 'planet') {
     var p = PLANETS[target.idx];
     target.a = p.a; target.name = p.name;
     target.desig = 'PLANET · a = ' + p.a.toFixed(3) + ' AU';
@@ -3429,6 +3449,7 @@ function _focusHitTest(mx, my) {
       return { type: 'comet', idx: ci2 };
     }
   }
+  if (_sunHit(mx, my)) return { type: 'sun' };
   if (state.showMPC && _mpcLoaded) {
     var hit = _mpcHit(mx, my);
     if (hit) return { type: 'mpc', ast: hit.ast };
@@ -4102,6 +4123,8 @@ function _handleDoubleActivate(mx, my) {
   } else if (state.hoverPlanet) {
     const idx = PLANETS.findIndex(p => p.key === state.hoverPlanet);
     if (idx >= 0) enterFocus({ type: 'planet', idx });
+  } else if (_sunHit(mx, my)) {
+    enterFocus({ type: 'sun' });
   } else if (state.showMPC && _mpcLoaded) {
     // Re-run the spatial-hash hit test: the first click of a double-click on
     // an MPC asteroid opens the dossier, which clears _hoverMPC.
@@ -4145,9 +4168,10 @@ cv.addEventListener('mousemove',e=>{
     if (_dragMode === 'orbit') {
       _rd.hold = null;
       if (_magDolly) _magDolly.dTh = null;      // the user's orbit beats the side-view swing
-      state.cam.theta -= dx * 0.005;
-      state.cam.phi = Math.min(1.48, Math.max(-1.48, state.cam.phi + dy * 0.005));
-      _camVTheta = -dx * 0.005; _camVPhi = dy * 0.005;   // inertia seed
+      const ok = 0.005 * _orbitK();
+      state.cam.theta -= dx * ok;
+      state.cam.phi = Math.min(1.48, Math.max(-1.48, state.cam.phi + dy * ok));
+      _camVTheta = -dx * ok; _camVPhi = dy * ok;   // inertia seed
     } else {
       camPan(dx, dy);
     }
@@ -4337,7 +4361,8 @@ cv.addEventListener('wheel',e=>{
     else if (state.focusTarget) {
       // Dolly floor is dynamic in focus follow (just above the surface)
       const minD = _focusFollow ? _focusMinDist : 0.0005;
-      state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * factor));
+      if (state.focusTarget.type === 'sun') _sunDolly(factor);
+      else state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * factor));
     } else mapZoom(factor, _mouseX, _mouseY);      // whatever is under the cursor stays there
     // Zooming far out of a focused object (4× the dolly target) leaves focus
     // silently — no return glide, the camera keeps this exact distance
@@ -4363,6 +4388,7 @@ document.addEventListener('keydown',e=>{
     else if(state.hoverDwarf!=null){enterFocus({type:'dwarf',idx:state.hoverDwarf});}
     else if(state.hoverComet!=null){enterFocus({type:'comet',idx:state.hoverComet});}
     else if(state.hoverPlanet){const idx=PLANETS.findIndex(p=>p.key===state.hoverPlanet);if(idx>=0)enterFocus({type:'planet',idx});}
+    else if(_sunHit(_mouseX,_mouseY)){enterFocus({type:'sun'});}
     else if(_hoverMPC){enterFocus({type:'mpc',ast:_hoverMPC.ast});}
     return;
   }
@@ -4713,7 +4739,8 @@ function _mobileTap(x, y) {
           if (_rdActive() && _focusFollow && !_exitAnim) _rdZoom(ratio, pmx, pmy);
           else if (state.focusTarget) {
             var minD = _focusFollow ? _focusMinDist : 0.0005;
-            state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * ratio));
+            if (state.focusTarget.type === 'sun') _sunDolly(ratio);
+            else state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * ratio));
           } else mapZoom(ratio, pmx, pmy);
         }
         pinchDist = d;
@@ -4728,9 +4755,10 @@ function _mobileTap(x, y) {
       var dy = e.touches[0].clientY - touchOrbit.y;
       if (_magDolly) _magDolly.dTh = null;
       _rd.hold = null;
-      state.cam.theta -= dx * 0.005;
-      state.cam.phi = Math.min(1.48, Math.max(-1.48, state.cam.phi + dy * 0.005));
-      _camVTheta = -dx * 0.005; _camVPhi = dy * 0.005;
+      const ok = 0.005 * _orbitK();
+      state.cam.theta -= dx * ok;
+      state.cam.phi = Math.min(1.48, Math.max(-1.48, state.cam.phi + dy * ok));
+      _camVTheta = -dx * ok; _camVPhi = dy * ok;
       touchOrbit = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     }
   }, { passive: false });

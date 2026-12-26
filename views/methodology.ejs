@@ -502,7 +502,8 @@
     <a href="#arch"><span class="num">07</span>Architecture</a>
     <a href="#magnetic"><span class="num">08</span>Magnetic fields</a>
     <a href="#rings"><span class="num">09</span>Saturn's rings</a>
-    <a href="#limits"><span class="num">10</span>Known limitations</a>
+    <a href="#sun"><span class="num">10</span>The Sun</a>
+    <a href="#limits"><span class="num">11</span>Known limitations</a>
   </nav>
 
   <!-- ARTICLE -->
@@ -1008,8 +1009,43 @@ unlit face   I ∝ μ₀/(μ−μ₀) · (e<sup>−τ/μ</sup> − e<sup>−τ/�
     </section>
 
     <!-- 10 -->
+    <section class="chapter" id="sun">
+      <div class="num">10 · The Sun</div>
+      <h2>Today's sunspots, on a surface computed pixel by pixel.</h2>
+      <p>
+        There is no picture of the Sun in the Radar. Its axis (tilted 7.25° to the
+        ecliptic) and its Carrington rotation follow Meeus, and each latitude turns at
+        its own rate: 24.5 days at the equator, about 33 near the poles
+        (Snodgrass &amp; Ulrich 1990).
+      </p>
+      <p>
+        The sunspots are observed. NOAA's Space Weather Prediction Center lists every
+        active region with its position, area and number of spots, day by day for the
+        last month. The Radar places each one, tilts it by Joy's law and carries it with
+        the rotation. Our longitudes agree with NOAA's to about a degree. On any other
+        date the spots are statistical: how many, how large and at what latitude follow
+        the 11-year cycle, and the panel says so.
+      </p>
+      <div class="codeblock">
+        <div class="head"><span>src/physics/sun.js</span><span>surface and corona</span></div>
+        <pre>
+limb darkening   I(μ) = μ<sup>α</sup>,  α = −0.023 + 0.292/λ[µm]
+rotation         ω(φ) = 14.713 − 2.396 sin²φ − 1.787 sin⁴φ  °/day
+corona           K(r) = 10<sup>−6</sup>(3.670 r<sup>−18</sup> + 1.939 r<sup>−7.8</sup> + 0.0551 r<sup>−2.5</sup>)</pre>
+      </div>
+      <p>
+        What it is not: the arrangement of the spots inside a region, each granule and
+        each prominence are drawn, not observed. The disc is shown through a warm filter
+        with the contrast of film, the granules move faster than they do, and the corona
+        is far brighter than in reality, where it has a millionth of the light of the
+        disc. The light shafts behind a planet belong to lenses and dust, not to empty
+        space.
+      </p>
+    </section>
+
+    <!-- 11 -->
     <section class="chapter limits" id="limits">
-      <div class="num">10 · Known limitations</div>
+      <div class="num">11 · Known limitations</div>
       <h2>What NEO Radar does not yet model.</h2>
       <p>
         Honesty about scope is the only way to earn trust about accuracy.

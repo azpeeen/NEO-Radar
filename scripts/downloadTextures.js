@@ -26,7 +26,6 @@ const OUT  = path.join(__dirname, '..', 'public', 'assets', 'textures');
 
 // Planets + Sun + Earth's Moon — Solar System Scope (BASE + remote name)
 const TEXTURES = {
-  'sun.jpg':          '2k_sun.jpg',
   'mercury.jpg':      '2k_mercury.jpg',
   'venus.jpg':        '2k_venus_surface.jpg',
   'earth.jpg':        '2k_earth_daymap.jpg',

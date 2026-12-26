@@ -448,6 +448,44 @@ router.get('/solarwind', async (req, res) => {
   }
 });
 
+// ── Observed sunspots ─────────────────────────────────────────────────────────
+// NOAA SWPC Solar Region Summary: every numbered active region on the disc, one
+// row per region and day, for the last month. The Sun in the Radar wears these
+// spots on the dates they cover. Cached for an hour (SWPC issues it daily).
+const SWPC_REGIONS = 'https://services.swpc.noaa.gov/json/solar_regions.json';
+const REGIONS_TTL = 60 * 60 * 1000;
+let _srCache = null;
+
+/** SWPC rows -> [{id, jd, lat, lon, area, spots, extent, mag, cls}] (exported for tests).
+ *  Positions are valid at 24:00 UT of the observed date; lon is Carrington. */
+function parseSolarRegions(rows) {
+  if (!Array.isArray(rows)) return null;
+  const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+  const out = [];
+  for (const r of rows) {
+    const day = Date.parse(String(r && r.observed_date).slice(0, 10) + 'T00:00:00Z');
+    const id = num(r && r.region), lat = num(r && r.latitude), lon = num(r && r.carrington_longitude);
+    if (!Number.isFinite(day) || id == null || lat == null || lon == null || Math.abs(lat) > 60 || lon < 0 || lon > 360) continue;
+    const area = Math.max(0, num(r.area) || 0), spots = Math.max(area > 0 ? 1 : 0, num(r.number_spots) || 0);
+    out.push({ id, jd: day / 86400000 + 2440587.5 + 1, lat, lon, area: Math.min(area, 6000), spots: Math.min(spots, 120), extent: Math.min(40, num(r.extent) || 0), mag: r.mag_class || null, cls: r.spot_class || null });
+  }
+  return out.length ? out : null;
+}
+
+router.get('/sunspots', async (req, res) => {
+  if (_srCache && Date.now() - _srCache.ts < REGIONS_TTL) return res.json(_srCache.data);
+  try {
+    const regions = parseSolarRegions(await getJSON(SWPC_REGIONS));
+    if (!regions) throw new Error('no valid region rows');
+    _srCache = { ts: Date.now(), data: { source: 'NOAA SWPC Solar Region Summary', regions } };
+    res.set('Cache-Control', 'public, max-age=1800');
+    res.json(_srCache.data);
+  } catch (e) {
+    if (_srCache) return res.json(_srCache.data);      // yesterday's spots beat none
+    res.status(503).json({ error: 'sunspots unavailable', detail: e.message });
+  }
+});
+
 const webhookLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 20,
@@ -483,3 +521,4 @@ router.post(
 
 module.exports = router;
 module.exports.parseSolarWind = parseSolarWind;
+module.exports.parseSolarRegions = parseSolarRegions;

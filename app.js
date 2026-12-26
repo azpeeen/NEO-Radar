@@ -45,6 +45,8 @@ const ASSET_FILES = {
   '/js/magphysics.js': path.join(__dirname, 'src', 'physics', 'magnetosphere.js'),
   '/js/saturnrings.js': path.join(__dirname, 'src', 'renderer', 'saturnRings.js'),
   '/js/ringphysics.js': path.join(__dirname, 'src', 'physics', 'rings.js'),
+  '/js/sun.js': path.join(__dirname, 'src', 'renderer', 'sun.js'),
+  '/js/sunphysics.js': path.join(__dirname, 'src', 'physics', 'sun.js'),
 };
 const _assetCache = new Map();
 app.locals.asset = function asset(url) {
@@ -170,6 +172,14 @@ app.get('/js/saturnrings.js', (req, res) => {
 });
 app.get('/js/ringphysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'rings.js'));
+});
+
+// The Sun: renderer module + pure physics module (UMD)
+app.get('/js/sun.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'sun.js'));
+});
+app.get('/js/sunphysics.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'physics', 'sun.js'));
 });
 
 app.use('/',            require('./routes/index'));

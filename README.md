@@ -324,8 +324,15 @@ Server starts at `http://localhost:3000`.
 - Reflected and transmitted light follow from that optical depth (single scattering): lit and unlit faces, the globe's shadow on the rings, the rings' shadow on the globe, the globe seen through the C ring
 - Zoom continuously from the whole planet to 3 m from the ice. Particle sizes and numbers follow the size laws from the Cassini and Voyager occultations (Miller et al. 2023), the local optical depth decides how many there are, and they drift with the real Keplerian shear. Self-gravity wakes have the Toomre spacing (~50 m) and trailing angle Cassini measured. Press R, or point at the rings and scroll
 - What is not data: the shape of each block (no camera has resolved a ring particle), collisions between them, and the exact position of any single one
+- Fixed: moving sideways close to the ice made the blocks jump, because the patch they are placed with stretched with the local optical depth
 - Zoom to cursor is exact: the point under the cursor stays there. Before, it slid 217 px in five wheel steps
 - Select area (Z): drag a box over the cloud, the camera flies there, and every asteroid inside is highlighted, named and listed. Click one to focus it. Suggested by Millennium Twain
+- The Sun computed per pixel instead of a picture: granules of ~1,100 km, limb darkening per colour (Hestroffer & Magnan 1998), umbra and penumbra, faculae, chromosphere, prominences and a corona with the measured K-corona profile (Baumbach). Carrington rotation, tilted 7.25 degrees
+- Real sunspots: NOAA's list of active regions (`GET /api/sunspots`, refreshed hourly) for the last 30 days, moved by differential rotation. Other dates get a statistical Sun that follows the 11-year cycle, and the panel says which one you are looking at
+- Focus on the Sun: double-click, F, or search. The wheel goes down to 8,300 km above the surface
+- Light shafts when a body covers the Sun, and rings that light up against it. The shafts are a lens and dust effect: empty space does not do that
+- What is not data about the Sun: the arrangement of spots inside each region (NOAA gives position, area and count), each granule and each prominence. The corona is drawn far brighter than it is, or the disc would hide it, and the granules move faster than real time
+- `tests/sun.test.js`: Carrington longitude against Meeus and against NOAA's own, spot areas, the feed parser and the cycle
 - `tests/rings.test.js`: ring edges against the PDS table, periods against Pan, Daphnis and Atlas, size laws against the optical depth, and the zoom anchor
 
 ### Unreleased: physics-first magnetic fields

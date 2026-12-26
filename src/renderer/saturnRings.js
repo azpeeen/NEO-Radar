@@ -58,6 +58,7 @@ var RING_GLSL_COMMON = [
   'uniform vec3 uSun;',                    // unit vector to the Sun, ring frame of the pass
   'uniform float uExp;',
   'uniform float uShine;',                 // sunlight reflected by the globe
+  'uniform float uBack;',                  // forward scattering, seen once the globe hides the Sun
   'const float R0 = 74400.0;',
   'const float TAU_MAX = 5.5;',
   // Optical depth at i whole km + f past the profile start; the split keeps the
@@ -87,7 +88,10 @@ var RING_GLSL_COMMON = [
   // Ring particles scatter backwards: brightest with the Sun behind the viewer
   // (power-law phase function, exponent 3.09: Salo & French 2010, arXiv 1007.0349)
   'float ringPhase(float cosA) {',
-  '  return 0.10 + 0.90 * pow(max(0.0, 1.0 - acos(clamp(cosA, -1.0, 1.0)) / 3.14159265), 3.09);',
+  '  float back = 0.10 + 0.90 * pow(max(0.0, 1.0 - acos(clamp(cosA, -1.0, 1.0)) / 3.14159265), 3.09);',
+  // Against the light the smallest grains take over: they bend it forward by
+  // diffraction, which is what lights the rings in Cassini's eclipse mosaics
+  '  return back + uBack * (0.25 + 0.75 * pow(max(0.0, -cosA), 3.0));',
   '}',
 ].join('\n');
 
@@ -151,6 +155,7 @@ var RING_DISC_FS = [
   RING_GLSL_LAYER,
   'uniform vec3 uCam;',                    // camera, body frame, Saturn radii
   'uniform float uHole;',                  // 1 while the sheet covers the foreground
+  'uniform float uMask;',                  // 1 while drawing the shadow mask of the light shafts
   'varying vec3 vP;',
   '#include <common>',
   '#include <logdepthbuf_pars_fragment>',
@@ -182,6 +187,7 @@ var RING_DISC_FS = [
   '    float d = length(toCam) * ' + (RING_REQ_KM * 1000).toFixed(1) + ';',
   '    part = smoothstep(' + RING_SHEET_NEAR.toFixed(1) + ', ' + RING_SHEET_FAR.toFixed(1) + ', d);',
   '  }',
+  '  if (uMask > 0.5) { gl_FragColor = vec4(vec3(0.0), 1.0 - exp(-tau / max(abs(normalize(toCam).z), 0.012))); return; }',
   '  if (tau * part < 0.0005) discard;',
   '  float satVis = (0.5 + 0.5 * dot(normalize(vP.xy), uSun.xy)) / (r * r / 3.632e9);',
   '  gl_FragColor = ringLayer(tau, part, r, normalize(toCam), globeShadow(vP), satVis);',
@@ -542,13 +548,13 @@ class SaturnRings {
     this.U = {
       tTau: { value: blank }, tTauFar: { value: blank }, tTint: { value: this._tintTexture() },
       uSun: { value: V3(1, 0, 0) }, uExp: { value: 1 }, uShine: { value: 0.03 }, uSpinCS: { value: new THREE.Vector2(1, 0) },
-      uCam: { value: V3() }, uHole: { value: 0 },
+      uCam: { value: V3() }, uHole: { value: 0 }, uBack: { value: 0 }, uMask: { value: 0 },
     };
     // Near pass: same names, own values (its Sun lives in the local frame)
     this.N = {
       tTau: this.U.tTau, tTauFar: this.U.tTauFar, tTint: this.U.tTint,
       tNrm: { value: blank }, tHgt: { value: blank }, tIce: { value: blank }, tRub: { value: blank }, tShadow: { value: blank },
-      uSun: { value: V3(1, 0, 0) }, uSat: { value: V3(-1, 0, 0) }, uExp: this.U.uExp, uShine: this.U.uShine,
+      uSun: { value: V3(1, 0, 0) }, uSat: { value: V3(-1, 0, 0) }, uExp: this.U.uExp, uShine: this.U.uShine, uBack: this.U.uBack,
       uVP: { value: new THREE.Matrix4() }, uLogF: { value: 1 }, uH: { value: 1 }, uHa: { value: 1 },
       uRi: { value: 0 }, uRf: { value: 0 }, uRm: { value: 1e8 }, uLam: { value: 50 },
       uWake: { value: arr(RING_WAVES, function () { return new THREE.Vector4(); }) },
@@ -837,6 +843,9 @@ class SaturnRings {
       var Rv = Math.min(5200, oc.a * 0.7 * px / (minPx * H.DPR)), wide = o < 3 ? 1.75 : 1.32;
       var need = oc.n * tauRef * peak, room = RING_POOL * (0.35 + 0.65 * Q);
       if (need * Rv * wide * Rv * wide > room) Rv = Math.sqrt(room / need) / wide;
+      // In steps: the patch is the ruler every particle is placed with, and one
+      // that stretched with the local optical depth would slide the whole field
+      Rv = Math.pow(2, Math.floor(Math.log2(Rv) * 2) / 2);
       var L = Rv * wide;
       N.uLod.value[o].set(Rv, oc.share);
       N.uTop.value[o] = oc.a; N.uL.value[o] = L;

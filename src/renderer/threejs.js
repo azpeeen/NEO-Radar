@@ -1990,55 +1990,9 @@ class ThreeJSRenderer {
     }).catch(function () {});
   }
 
+  // Photosphere, corona, glare and light shafts: src/renderer/sun.js
   _buildSun() {
-    this._sunMaterial = new THREE.MeshBasicMaterial({ color: this._col('#ffd87a') });
-    this.sun = new THREE.Mesh(new THREE.SphereGeometry(0.04, 32, 32), this._sunMaterial);
-    this.sun.position.set(0, 0, 0);
-    this.scene.add(this.sun);
-
-    var mat = new THREE.SpriteMaterial({
-      map: this._glowTexture,
-      color: this._col('#ffcf8a'),
-      blending: THREE.AdditiveBlending,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-    });
-    this.sunGlow = new THREE.Sprite(mat);
-    this.sunGlow.position.set(0, 0, 0);
-    this.scene.add(this.sunGlow);
-
-    // Second, wider and fainter blue-white aura — fake two-layer bloom, so
-    // the Sun reads as a star without an EffectComposer pass
-    var mat2 = new THREE.SpriteMaterial({
-      map: this._makeAuraTexture(),
-      color: this._col('#aaccff'),
-      blending: THREE.AdditiveBlending,
-      transparent: true,
-      opacity: 0.15,
-      depthWrite: false,
-    });
-    this.sunGlow2 = new THREE.Sprite(mat2);
-    this.sunGlow2.position.set(0, 0, 0);
-    this.scene.add(this.sunGlow2);
-  }
-
-  // Broader, softer radial gradient than _makeGlowTexture — the outer aura
-  // needs a long gentle tail, not the tight core of the primary halo
-  _makeAuraTexture() {
-    var c = document.createElement('canvas');
-    c.width = c.height = 256;
-    var g = c.getContext('2d');
-    var grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-    grad.addColorStop(0.3, 'rgba(255,255,255,0.28)');
-    grad.addColorStop(0.65, 'rgba(255,255,255,0.07)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 256, 256);
-    var tex = new THREE.CanvasTexture(c);
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
+    this._sunView = new SunView(this);
   }
 
   /** Replace the drawn orbit of one body (planet|neo|dwarf|comet, index) —
@@ -2389,12 +2343,6 @@ class ThreeJSRenderer {
         // Fallback: keep the flat catalog color. Never block rendering.
       });
     }
-
-    load('sun.jpg', function (tex) {
-      self._sunMaterial.map = tex;
-      self._sunMaterial.color.set(0xffffff);
-      self._sunMaterial.needsUpdate = true;
-    });
 
     Object.keys(this._moons).forEach(function (id) {
       var m = self._moons[id];
@@ -2999,20 +2947,13 @@ class ThreeJSRenderer {
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
 
-  _drawSun() {
-    // Physically true angular size at every distance, with a small visibility
-    // floor: a 6px point from the outer system, a real disc as the camera
-    // dives in (≈0.5° from Earth's distance).
-    var wpp = this._wpp1 * this._camPos.length();      // sun sits at the origin
-    var r = Math.max(REAL_RADIUS_AU.sun, MIN_PX.sun * wpp);
-    this.sun.scale.setScalar(r / 0.04);                // base geometry radius 0.04
-    // Glow: 6× the disc, never under 80px. Sprite scale is raw world units —
-    // the 0.04 base radius belongs to the sphere geometry only.
-    var glowR = Math.max(r * 6, 80 * wpp);
-    this.sunGlow.scale.set(glowR, glowR, 1);
-    // Outer aura: twice the primary halo, much fainter (fake bloom layer 2)
-    var glow2R = Math.max(r * 12, 170 * wpp);
-    this.sunGlow2.scale.set(glow2R, glow2R, 1);
+  _drawSun(frame, dt) {
+    this._sunView.update(frame.sun, dt);
+    if (this._rings) this._rings.U.uBack.value = 1.2 * this._sunView.back;
+    // Looking into the Sun past a body: its night side goes as dark as it is
+    var dark = 1 - this._sunView.vis, E = this.planets[this._earthIdx];
+    this._fillLight.intensity = 0.15 * (1 - 0.7 * dark);
+    if (E) E.sphere.material.emissiveIntensity = 0.35 * (1 - 0.92 * dark);
   }
 
   _drawPlanets(state, frame, dt) {
@@ -3742,6 +3683,13 @@ class ThreeJSRenderer {
     var g = this.octx;
     g.setTransform(this.DPR, 0, 0, this.DPR, 0, 0);
     g.clearRect(0, 0, this.W, this.H);
+    // Beside the Sun, names of what is behind it stay behind it
+    var V = this._sunView, ss = V && V.U.uFar.value < 0.5 ? this._ws(0, 0, 0) : null, D = this._camPos.length();
+    g.save();
+    if (ss) {
+      var sr = V.r / Math.sqrt(Math.max(1e-12, D * D - V.r * V.r)) / this._wpp1;
+      g.beginPath(); g.rect(0, 0, this.W, this.H); g.arc(ss.x, ss.y, sr, 0, 6.2832); g.clip('evenodd');
+    }
 
     // Planet labels — _ws() returns null behind the camera: skip those
     if (state.showPlanets) {
@@ -3887,6 +3835,7 @@ class ThreeJSRenderer {
       g.arc(frame.hoverMPC.sx, frame.hoverMPC.sy, 3.5, 0, Math.PI * 2);
       g.fill();
     }
+    g.restore();
   }
 
   _drawConjunctions(state, frame, g) {
@@ -3931,6 +3880,7 @@ class ThreeJSRenderer {
    *   cam      {tx,ty,tz, dist, theta, phi}   — camera spherical state (page-owned)
    *            optional basis [e1,e2,e3] (axes theta/phi refer to), up, near
    *   ring     Saturn's rings up close, see SaturnRings.update | null
+   *   sun      {frame, alpha, activity, key, paint()}, see SunView.update
    *   planets  [{x,y,visible,conj}]           aligned with opts.planets
    *   neos     [{x,y,z}], selIdx, hovIdx      aligned with opts.neos
    *   focusNeoIdx  index of the focused NEO (its risk sphere hides) | null
@@ -3955,7 +3905,6 @@ class ThreeJSRenderer {
 
     var piloting = !!(frame.ship && frame.ship.active);
     this._updateCamera(frame.cam, frame.ship);
-    this._drawSun();
     this._drawPlanets(state, frame, dt);
     this._drawMoons(state, frame);
     this._drawDwarfPlanets(state, frame, dt);
@@ -3965,6 +3914,7 @@ class ThreeJSRenderer {
     this._drawMPCAsteroids(state, frame);
     this._drawPromotedObject(state, frame, dt);
     this._drawMagnetosphere(state, frame, dt);
+    this._drawSun(frame, dt);                    // last: it needs to know what covers it
 
     // Stars live at infinity: copy ONLY the rotation, never the translation
     this.starCamera.quaternion.copy(this.camera.quaternion);
@@ -3976,6 +3926,9 @@ class ThreeJSRenderer {
 
     // Saturn's rings up close: a second pass in metres from the camera
     if (this._rings && !piloting) { this._rings.render(this.renderer); this._rings.pace(dt); }
+
+    // Light shafts and lens glare, over everything but the ship
+    this._sunView.render(this.renderer);
 
     // Pilot mode: the ship is a third pass on a cleared depth buffer
     if (piloting) {
