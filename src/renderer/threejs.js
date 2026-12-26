@@ -2133,26 +2133,13 @@ class ThreeJSRenderer {
 
       var ring = null;
       if (def.ring) {
-        // RingGeometry lies in the local XY plane — with the pole baked onto
-        // +Z that IS the planet's equatorial plane; the group's axial tilt
-        // (rotation.y above) tips ring and globe together.
-        // Main rings, real extent: inner edge of the C ring (74,658 km) to
-        // the outer edge of the A ring (136,780 km), in units of Saturn's
-        // equatorial radius, 60,268 km [NASA NSSDCA Saturnian Rings Fact
-        // Sheet]. With these the ring moons land where they belong: Pan and
-        // Daphnis inside the A ring's outer rim, Atlas just beyond its edge.
-        var RING_IN = 74658 / 60268, RING_OUT = 136780 / 60268;
-        var ringGeo = new THREE.RingGeometry(RING_IN, RING_OUT, 128);
-        self._remapRingUVs(ringGeo, RING_IN, RING_OUT);
-        var ringMat = new THREE.MeshBasicMaterial({
-          color: self._col('#d4c79c'),
-          transparent: true,
-          opacity: 0.5,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        });
-        ring = new THREE.Mesh(ringGeo, ringMat);
-        group.add(ring);
+        // Saturn's rings live in saturnRings.js: measured optical depth, real
+        // radii (C ring to F ring), shadows both ways, and the boulders up
+        // close. The globe gets a finer mesh because from the rings its limb
+        // fills the sky, and 32 segments read as a polygon.
+        sphere.geometry = new THREE.SphereGeometry(1, 144, 72).rotateX(Math.PI / 2);
+        self._rings = new SaturnRings(self, group, mat);
+        ring = self._rings.disc;
       }
       // The other giants' rings: faint, narrow, real radii (in planet radii)
       var fr = FAINT_RINGS[def.key];
@@ -2323,19 +2310,6 @@ class ThreeJSRenderer {
     });
   }
 
-  // The Solar System Scope ring texture is a radial strip: u = radius.
-  // RingGeometry's default UVs are planar, so remap them.
-  _remapRingUVs(geo, inner, outer) {
-    var pos = geo.attributes.position, uv = geo.attributes.uv;
-    var v = new THREE.Vector3();
-    for (var i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i);
-      var r = v.length();
-      uv.setXY(i, (r - inner) / (outer - inner), 0.5);
-    }
-    uv.needsUpdate = true;
-  }
-
   _buildNEOs() {
     var self = this;
     this.neos = (this.opts.neos || []).map(function (def) {
@@ -2452,15 +2426,6 @@ class ThreeJSRenderer {
           p.group.add(p.clouds);
         });
       }
-      if (p.def.key === 'saturn' && p.ring) {
-        load('saturn_ring.png', function (tex) {
-          p.ring.material.map = tex;
-          p.ring.material.alphaMap = tex;
-          p.ring.material.color.set(0xffffff);
-          p.ring.material.opacity = 0.9;
-          p.ring.material.needsUpdate = true;
-        });
-      }
     });
   }
 
@@ -2520,10 +2485,42 @@ class ThreeJSRenderer {
       opacity: 0.35,
       depthWrite: false,
     });
+    // Zooming in has to pull single asteroids out of the haze: points near the
+    // depth the camera looks at grow and brighten, the far side of the cloud
+    // stays fine dust. aSel marks a selected area (1 in, 0 out, uSel = active).
+    var sel = new THREE.BufferAttribute(new Uint8Array(count), 1);
+    geo.setAttribute('aSel', sel);
+    var U = this._mpcU = { uZoom: { value: 0 }, uDist: { value: 7 }, uSel: { value: 0 } };
+    mat.onBeforeCompile = function (sh) {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = 'attribute float aSel;\nuniform float uZoom, uDist, uSel;\nvarying float vNear, vSel;\n' +
+        sh.vertexShader.replace('gl_PointSize = size;', [
+          'vNear = uZoom * (1.0 - smoothstep(0.9, 3.0, gl_Position.w / uDist));',
+          'vSel = mix(-1.0, aSel, uSel);',
+          'gl_PointSize = size * (1.0 + 3.2 * vNear) * (vSel > 0.5 ? 1.7 : 1.0) + (vSel > 0.5 ? 1.5 : 0.0);',
+        ].join('\n'));
+      sh.fragmentShader = 'varying float vNear, vSel;\n' + sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>', [
+        '#include <premultiplied_alpha_fragment>',
+        'float rr = length(gl_PointCoord - 0.5) * 2.0;',
+        'float dot_ = mix(1.0, 1.0 - smoothstep(0.72, 1.0, rr), max(vNear, step(0.5, vSel)));',
+        'gl_FragColor.a = dot_ * (vSel > 0.5 ? 1.0 : vSel > -0.5 ? 0.10 : mix(opacity, 0.95, vNear));',
+        'if (vSel > 0.5) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), 0.35);',
+      ].join('\n'));
+    };
+    this._mpcSel = sel;
     this._mpcPoints = new THREE.Points(geo, mat);
     this._mpcPoints.frustumCulled = false;
     this._mpcPoints.visible = false;
     this.scene.add(this._mpcPoints);
+  }
+
+  /** Light up part of the cloud (indices into the catalog) and dim the rest; null = off */
+  setMPCSelection(idx) {
+    if (!this._mpcSel) return;
+    this._mpcSel.array.fill(0);
+    if (idx) for (var i = 0; i < idx.length; i++) this._mpcSel.array[idx[i]] = 1;
+    this._mpcSel.needsUpdate = true;
+    this._mpcU.uSel.value = idx ? 1 : 0;
   }
 
   /** Create the 3D mesh for a promoted/focused asteroid — a real NASA shape
@@ -2937,7 +2934,7 @@ class ThreeJSRenderer {
     var piloting = !!(ship && ship.active);
     // Pilot mode flies within metres of km-sized bodies, so it brings its own
     // near plane; the map/focus camera keeps the 1e-6 AU default.
-    var near = piloting ? ship.near : 1e-6;
+    var near = piloting ? ship.near : (cam.near || 1e-6);
     if (this.camera.near !== near) {
       this.camera.near = near;
       this.camera.updateProjectionMatrix();
@@ -2954,12 +2951,18 @@ class ThreeJSRenderer {
       this._fillLight.target.position.set(ship.x - fe[8], ship.y - fe[9], ship.z - fe[10]);
     } else {
       var cp = Math.cos(cam.phi), sp = Math.sin(cam.phi);
-      this.camera.position.set(
-        cam.tx + cam.dist * cp * Math.sin(cam.theta),
-        cam.ty + cam.dist * cp * Math.cos(cam.theta),
-        cam.tz + cam.dist * sp
-      );
-      this.camera.up.set(0, 0, 1);
+      var a = cp * Math.sin(cam.theta), b = cp * Math.cos(cam.theta), B = cam.basis;
+      if (B) {                                   // angles measured on another plane (Saturn's rings)
+        this.camera.position.set(
+          cam.tx + cam.dist * (a * B[0][0] + b * B[1][0] + sp * B[2][0]),
+          cam.ty + cam.dist * (a * B[0][1] + b * B[1][1] + sp * B[2][1]),
+          cam.tz + cam.dist * (a * B[0][2] + b * B[1][2] + sp * B[2][2])
+        );
+      } else {
+        this.camera.position.set(cam.tx + cam.dist * a, cam.ty + cam.dist * b, cam.tz + cam.dist * sp);
+      }
+      if (cam.up) this.camera.up.set(cam.up[0], cam.up[1], cam.up[2]);
+      else this.camera.up.set(0, 0, 1);
       this.camera.lookAt(cam.tx, cam.ty, cam.tz);
       this.camera.updateMatrixWorld(true);
       this._camPos.copy(this.camera.position);
@@ -3013,7 +3016,8 @@ class ThreeJSRenderer {
   }
 
   _drawPlanets(state, frame, dt) {
-    var showOrbits = state.showPlanets && state.showOrbits;
+    // Inside the rings the orbit lines of the whole system would cross the view
+    var showOrbits = state.showPlanets && state.showOrbits && !(frame.ring && frame.ring.close);
     for (var i = 0; i < this.planets.length; i++) {
       var p = this.planets[i];
       var f = frame.planets[i];
@@ -3035,6 +3039,7 @@ class ThreeJSRenderer {
       var angleRad = iauSpin(p.def.key, SIM_EPOCH_D_TT + state.simTime);
       if (frame.mag && frame.mag.key === p.def.key && frame.mag.W != null) angleRad = frame.mag.W;
       p.sphere.rotation.z = angleRad;
+      if (p.def.ring && this._rings) this._rings.update(f, r, angleRad, frame.ring || null);
       if (p.clouds) p.clouds.rotation.z = angleRad + 0.006 * (Math.PI * 2 / SIDEREAL_DAY[p.def.key]) * state.simTime;
       var conj = !!f.conj;
       // The additive glow sprite would wash out the textured close-up, so it
@@ -3099,7 +3104,7 @@ class ThreeJSRenderer {
       // Small inner moons: ring and label only once the camera is well inside
       // the system, or Saturn would wear a dozen overlapping names from afar
       var inSystem = !m.data.minor || parentDist < m.data.a * 40;
-      m.orbit.visible = !!state.showOrbits && nearParent && inSystem;
+      m.orbit.visible = !!state.showOrbits && nearParent && inSystem && !(frame.ring && frame.ring.close);
       if (m.orbit.visible) {
         m.orbit.position.set(pf.x, pf.y, pz);
         // The ring is the moon's current ellipse: re-bake it as the elements
@@ -3143,7 +3148,7 @@ class ThreeJSRenderer {
       var f = frame.dwarfPlanets[i];
       var visible = !!(f && f.visible);
       d.group.visible = visible;
-      d.orbit.visible = visible && !!state.showOrbits;
+      d.orbit.visible = visible && !!state.showOrbits && !(frame.ring && frame.ring.close);
       if (!visible) { d.screen = null; continue; }
       d.group.position.set(f.x, f.y, f.z);
       // Min-px 3: smaller than planets, bigger than the asteroid cloud
@@ -3173,7 +3178,7 @@ class ThreeJSRenderer {
       var f = frame.comets[i];
       var visible = !!(f && f.visible);
       c.group.visible = visible;
-      c.orbit.visible = visible && !!state.showOrbits;
+      c.orbit.visible = visible && !!state.showOrbits && !(frame.ring && frame.ring.close);
       if (!visible) {
         c.screen = null; c.coma.visible = false; c.light.intensity = 0;
         if (c.tail) c.tail.hide();
@@ -3231,8 +3236,8 @@ class ThreeJSRenderer {
       var n = this.neos[i];
       var f = frame.neos[i];
       var isSel = i === frame.selIdx;
-      n.group.visible = i !== focusNeo;
-      n.orbit.visible = true;
+      n.group.visible = i !== focusNeo && !(frame.ring && frame.ring.close);
+      n.orbit.visible = !(frame.ring && frame.ring.close);
       if (n.group.visible) {
         n.group.position.set(f.x, f.y, f.z);
         // Catalog NEOs carry no reliable physical radius (1e-9 AU stand-in):
@@ -3288,8 +3293,12 @@ class ThreeJSRenderer {
 
   _drawMPCAsteroids(state, frame) {
     if (!this._mpcPoints) return;
-    var show = !!(state.showMPC && frame.mpcDirty);
+    // From inside Saturn's rings the asteroid belt is far too faint to see
+    var show = !!(state.showMPC && frame.mpcDirty) && !(frame.ring && frame.ring.close);
     this._mpcPoints.visible = show;
+    this._mpcU.uDist.value = frame.cam.dist;
+    this._mpcU.uZoom.value = (frame.ship && frame.ship.active) || state.focusTarget ? 0
+      : Math.max(0, Math.min(1, Math.log(3 / frame.cam.dist) / Math.log(3 / 0.08)));
     if (show) this._mpcPoints.geometry.attributes.position.needsUpdate = true;
   }
 
@@ -3739,7 +3748,7 @@ class ThreeJSRenderer {
       g.font = '10px "JetBrains Mono", monospace';
       for (var i = 0; i < this.planets.length; i++) {
         var f = frame.planets[i];
-        if (!f.visible) continue;
+        if (!f.visible || (frame.ring && frame.ring.close)) continue;
         var p = this.planets[i];
         var sp = this._ws(f.x, f.y, f.z || 0);
         if (!sp) continue;
@@ -3760,7 +3769,7 @@ class ThreeJSRenderer {
     }
 
     // Dwarf planet + comet labels (screen positions cached by their draws)
-    if (this._dwarfs || this._comets) {
+    if ((this._dwarfs || this._comets) && !(frame.ring && frame.ring.close)) {
       g.save();
       g.font = '10px "JetBrains Mono", monospace';
       var dl = this._dwarfs || [];
@@ -3780,8 +3789,9 @@ class ThreeJSRenderer {
       g.restore();
     }
 
-    this._drawConjunctions(state, frame, g);
+    if (!(frame.ring && frame.ring.close)) this._drawConjunctions(state, frame, g);
     this._drawMagLabels(g);
+    if (this._rings) this._rings.drawLabels(g);
 
     // Jupiter Δv vector
     var jv = frame.jup;
@@ -3919,6 +3929,8 @@ class ThreeJSRenderer {
    * @param {object} state  the page's global state{} (toggles, simTime…)
    * @param {object} frame  flat per-frame data computed by the page:
    *   cam      {tx,ty,tz, dist, theta, phi}   — camera spherical state (page-owned)
+   *            optional basis [e1,e2,e3] (axes theta/phi refer to), up, near
+   *   ring     Saturn's rings up close, see SaturnRings.update | null
    *   planets  [{x,y,visible,conj}]           aligned with opts.planets
    *   neos     [{x,y,z}], selIdx, hovIdx      aligned with opts.neos
    *   focusNeoIdx  index of the focused NEO (its risk sphere hides) | null
@@ -3961,6 +3973,9 @@ class ThreeJSRenderer {
     this.renderer.render(this.starScene, this.starCamera);
     this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
+
+    // Saturn's rings up close: a second pass in metres from the camera
+    if (this._rings && !piloting) { this._rings.render(this.renderer); this._rings.pace(dt); }
 
     // Pilot mode: the ship is a third pass on a cleared depth buffer
     if (piloting) {

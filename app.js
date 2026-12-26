@@ -43,6 +43,8 @@ const fs     = require('fs');
 const ASSET_FILES = {
   '/js/renderer3d.js': path.join(__dirname, 'src', 'renderer', 'threejs.js'),
   '/js/magphysics.js': path.join(__dirname, 'src', 'physics', 'magnetosphere.js'),
+  '/js/saturnrings.js': path.join(__dirname, 'src', 'renderer', 'saturnRings.js'),
+  '/js/ringphysics.js': path.join(__dirname, 'src', 'physics', 'rings.js'),
 };
 const _assetCache = new Map();
 app.locals.asset = function asset(url) {
@@ -160,6 +162,14 @@ app.get('/js/renderer3d.js', (req, res) => {
 // and HUD numbers, the field-line worker (public/js/magworker.js) imports it
 app.get('/js/magphysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'magnetosphere.js'));
+});
+
+// Saturn's rings: renderer module + pure physics module (UMD)
+app.get('/js/saturnrings.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'saturnRings.js'));
+});
+app.get('/js/ringphysics.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'physics', 'rings.js'));
 });
 
 app.use('/',            require('./routes/index'));

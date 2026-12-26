@@ -509,6 +509,9 @@
   #focus-hud .fh-toggle .fh-sw { margin-left: auto; padding: 1px 7px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-4); letter-spacing: 0.12em; }
   #focus-hud .fh-toggle.on .fh-sw { color: #58d0ff; border-color: rgba(88,208,255,0.55); }
   #focus-hud .fh-mag-info { margin-top: 10px; }
+  #focus-hud .fh-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+  #focus-hud .fh-chips button { padding: 4px 8px; background: none; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-3); font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.1em; cursor: pointer; pointer-events: auto; transition: color 160ms, border-color 160ms; }
+  #focus-hud .fh-chips button:hover, #focus-hud .fh-chips button:focus-visible { color: var(--ink); border-color: #58d0ff; }
   #focus-hud .fh-note { margin: 8px 0 0; font-size: 9.5px; line-height: 1.55; color: var(--ink-3); letter-spacing: 0.02em; white-space: normal; }
   #focus-hud .fh-note.caps { font-size: 8.5px; letter-spacing: 0.12em; color: var(--ink-4); }
   #focus-hud .fh-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 9px; font-size: 8.5px; letter-spacing: 0.12em; color: var(--ink-4); }
@@ -541,6 +544,50 @@
     border: 1px solid var(--line-strong); border-radius: 4px; color: var(--ink-2);
     letter-spacing: 0.04em;
   }
+  /* Inside the rings a phone screen belongs to the view: name, altitude, stops */
+  @media (max-width: 767px) {
+    .canvas-area.ring-deep #focus-hud { min-width: 0; width: 216px; padding: 10px 12px; }
+    .canvas-area.ring-deep #focus-hud > .fh-title, .canvas-area.ring-deep #focus-hud > .fh-rule, .canvas-area.ring-deep #focus-hud > .fh-desig,
+    .canvas-area.ring-deep #fh-mag, .canvas-area.ring-deep #fh-ring > .fh-rule, .canvas-area.ring-deep #fh-ring .fh-note,
+    .canvas-area.ring-deep #fh-ring-rows .fh-kv:nth-child(2), .canvas-area.ring-deep #fh-ring-rows .fh-kv:nth-child(n+4) { display: none; }
+    .canvas-area.ring-deep #focus-hud .fh-name { font-size: 14px; margin-bottom: 6px; }
+    .canvas-area.ring-deep #fh-exit { display: none; }
+  }
+
+  /* ── Select area (public/js/areapick.js) ── */
+  #area-btn {
+    position: absolute; right: 16px; bottom: 60px; z-index: 5;
+    display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px 0 11px;
+    border: 1px solid var(--line-strong); border-radius: 8px; background: rgba(8,12,24,0.72); color: var(--ink-3);
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.16em; cursor: pointer;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); touch-action: manipulation;
+    transition: border-color 160ms, color 160ms, background 160ms;
+  }
+  #area-btn:hover, #area-btn.on { color: var(--ink); border-color: var(--cobalt-soft); background: rgba(26,108,246,0.16); }
+  #area-btn svg { width: 14px; height: 14px; }
+  #area-btn .kbd { display: inline-block; min-width: 16px; padding: 1px 5px; text-align: center; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--ink-2); letter-spacing: 0.04em; }
+  #area-box { position: absolute; z-index: 5; display: none; pointer-events: none; border: 1px solid var(--cobalt-soft); background: rgba(26,108,246,0.10); box-shadow: 0 0 0 9999px rgba(2,3,8,0.35); }
+  #area-hint { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 8px 13px; white-space: nowrap; pointer-events: none; border: 1px solid var(--line-strong); border-radius: 8px; background: rgba(5,6,12,0.85); font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; color: var(--ink-2); }
+  #area-panel { position: absolute; right: 16px; bottom: 104px; z-index: 6; width: 264px; max-height: min(380px, calc(100% - 190px)); display: flex; flex-direction: column; background: rgba(5,6,12,0.86); border: 1px solid var(--line-strong); border-radius: 10px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-family: var(--font-mono); }
+  #area-panel[hidden], #area-hint[hidden] { display: none; }
+  #area-panel header { display: flex; justify-content: space-between; align-items: center; padding: 11px 8px 9px 14px; font-size: 9.5px; letter-spacing: 0.16em; color: var(--cobalt-soft); border-bottom: 1px solid var(--line); }
+  #area-panel header button { width: 30px; height: 26px; background: none; border: 0; color: var(--ink-3); font-size: 13px; cursor: pointer; }
+  #area-panel header button:hover { color: var(--ink); }
+  #area-list { overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+  #area-list button { display: block; width: 100%; padding: 7px 10px; text-align: left; background: none; border: 0; border-radius: 6px; cursor: pointer; font-family: inherit; }
+  #area-list button:hover, #area-list button:focus-visible, #area-list button.sel { background: rgba(26,108,246,0.18); outline: none; }
+  #area-list .n { display: block; font-size: 11.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #area-list .m { display: block; margin-top: 2px; font-size: 9.5px; color: var(--ink-4); }
+  #area-foot { margin: 0; padding: 9px 14px 11px; border-top: 1px solid var(--line); font-size: 9.5px; line-height: 1.5; color: var(--ink-4); }
+  .canvas-area.focus-active #area-btn, .canvas-area.pilot-active #area-btn, .canvas-area.pilot-active #area-panel { display: none; }
+  @media (max-width: 767px) {
+    #area-btn { right: 12px; bottom: 14px; height: 40px; }
+    #area-btn .kbd { display: none; }
+    #area-panel { right: 12px; left: 12px; width: auto; bottom: 64px; max-height: 38%; }
+    .canvas-area.focus-active #area-panel { display: none; }
+    #area-list button { padding: 10px; }
+  }
+
   #pilot-hud {
     position: absolute; top: 16px; left: 16px; z-index: 6;
     width: 268px; padding: 14px 16px;
@@ -718,7 +765,7 @@
       <div class="item"><span class="dot" style="background:#ff6b2b;box-shadow:0 0 6px #ff6b2b"></span>Hazardous</div>
       <div class="item"><span class="dot" style="background:#1a6cf6"></span>Tracked NEO</div>
     </div>
-    <div class="scale-bar" id="dyn-scale-bar" style="position:absolute;bottom:60px;left:16px;z-index:4;padding:8px 10px;background:rgba(8,10,18,0.6);border:1px solid var(--line);border-radius:6px;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);backdrop-filter:blur(8px);display:flex;align-items:center;gap:8px;">
+    <div class="scale-bar" id="dyn-scale-bar" style="position:absolute;bottom:60px;left:16px;right:auto;z-index:4;padding:8px 10px;background:rgba(8,10,18,0.6);border:1px solid var(--line);border-radius:6px;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);backdrop-filter:blur(8px);display:flex;align-items:center;gap:8px;">
       <div id="dyn-scale-line" style="height:2px;background:var(--ink-2);width:80px;flex-shrink:0;"></div>
       <span id="dyn-scale-label">1 AU</span>
     </div>
@@ -741,7 +788,7 @@
     ">
       DRAG · orbit<br>
       SHIFT ⇧ + DRAG · pan<br>
-      SCROLL · zoom
+      SCROLL · zoom to cursor
     </div>
     <!-- bottom-center: the right corner is covered by the dossier panel
          (open exactly when this shows) and the legend owns the bottom-left -->
@@ -770,7 +817,7 @@
       <div class="fh-rule"></div>
       <div class="fh-name" id="fh-name">—</div>
       <div class="fh-desig" id="fh-desig">—</div>
-      <div class="fh-rule"></div>
+      <div class="fh-rule fh-kv-rule"></div>
       <div class="fh-kv"><span class="k">VELOCITY</span><span class="v" id="fh-vel">—</span></div>
       <div class="fh-kv"><span class="k" id="fh-sun-k">DIST SUN</span><span class="v" id="fh-sun">—</span></div>
       <div class="fh-kv"><span class="k" id="fh-earth-k">DIST EARTH</span><span class="v" id="fh-earth">—</span></div>
@@ -793,12 +840,35 @@
           </section>
         </section>
       </section>
+      <!-- Saturn's rings (public/js/ringdive.js) -->
+      <section class="fh-mag" id="fh-ring" hidden>
+        <section class="fh-rule"></section>
+        <button class="fh-toggle" id="fh-ring-btn" type="button"><span class="kbd-esc">R</span>INTO THE RINGS<span class="fh-sw" id="fh-ring-sw">GO</span></button>
+        <section class="fh-chips" id="fh-ring-chips"></section>
+        <section class="fh-mag-info" id="fh-ring-info" hidden>
+          <section id="fh-ring-rows"></section>
+          <p class="fh-note">Opacity measured by Cassini (UVIS, 2008), km by km. Sizes and numbers follow its occultations: grains of millimeters to blocks of ~10 m, over 95% water ice.</p>
+        </section>
+      </section>
       <div class="fh-rule"></div>
       <div class="fh-exit" id="fh-exit"><span class="kbd-esc">ESC</span>EXIT FOCUS</div>
     </div>
 
     <!-- Circular exit button — shown only while .canvas-area has .focus-active -->
     <button id="focus-exit-btn" aria-label="Exit focus" title="Exit focus">✕</button>
+
+    <!-- Select area: box part of the cloud, list what is inside (public/js/areapick.js) -->
+    <button id="area-btn" type="button" title="Drag a box to zoom into it and list its asteroids (Z)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
+      <span>SELECT AREA</span><span class="kbd">Z</span>
+    </button>
+    <section id="area-box"></section>
+    <p id="area-hint" hidden>Drag a box over the asteroids you want</p>
+    <section id="area-panel" aria-label="Asteroids in the selected area" hidden>
+      <header><span id="area-count"></span><button id="area-close" type="button" aria-label="Clear selection">✕</button></header>
+      <section id="area-list"></section>
+      <p id="area-foot"></p>
+    </section>
 
     <!-- Pilot mode: entry button, HUD, key legend, exit (see "Pilot mode" in the script) -->
     <button id="pilot-btn" type="button" title="Fly a ship through the system (P)">
@@ -1096,8 +1166,12 @@
      back the DE421 N-body trajectories of the tracked objects. -->
 <script src="<%= asset('/js/vendor/astronomy.browser.min.js') %>"></script>
 <script src="<%= asset('/js/trajectory.js') %>"></script>
+<script src="<%= asset('/js/saturnrings.js') %>"></script>
 <script src="<%= asset('/js/renderer3d.js') %>"></script>
 <script src="<%= asset('/js/magphysics.js') %>"></script>
+<script src="<%= asset('/js/ringphysics.js') %>"></script>
+<script src="<%= asset('/js/ringdive.js') %>"></script>
+<script src="<%= asset('/js/areapick.js') %>"></script>
 
 <script>
 // ─── Load screen controller ──────────────────────────────────────────────────
@@ -2303,6 +2377,9 @@ function tick(now) {
     if (Math.abs(_camVPhi) < 1e-5) _camVPhi = 0;
   }
 
+  areaTick(dt);
+  _rdHorizon(dt);
+
   // ── Focus mode: cinematic dolly + follow, all on the main camera ──
   if (state.focusTarget) {
     const tg = state.focusTarget;
@@ -2324,13 +2401,15 @@ function tick(now) {
 
     if (_exitAnim) {
       // Exit: glide back to the camera saved on entry (~1.0 s, same curve)
-      _exitAnim.t = Math.min(1, _exitAnim.t + dt / 1.0);
+      _exitAnim.t = Math.min(1, _exitAnim.t + dt / (_exitAnim.deep ? 2.6 : 1.0));
       const e2 = _easeInOutCubic(_exitAnim.t);
       const A = _exitAnim.from, B = state._camBeforeFocus;
-      state.cam.tx = A.tx + (B.tx - A.tx) * e2;
-      state.cam.ty = A.ty + (B.ty - A.ty) * e2;
-      state.cam.tz = A.tz + (B.tz - A.tz) * e2;
       state.cam.dist = Math.exp(Math.log(A.dist) + (Math.log(B.dist) - Math.log(A.dist)) * e2);
+      // From inside the rings the target must not outrun the dolly
+      const eT = _exitAnim.deep ? (state.cam.dist - A.dist) / (B.dist - A.dist || 1) : e2;
+      state.cam.tx = A.tx + (B.tx - A.tx) * eT;
+      state.cam.ty = A.ty + (B.ty - A.ty) * eT;
+      state.cam.tz = A.tz + (B.tz - A.tz) * eT;
       state.cam.theta = A.theta + (B.theta - A.theta) * e2;
       state.cam.phi = A.phi + (B.phi - A.phi) * e2;
       if (_exitAnim.t >= 1) _finishExitFocus();
@@ -2366,7 +2445,8 @@ function tick(now) {
     } else {
       // Follow: target glued to the moving object; the user orbits/dollies
       // around it freely (dolly floor = just above the surface)
-      state.cam.tx = tp.x; state.cam.ty = tp.y; state.cam.tz = tp.z || 0;
+      const ro = _rdActive() ? _rdTick(dt) : null;     // Saturn: the target may sit on the rings
+      state.cam.tx = tp.x + (ro ? ro[0] : 0); state.cam.ty = tp.y + (ro ? ro[1] : 0); state.cam.tz = (tp.z || 0) + (ro ? ro[2] : 0);
       // Magnetic field toggled: glide to (or back from) the distance that
       // frames it, in log space like every other dolly here
       if (_magDolly) {
@@ -2379,7 +2459,7 @@ function tick(now) {
         }
         if (_magDolly.t >= 1) _magDolly = null;
       }
-      state.cam.dist = Math.max(_focusMinDist, state.cam.dist);
+      if (!_rd.on) state.cam.dist = Math.max(_focusMinDist, state.cam.dist);
       // Auto-rotate (Eyes signature): slow orbit after 5 s without input
       if (now - _lastInteractT > 5000) state.cam.theta += 0.0006;
       updateFocusHud(tp, t);
@@ -2412,8 +2492,11 @@ function tick(now) {
   // camera state on its own)
   _frame.cam.tx = state.cam.tx; _frame.cam.ty = state.cam.ty; _frame.cam.tz = state.cam.tz;
   _frame.cam.dist = state.cam.dist; _frame.cam.theta = state.cam.theta; _frame.cam.phi = state.cam.phi;
+  _rdFrame(dt, t);
 
   _renderer.render(state, _frame);
+  areaLabels(_renderer.octx);
+  _rdHud(now);
   updateScaleBar();
   updateClock();
   requestAnimationFrame(tick);
@@ -2951,6 +3034,7 @@ function _refreshMagHud() {
   }
 }
 function setMagField(on) {
+  if (on && _rd.on) _rdOff();                  // the field is framed around the whole planet
   state.showMag = !!on;
   var key = _magKey(state.focusTarget), def = _magDef(state.focusTarget);
   _magDolly = null;
@@ -2997,7 +3081,9 @@ function _refreshReprNotice() {
   if (!el) return;
   var txt = null;
   var tg = state.focusTarget;
-  if (tg && (tg.type === 'neo' || tg.type === 'mpc')) {
+  if (tg && _rd.on && _frame.ring && _frame.ring.close) {
+    txt = '⚠ BLOCK SHAPES ARE MODELLED · NEVER SEEN UP CLOSE';
+  } else if (tg && (tg.type === 'neo' || tg.type === 'mpc')) {
     txt = _promoModelText || '⚠ ARTISTIC REPRESENTATION · ACTUAL SHAPE UNKNOWN';
   } else if (_promotedAst) {
     txt = _promoModelText || '⚠ ARTISTIC REPRESENTATION';
@@ -3189,6 +3275,7 @@ function _cometViewOrient(pos) {
 // by enterFocus (map → focus) and _switchFocus (focus → focus).
 function _applyFocusTarget(target) {
   var radiusAU = 0, focusKind = null;
+  _rdOff(); _rd.last = 0;                      // hopping bodies: angles back on the ecliptic
   if (target.type === 'planet') {
     var p = PLANETS[target.idx];
     target.a = p.a; target.name = p.name;
@@ -3353,7 +3440,9 @@ function exitFocus() {
   if (!state.focusMode) return;
   state.focusMode = false;
   _focusFollow = false;                        // follow off at animation start
-  _exitAnim = { from: Object.assign({}, state.cam), t: 0 };
+  var deep = _rd.on;
+  _rdOff();                                    // angles back on the ecliptic; the camera stays put
+  _exitAnim = { from: Object.assign({}, state.cam), t: 0, deep: deep };
   _magDolly = null;
   document.getElementById('focus-hud').classList.remove('show');
 }
@@ -3372,6 +3461,7 @@ function _finishExitFocus() {                  // called by tick() once the glid
 // where the wheel put it and the map takes over from there.
 function exitFocusSilent() {
   if (!state.focusTarget) return;
+  _rdOff();
   state.focusMode = false;
   state.focusTarget = null;
   state.focusLerp = 0;
@@ -3385,7 +3475,7 @@ function exitFocusSilent() {
   _container.classList.remove('focus-active');
 }
 
-document.getElementById('fh-exit').addEventListener('click', exitFocus);
+document.getElementById('fh-exit').addEventListener('click', function () { if (!_rdBack()) exitFocus(); });
 document.getElementById('fh-mag-btn').addEventListener('click', function () { setMagField(!state.showMag); });
 document.getElementById('focus-exit-btn').addEventListener('click', exitFocus);
 document.getElementById('focus-btn').addEventListener('click', function (e) {
@@ -3952,6 +4042,12 @@ cv.addEventListener('mousedown', e => {
     return;
   }
   if (e.button !== 0 && e.button !== 2) return;
+  if (_area.arm && e.button === 0) {
+    const ra = cv.getBoundingClientRect();
+    _panSX = -1e4; areaDown(e.clientX - ra.left, e.clientY - ra.top);     // the click that follows is not a selection
+    return;
+  }
+  _areaFly = null;
   // Arm only — the drag activates in mousemove after a 4px threshold, so
   // clicks (and double-clicks) never nudge the camera.
   _dragArmed = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
@@ -3962,6 +4058,11 @@ cv.addEventListener('mousedown', e => {
   _lastInteractT = performance.now();
 });
 
+window.addEventListener('mousemove', e => {        // the box may be dragged past the canvas edge
+  if (!_area.drag) return;
+  const ra = cv.getBoundingClientRect(); areaMove(e.clientX - ra.left, e.clientY - ra.top);
+});
+window.addEventListener('mouseup', () => { if (_area.drag) areaUp(); });
 cv.addEventListener('mouseup', () => {
   _pilotDrag = null;
   _dragArmed = null;
@@ -3980,6 +4081,7 @@ function _handleDoubleActivate(mx, my) {
     // A double-click that lands on any object is a focus switch (the single
     // click already handled it) — never an exit
     if (_focusHitTest(mx, my)) return;
+    if (_rd.on) return;                          // inside the rings: ESC or the wheel leave, not a stray tap
     // Exit when the double-click lands on empty space (off the focused body)
     const tp = _focusTargetPos(state.simTime);
     const s = ws(tp.x, tp.y, tp.z);
@@ -4021,6 +4123,7 @@ cv.addEventListener('mousemove',e=>{
   if (_pilot.active) { _pilotMouseMove(e); return; }
   const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
   _mouseX = x; _mouseY = y;          // wheel handler zooms toward this point
+  if (_area.arm) return;             // drawing a box: no hover, no orbit
   // e.buttons is the LIVE button state: when the button was released outside
   // the canvas our mouseup never fired, so any armed/active drag is stale —
   // end it here instead of dragging with no button pressed.
@@ -4040,6 +4143,7 @@ cv.addEventListener('mousemove',e=>{
     // followed object because the target is glued to it
     const dx = e.clientX - _panLX, dy = e.clientY - _panLY;
     if (_dragMode === 'orbit') {
+      _rd.hold = null;
       if (_magDolly) _magDolly.dTh = null;      // the user's orbit beats the side-view swing
       state.cam.theta -= dx * 0.005;
       state.cam.phi = Math.min(1.48, Math.max(-1.48, state.cam.phi + dy * 0.005));
@@ -4177,6 +4281,7 @@ cv.addEventListener('mousemove',e=>{
 
 cv.addEventListener('mouseleave',()=>{
   if (_pilot.active) return;                  // a steering drag may leave and re-enter the canvas
+  if (_area.arm) return;
   _dragMode=null; _dragArmed=null;
   state.hoverId=null; state.hoverPlanet=null; state.hoverMoon=null;
   state.hoverDwarf=null; state.hoverComet=null;
@@ -4197,7 +4302,7 @@ cv.addEventListener('click',e=>{
        && Math.hypot(e.clientX-_panSX,e.clientY-_panSY)<4){
       const rc=cv.getBoundingClientRect();
       const hit=_focusHitTest(e.clientX-rc.left,e.clientY-rc.top);
-      if(hit && !_sameFocusTarget(hit,state.focusTarget)) _switchFocus(hit);
+      if(hit && !_sameFocusTarget(hit,state.focusTarget) && !(_frame.ring && _frame.ring.close && hit.type!=='moon')) _switchFocus(hit);
     }
     return;
   }
@@ -4219,29 +4324,21 @@ cv.addEventListener('wheel',e=>{
     return;
   }
   // Exponential dolly — continuous zoom from the full system to a surface
-  const factor = e.deltaY > 0 ? 1.10 : 0.90;
+  const rw = cv.getBoundingClientRect();
+  _mouseX = e.clientX - rw.left; _mouseY = e.clientY - rw.top;
+  const factor = e.deltaY > 0 ? 1 / 0.88 : 0.88;
   _magDolly = null;                            // the user takes over the dolly
   if (state.focusTarget && !_focusFollow && !_exitAnim) {
     // Mid-entry glide: retarget the dolly endpoint so the wheel never fights
     // the animation
     _focusDistTarget = Math.max(_focusMinDist, Math.min(CAM_MAX_DIST, _focusDistTarget * factor));
   } else {
-    // Zoom-to-cursor: nudge the target toward the point under the mouse so
-    // the dolly heads for the cursor, not the Sun. Skipped while focused —
-    // tick() glues the target to the followed object.
-    if (!state.focusTarget) {
-      const wpp = 2 * state.cam.dist * Math.tan(FOV_RAD / 2) / H;
-      const cx = (_mouseX / W - 0.5) * 2, cy = (_mouseY / H - 0.5) * 2;
-      const me = _renderer.camera.matrixWorld.elements;  // col 0 = right, col 1 = up
-      const frac = e.deltaY > 0 ? -0.15 : 0.15;  // 15% of the dolly goes to the target
-      const k = wpp * H * frac;
-      state.cam.tx += (me[0] * cx - me[4] * cy) * k;
-      state.cam.ty += (me[1] * cx - me[5] * cy) * k;
-      state.cam.tz += (me[2] * cx - me[6] * cy) * k;
-    }
-    // Dolly floor is dynamic in focus follow (just above the surface)
-    const minD = _focusFollow ? _focusMinDist : 0.0005;
-    state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * factor));
+    if (_rdActive() && _focusFollow && !_exitAnim) _rdZoom(factor, _mouseX, _mouseY);   // Saturn: may dive into the rings
+    else if (state.focusTarget) {
+      // Dolly floor is dynamic in focus follow (just above the surface)
+      const minD = _focusFollow ? _focusMinDist : 0.0005;
+      state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * factor));
+    } else mapZoom(factor, _mouseX, _mouseY);      // whatever is under the cursor stays there
     // Zooming far out of a focused object (4× the dolly target) leaves focus
     // silently — no return glide, the camera keeps this exact distance
     if (state.focusMode && _focusFollow && !_exitAnim &&
@@ -4254,7 +4351,11 @@ cv.addEventListener('wheel',e=>{
 document.addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;
   if(_pilotKeyDown(e))return;
-  if(e.key==='Escape'&&state.focusMode){exitFocus();return;}
+  if(e.key==='Escape'&&_area.arm){areaArm(false);return;}
+  if((e.key==='z'||e.key==='Z')&&!e.ctrlKey&&!e.metaKey&&!state.focusTarget){areaArm(!_area.arm);return;}
+  if(e.key==='Escape'&&!state.focusMode&&_area.list){areaClear();return;}
+  if(e.key==='Escape'&&state.focusMode){if(!_rdBack())exitFocus();return;}
+  if((e.key==='r'||e.key==='R')&&state.focusMode&&_rdActive()){if(!_rdBack())_rdGo('A');return;}
   if((e.key==='m'||e.key==='M')&&state.focusMode&&_magKey(state.focusTarget)){setMagField(!state.showMag);return;}
   if((e.key==='f'||e.key==='F')&&!state.focusTarget){
     if(state.hoverId){const idx=NEOS.findIndex(n=>n.id===state.hoverId);if(idx>=0)enterFocus({type:'neo',idx});}
@@ -4426,7 +4527,8 @@ function _mobileTap(x, y) {
     // as the desktop click
     if (state.focusMode && !_exitAnim) {
       var hitF = _focusHitTest(x, y);
-      if (hitF && !_sameFocusTarget(hitF, state.focusTarget)) _switchFocus(hitF);
+      if (hitF && !_sameFocusTarget(hitF, state.focusTarget) &&
+          !(_frame.ring && _frame.ring.close && hitF.type !== 'moon')) _switchFocus(hitF);
     }
     return;
   }
@@ -4573,7 +4675,12 @@ function _mobileTap(x, y) {
       touchOrbit = null;
       tapStart = null;
       e.preventDefault();
+    } else if (e.touches.length === 1 && _area.arm) {
+      var rs = cv.getBoundingClientRect();
+      areaDown(e.touches[0].clientX - rs.left, e.touches[0].clientY - rs.top);
+      touchOrbit = null; tapStart = null; e.preventDefault();
     } else if (e.touches.length === 1) {
+      _areaFly = null;
       touchOrbit = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       tapStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       pinchDist = null;
@@ -4583,6 +4690,11 @@ function _mobileTap(x, y) {
   cv.addEventListener('touchmove', function (e) {
     e.preventDefault();
     _lastInteractT = performance.now();
+    if (_area.drag) {
+      var rm = cv.getBoundingClientRect();
+      areaMove(e.touches[0].clientX - rm.left, e.touches[0].clientY - rm.top);
+      return;
+    }
     if (e.touches.length === 2 && pinchDist !== null) {
       // Pinch = exponential dolly
       var d = Math.hypot(
@@ -4594,8 +4706,15 @@ function _mobileTap(x, y) {
         if (state.focusTarget && !_focusFollow && !_exitAnim) {
           _focusDistTarget = Math.max(_focusMinDist, Math.min(CAM_MAX_DIST, _focusDistTarget * ratio));
         } else {
-          var minD = _focusFollow ? _focusMinDist : 0.0005;
-          state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * ratio));
+          // Pinch about the point between the fingers, like the wheel about the cursor
+          var rp = cv.getBoundingClientRect();
+          var pmx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rp.left;
+          var pmy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rp.top;
+          if (_rdActive() && _focusFollow && !_exitAnim) _rdZoom(ratio, pmx, pmy);
+          else if (state.focusTarget) {
+            var minD = _focusFollow ? _focusMinDist : 0.0005;
+            state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * ratio));
+          } else mapZoom(ratio, pmx, pmy);
         }
         pinchDist = d;
       }
@@ -4608,6 +4727,7 @@ function _mobileTap(x, y) {
       var dx = e.touches[0].clientX - touchOrbit.x;
       var dy = e.touches[0].clientY - touchOrbit.y;
       if (_magDolly) _magDolly.dTh = null;
+      _rd.hold = null;
       state.cam.theta -= dx * 0.005;
       state.cam.phi = Math.min(1.48, Math.max(-1.48, state.cam.phi + dy * 0.005));
       _camVTheta = -dx * 0.005; _camVPhi = dy * 0.005;
@@ -4616,6 +4736,7 @@ function _mobileTap(x, y) {
   }, { passive: false });
 
   cv.addEventListener('touchend', function (e) {
+    if (_area.drag) { areaUp(); e.preventDefault(); return; }
     // ── Tap / double-tap detection ──
     // A tap = single finger lifted after ≤10px of travel. Two taps within
     // 300 ms and ~30px of each other = double-tap → same as dblclick.

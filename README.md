@@ -240,6 +240,7 @@ src/physics/          ← PURE module — zero DOM, zero canvas, zero fetch
   uncertainty.js      Monte Carlo covariance propagation (N=256)
   ephemeris.js        J2000 planet positions vs time (all 8 planets)
   secular.js          Laplace-Lagrange secular perturbation rates (Jupiter + Saturn)
+  rings.js            Saturn's rings: optical depth profile, shear, size laws, wakes
   derive.js           orbital derived quantities — MOID, Tisserand, diameter, impact energy
   promote.js          on-demand RK4 N-body promotion + Monte Carlo close-approach (N=64)
 
@@ -255,6 +256,8 @@ src/data/
 
 scripts/
   benchmark.js        50-year accuracy table (node scripts/benchmark.js)
+  buildRingProfile.js Cassini UVIS profile (NASA PDS) → public/data/saturn-rings.bin
+  buildRingBoulders.js ring block shapes and textures (procedural)
 
 tests/
   physics.test.js     19 unit tests (node --test)
@@ -315,6 +318,15 @@ Server starts at `http://localhost:3000`.
 - Comet activity from the water-sublimation curve and each comet's production rate
 - Dossier: real approach tables, precise MOID, impact energy at the real impact speed, sizes from JPL SBDB, hazard class from Sentry and the PHA rule
 - Honest uncertainty band (MPC U parameter) and texts that match the code
+
+### Unreleased: into Saturn's rings, and one asteroid out of 41,812
+- Saturn's rings drawn from Cassini data: the optical depth measured by UVIS (Beta Centauri occultation, 2008, PDS volume COUVIS_8001), one sample per km from the C ring to the F ring, 66,304 in all. The old ring image had the Encke gap about 3,300 km too close to the planet, which left the moon Pan outside the A ring instead of in its gap
+- Reflected and transmitted light follow from that optical depth (single scattering): lit and unlit faces, the globe's shadow on the rings, the rings' shadow on the globe, the globe seen through the C ring
+- Zoom continuously from the whole planet to 3 m from the ice. Particle sizes and numbers follow the size laws from the Cassini and Voyager occultations (Miller et al. 2023), the local optical depth decides how many there are, and they drift with the real Keplerian shear. Self-gravity wakes have the Toomre spacing (~50 m) and trailing angle Cassini measured. Press R, or point at the rings and scroll
+- What is not data: the shape of each block (no camera has resolved a ring particle), collisions between them, and the exact position of any single one
+- Zoom to cursor is exact: the point under the cursor stays there. Before, it slid 217 px in five wheel steps
+- Select area (Z): drag a box over the cloud, the camera flies there, and every asteroid inside is highlighted, named and listed. Click one to focus it. Suggested by Millennium Twain
+- `tests/rings.test.js`: ring edges against the PDS table, periods against Pan, Daphnis and Atlas, size laws against the optical depth, and the zoom anchor
 
 ### Unreleased: physics-first magnetic fields
 - Magnetic field view rebuilt on a computed field: published internal models (IGRF-14, JRM33, Cassini 11, AH5, O8, Anderson 2012, Kivelson 2002), Jupiter's Con2020 magnetodisc and Saturn's ring current, a tail current set by pressure balance, and magnetopause currents solved numerically (B·n = 0)

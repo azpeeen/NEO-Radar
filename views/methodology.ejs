@@ -501,7 +501,8 @@
     <a href="#pipeline"><span class="num">06</span>Data pipeline</a>
     <a href="#arch"><span class="num">07</span>Architecture</a>
     <a href="#magnetic"><span class="num">08</span>Magnetic fields</a>
-    <a href="#limits"><span class="num">09</span>Known limitations</a>
+    <a href="#rings"><span class="num">09</span>Saturn's rings</a>
+    <a href="#limits"><span class="num">10</span>Known limitations</a>
   </nav>
 
   <!-- ARTICLE -->
@@ -961,9 +962,54 @@ work: Web Worker, ~0.1 to 0.3 s per solution, re-solved as the field turns</pre>
       </p>
     </section>
 
-    <!-- 09 -->
+    <section class="chapter" id="rings">
+      <div class="num">09 · Saturn's rings</div>
+      <h2>From the whole planet to three meters from the ice.</h2>
+      <p>
+        The rings are drawn from a measurement. In 2008 Cassini watched the star Beta
+        Centauri pass behind them and counted the photons that got through. That gives
+        the optical depth τ at every kilometer from the C ring to the F ring, 66,304
+        samples (UVIS, NASA PDS volume COUVIS_8001). Every gap and ringlet is where the
+        spacecraft found it. Values above 5.5 are cut: past that the B ring let no
+        measurable light through.
+      </p>
+      <p>
+        Brightness follows from τ by single scattering, with μ₀ and μ the sines of the
+        elevation of the Sun and of the viewer:
+      </p>
+      <div class="codeblock">
+        <div class="head"><span>src/renderer/saturnRings.js</span><span>single scattering</span></div>
+        <pre>
+lit face     I ∝ μ₀/(μ₀+μ) · (1 − e<sup>−τ(1/μ+1/μ₀)</sup>)
+unlit face   I ∝ μ₀/(μ−μ₀) · (e<sup>−τ/μ</sup> − e<sup>−τ/μ₀</sup>)</pre>
+      </div>
+      <p>
+        So the dense B ring goes dark from the unlit side while the thinner A ring
+        still glows, and the globe shows through the C ring. The globe's shadow on the
+        rings and the rings' shadow on the globe use the same numbers.
+      </p>
+      <p>
+        Up close the surface breaks into particles. Their radii follow
+        n(a) ∝ a<sup>−q</sup>, with q and the limits per ring from the occultation
+        studies compiled by Miller et al. (2023): millimeters to about ten meters,
+        over 95 % water ice. The count per square meter is fixed by the local τ.
+        Neighbors drift past each other at the real Keplerian shear, and in the A and
+        B rings they gather into self-gravity wakes with the Toomre wavelength
+        4π²Gσ/Ω² (about 50 m) and the trailing angle Hedman et al. (2007) measured.
+      </p>
+      <p>
+        What it is not: no camera has ever resolved a single ring particle, so the
+        shape of each block is a model (loose lumps of ice), and so is where each one
+        sits. Collisions are not simulated. Exposure adapts to how low the Sun stands
+        over the rings, as a photographer would. The profile is one cut at one
+        longitude, so features that move, like the outer edge of the B ring, are
+        frozen where they were that day.
+      </p>
+    </section>
+
+    <!-- 10 -->
     <section class="chapter limits" id="limits">
-      <div class="num">09 · Known limitations</div>
+      <div class="num">10 · Known limitations</div>
       <h2>What NEO Radar does not yet model.</h2>
       <p>
         Honesty about scope is the only way to earn trust about accuracy.
