@@ -17,11 +17,11 @@ var RD_IN = 74491, RD_OUT = 136770;         // main rings, km
 var RD_MIN = 3e-3;                          // closest approach to the target, km (3 m)
 var RD_RATE_MAX = 300;                      // fastest ring clock shown (× real time)
 var RD_SPOTS = [
-  { key: 'C',  label: 'C RING',    r: 88530,  yaw: 28 },
-  { key: 'B',  label: 'B RING',    r: 95700,  yaw: 28 },
-  { key: 'CD', label: 'CASSINI',   r: 120700, yaw: 28 },
-  { key: 'A',  label: 'A RING',    r: 128300, yaw: 28 },
-  { key: 'E',  label: 'ENCKE GAP', r: 133422.93, yaw: 82 },
+  { key: 'C',  label: 'C ring',    r: 88530,  yaw: 28 },
+  { key: 'B',  label: 'B ring',    r: 95700,  yaw: 28 },
+  { key: 'CD', label: 'Cassini gap',   r: 120700, yaw: 28 },
+  { key: 'A',  label: 'A ring',    r: 128300, yaw: 28 },
+  { key: 'E',  label: 'Encke gap', r: 133422.93, yaw: 82 },
 ];
 
 var _rd = {
@@ -314,26 +314,24 @@ function _rdHud(now) {
   if (info.hidden === deep) {
     info.hidden = !deep;
     _container.classList.toggle('ring-deep', deep);
-    document.getElementById('fh-ring-sw').textContent = deep ? 'BACK' : 'GO';
-    document.getElementById('fh-exit').lastChild.nodeValue = deep ? 'BACK TO SATURN' : 'EXIT FOCUS';
+    document.getElementById('fh-ring-sw').textContent = deep ? 'Back up' : 'Fly into the rings';
+    hudBack(deep ? 'Back to Saturn' : '');
     document.getElementById('fh-ring-btn').classList.toggle('on', deep);
-    var kv = document.querySelectorAll('#focus-hud > .fh-kv, #focus-hud > .fh-kv-rule');
-    for (var i = 0; i < kv.length; i++) kv[i].hidden = deep;
     _refreshReprNotice();
   }
   if (!deep || now - _rd.hudT < 120) return;
   _rd.hudT = now;
-  var rT = Math.hypot(_rd.x, _rd.y), prof = _renderer._rings.profile, name = RingPhysics.featureAt(rT) || 'BETWEEN RINGS';
+  var rT = Math.hypot(_rd.x, _rd.y), prof = _renderer._rings.profile, name = RingPhysics.featureAt(rT) || 'Between rings';
   var S = _rdSunBody(state.simTime), lit = S[2] * R.h > 0, tau = RingPhysics.tauMean(prof, rT, 1);
   var dark = _renderer._rings.near && _renderer._rings.N.uLocalSun.value < 0.5;
   document.getElementById('fh-ring-rows').innerHTML =
-    _magRow('OVER', name) +
-    _magRow('FROM CENTER', Math.round(rT).toLocaleString('en-US') + ' km') +
-    _magRow('ALTITUDE', _rdKm(Math.abs(R.h))) +
-    _magRow('OPTICAL DEPTH', tau < 0.012 ? '~0' : tau > 5.2 ? '&gt; 5' : tau.toFixed(2)) +
-    _magRow('ORBITING AT', RingPhysics.speedKms(rT).toFixed(1) + ' km/s') +
-    _magRow('SUNLIGHT', dark ? 'SATURN&rsquo;S SHADOW' : lit ? 'LIT FACE' : 'UNLIT FACE') +
-    _magRow('RING CLOCK', '×' + (_rd.clock < 10 ? _rd.clock.toFixed(0) : Math.round(_rd.clock)));
+    _magRow('Over', name.charAt(0) + name.slice(1).toLowerCase().replace(/\ba ring/, 'A ring')) +
+    _magRow('From the center', Math.round(rT).toLocaleString('en-US') + ' km') +
+    _magRow('Altitude', _rdKm(Math.abs(R.h))) +
+    _magRow('Optical depth', tau < 0.012 ? '~0' : tau > 5.2 ? '&gt; 5' : tau.toFixed(2)) +
+    _magRow('Orbiting at', RingPhysics.speedKms(rT).toFixed(1) + ' km/s') +
+    _magRow('Sunlight', dark ? 'in the shadow of Saturn' : lit ? 'lit side' : 'dark side') +
+    _magRow('Clock of the ring', '×' + (_rd.clock < 10 ? _rd.clock.toFixed(0) : Math.round(_rd.clock)));
 }
 
 document.addEventListener('DOMContentLoaded', function () {

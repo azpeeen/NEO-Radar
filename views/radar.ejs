@@ -1,1312 +1,20 @@
 <%- include('partials/head', { title: 'NEO Radar — Orbital Visualizer' }) %>
 
-<style>
-  html, body { height: 100%; overflow: hidden; }
-  body { background: #050508; }
-  .radar-shell { display: grid; grid-template-rows: 60px 1fr; grid-template-columns: 1fr 400px; grid-template-areas: "topbar topbar" "canvas sidebar"; height: 100vh; width: 100vw; }
-  .topbar { grid-area: topbar; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid var(--line); background: rgba(5,5,8,0.85); backdrop-filter: blur(10px); z-index: 5; }
-  .topbar .left { display: flex; align-items: center; gap: 28px; }
-  .topbar .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
-  .topbar .brand .mark { width: 24px; height: 24px; }
-  .topbar .brand .name { font-family: var(--font-display); font-weight: 500; font-size: 15px; letter-spacing: -0.01em; }
-  .topbar .links { display: flex; gap: 20px; }
-  .topbar .links a { font-size: 12.5px; color: var(--ink-3); text-decoration: none; transition: color 160ms; }
-  .topbar .links a:hover { color: var(--ink); }
-  .topbar .links a.active { color: var(--ink); }
-  .sim-clock { display: flex; align-items: center; gap: 14px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,0.02); }
-  .sim-clock .lbl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-4); }
-  .sim-clock .val { font-family: var(--font-mono); font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .topbar .right { display: flex; align-items: center; gap: 16px; }
-  .canvas-area { grid-area: canvas; position: relative; overflow: hidden; background: radial-gradient(1200px 800px at 40% 40%, rgba(26,108,246,0.06), transparent 60%), #050508; }
-  .canvas-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  .canvas-overlay { position: absolute; pointer-events: none; z-index: 4; }
-  .corner-overlay { padding: 14px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-4); }
-  .corner-overlay .v { color: var(--ink-2); }
-  .legend { position: absolute; bottom: 16px; left: 16px; z-index: 4; display: flex; gap: 14px; padding: 10px 14px; background: rgba(8,10,18,0.6); border: 1px solid var(--line); border-radius: 8px; backdrop-filter: blur(8px); }
-  .legend .item { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
-  .legend .dot { width: 8px; height: 8px; border-radius: 50%; }
-  .scale-bar { position: absolute; bottom: 16px; right: 16px; z-index: 4; padding: 8px 12px; background: rgba(8,10,18,0.6); border: 1px solid var(--line); border-radius: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); backdrop-filter: blur(8px); }
-  .scale-bar .bar { display: inline-block; width: 80px; height: 2px; background: linear-gradient(90deg, transparent, var(--ink-2), transparent); vertical-align: middle; margin: 0 8px; }
-  .obj-tooltip { position: absolute; z-index: 6; pointer-events: none; padding: 10px 12px; background: rgba(8,10,18,0.92); border: 1px solid var(--line-strong); border-radius: 8px; backdrop-filter: blur(10px); font-size: 12px; min-width: 180px; transform: translate(12px, 12px); opacity: 0; transition: opacity 120ms; }
-  .obj-tooltip.show { opacity: 1; }
-  .obj-tooltip .name { font-family: var(--font-display); font-weight: 500; font-size: 14px; margin-bottom: 2px; }
-  .obj-tooltip .desig { font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); margin-bottom: 8px; }
-  .obj-tooltip .kv { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; margin: 2px 0; }
-  .obj-tooltip .kv .k { color: var(--ink-3); } .obj-tooltip .kv .v { color: var(--ink); }
-  .sidebar { grid-area: sidebar; border-left: 1px solid var(--line); background: rgba(8,9,16,0.7); backdrop-filter: blur(10px); overflow-y: auto; z-index: 5; }
-  .sidebar::-webkit-scrollbar { width: 6px; } .sidebar::-webkit-scrollbar-track { background: transparent; } .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 3px; }
-  .sb-section { padding: 20px; border-bottom: 1px solid var(--line); }
-  .sb-h { display: flex; align-items: center; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-4); margin-bottom: 14px; }
-  .search { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,255,255,0.02); }
-  .search input { flex: 1; background: none; border: none; outline: none; color: var(--ink); font-family: var(--font-body); font-size: 13px; }
-  .search input::placeholder { color: var(--ink-4); }
-  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); cursor: pointer; transition: all 160ms; }
-  .chip:hover { color: var(--ink); border-color: var(--line-strong); }
-  .chip.active { color: var(--ink); border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.04); }
-  .neo-list { display: flex; flex-direction: column; gap: 4px; }
-  .neo-item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: all 140ms; }
-  .neo-item:hover { background: rgba(255,255,255,0.025); border-color: var(--line); }
-  .neo-item.selected { background: rgba(26,108,246,0.08); border-color: rgba(26,108,246,0.4); }
-  .neo-item .name { font-family: var(--font-display); font-weight: 500; font-size: 14px; letter-spacing: -0.01em; }
-  .neo-item .desig { grid-column: 1; font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); }
-  .neo-item .ld { grid-row: 1 / 3; grid-column: 2; align-self: center; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .neo-item .ld small { display: block; color: var(--ink-4); font-size: 9px; letter-spacing: 0.1em; margin-top: 1px; }
-  .neo-item .risk-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 8px; }
-  .neo-item.r-safe    .risk-dot { background: var(--green); }
-  .neo-item.r-monitor .risk-dot { background: #6fb4ff; }
-  .neo-item.r-caution .risk-dot { background: var(--yellow); }
-  .neo-item.r-hazard  .risk-dot { background: var(--amber); box-shadow: 0 0 6px var(--amber-glow); }
-  .sel-card .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
-  .sel-card .title-row .name { font-family: var(--font-display); font-weight: 500; font-size: 22px; letter-spacing: -0.02em; line-height: 1.1; }
-  .sel-card .title-row .desig { font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); margin-top: 4px; letter-spacing: 0.06em; }
-  .sel-card .elements { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
-  .sel-card .elements .cell { padding: 10px 12px; background: rgba(8,10,18,0.6); }
-  .sel-card .elements .k { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-4); margin-bottom: 4px; }
-  .sel-card .elements .v { font-family: var(--font-mono); font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .sel-card .elements .v small { color: var(--ink-3); font-size: 10px; margin-left: 2px; }
-  .sel-card .approach { padding: 14px; border-radius: 8px; background: rgba(26,108,246,0.06); border: 1px solid rgba(26,108,246,0.2); margin-bottom: 14px; }
-  .sel-card .approach .top { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cobalt-soft); margin-bottom: 8px; }
-  .sel-card .approach .figure { font-family: var(--font-display); font-size: 34px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-  .sel-card .approach .figure small { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); font-weight: 400; margin-left: 4px; }
-  .sel-card .approach .sub { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); margin-top: 6px; }
-  .sel-card .actions { display: flex; gap: 8px; }
-  .sel-card .actions a { flex: 1; display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255,255,255,0.02); color: var(--ink-2); text-decoration: none; font-size: 12px; transition: all 160ms; }
-  .sel-card .actions a:hover { color: var(--ink); border-color: var(--line-strong); background: rgba(255,255,255,0.04); }
-  .control { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
-  .control:first-child { border-top: none; padding-top: 0; }
-  .control .label { display: flex; flex-direction: column; gap: 2px; }
-  .control .label .t { font-size: 13px; color: var(--ink); }
-  .control .label .d { font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); letter-spacing: 0.08em; }
-  .toggle { width: 36px; height: 20px; border-radius: 999px; background: rgba(255,255,255,0.08); position: relative; cursor: pointer; transition: background 200ms; border: 1px solid var(--line); }
-  .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink-3); transition: all 200ms; }
-  .toggle.on { background: var(--cobalt); border-color: var(--cobalt); }
-  .toggle.on::after { left: 18px; background: white; }
-  .slider-row { padding: 14px 0; border-top: 1px solid var(--line); }
-  .slider-row .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-  .slider-row .top .t { font-size: 13px; }
-  .slider-row .top .v { font-family: var(--font-mono); font-size: 11px; color: var(--cobalt-soft); font-variant-numeric: tabular-nums; }
-  .slider-row input[type=range] { width: 100%; -webkit-appearance: none; appearance: none; height: 4px; background: linear-gradient(90deg, var(--cobalt) 0%, var(--cobalt) var(--p, 50%), rgba(255,255,255,0.08) var(--p, 50%)); border-radius: 2px; outline: none; }
-  .slider-row input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: white; border: 2px solid var(--cobalt); cursor: pointer; box-shadow: 0 0 8px var(--cobalt-glow); }
-  .slider-row .ticks { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 9px; color: var(--ink-4); letter-spacing: 0.06em; margin-top: 6px; }
-  .playback { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(255,255,255,0.02); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
-  .playback button { background: transparent; border: 1px solid var(--line); color: var(--ink-2); width: 30px; height: 30px; border-radius: 6px; cursor: pointer; display: grid; place-items: center; transition: all 160ms; }
-  .playback button:hover { color: var(--ink); border-color: var(--line-strong); }
-  .playback .speed { flex: 1; text-align: right; font-family: var(--font-mono); font-size: 11px; color: var(--cobalt-soft); font-variant-numeric: tabular-nums; }
-  @keyframes pulse-live { 0%,100%{opacity:1;} 50%{opacity:0.2;} }
-  .btn-live { display:inline-flex; align-items:center; gap:7px; padding:7px 14px; border:1px solid var(--line); border-radius:8px; background:rgba(255,255,255,0.02); font-family:var(--font-mono); font-size:10px; letter-spacing:0.16em; text-transform:uppercase; color:var(--ink-3); cursor:pointer; transition:all 160ms; white-space:nowrap; flex-shrink:0; min-height:44px; min-width:44px; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
-  .btn-live:hover { color:var(--ink); border-color:var(--line-strong); background:rgba(255,255,255,0.04); }
-  .btn-live.is-live { color:var(--cobalt-soft); border-color:rgba(26,108,246,0.35); }
-  .btn-live .live-dot { width:6px; height:6px; border-radius:50%; background:var(--cobalt-soft); flex-shrink:0; }
-  .btn-live.is-live .live-dot { animation:pulse-live 1.4s ease-in-out infinite; }
-
-  /* Laptops: the source badge gives its place to the links */
-  .topbar .brand .name { white-space: nowrap; }
-  @media (max-width: 1500px) { .topbar .right .jpl-badge { display: none; } .topbar .links { gap: 16px; } .topbar .left { gap: 22px; } }
-
-  /* ── Tablet ────────────────────────────────────────────────── */
-  @media (max-width: 1100px) {
-    .radar-shell { grid-template-columns: 1fr; grid-template-rows: 60px 60vh 1fr; grid-template-areas: "topbar" "canvas" "sidebar"; }
-    .sidebar { border-left: none; border-top: 1px solid var(--line); }
-  }
-
-  /* ── Mobile: canvas full screen, sidebar = bottom sheet ────── */
-  @media (max-width: 767px) {
-    .radar-shell {
-      grid-template-columns: 1fr;
-      grid-template-rows: 44px auto;
-      grid-template-areas: "topbar" "canvas";
-      height: 100dvh;
-    }
-    /* Canvas owns everything between the 44px topbar and the 52px bottom bar.
-       When the sheet opens it shrinks to 45vh (same easing as the sheet). */
-    .canvas-area {
-      height: calc(100dvh - 44px - 52px - env(safe-area-inset-bottom, 0px));
-      transition: height 340ms cubic-bezier(0.32, 0.72, 0, 1);
-    }
-    .radar-shell:has(.sidebar.sheet-open) .canvas-area { height: 45vh; }
-    .topbar { height: 44px; padding: 0 12px; gap: 10px; }
-    .topbar .left { gap: 12px; }
-    .topbar .brand .name { font-size: 13px; }
-    .topbar .links { display: none; }
-    /* Topbar keeps only: logo + sim-clock + SIMULATE */
-    .topbar .right { display: none; }
-    .sim-clock { padding: 5px 8px; gap: 6px; flex-shrink: 1; min-width: 0; overflow: hidden; }
-    .sim-clock .lbl { display: none; }
-    .sim-clock .val { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .btn-live { padding: 4px 9px; min-height: 32px; min-width: 0; font-size: 9px; letter-spacing: 0.1em; }
-
-    /* Bottom sheet */
-    .sidebar {
-      position: fixed;
-      left: 0; right: 0; bottom: 0;
-      z-index: 20;
-      border-left: none;
-      border-top: 1px solid var(--line);
-      border-radius: 16px 16px 0 0;
-      height: auto;
-      max-height: 72vh;
-      overflow: hidden;
-      /* Fully off-screen when collapsed — the fixed bottom bar is the trigger */
-      transform: translateY(100%);
-      transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
-      will-change: transform;
-      /* Home indicator clearance */
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-    .sidebar.sheet-open {
-      transform: translateY(0);
-      overflow-y: auto;
-    }
-
-    /* Handle bar */
-    .sheet-handle {
-      display: flex !important;
-      align-items: center;
-      justify-content: space-between;
-      height: 56px;
-      padding: 0 16px;
-      cursor: pointer;
-      background: rgba(8,9,16,0.97);
-      border-radius: 16px 16px 0 0;
-      flex-shrink: 0;
-      position: sticky; top: 0; z-index: 1;
-      user-select: none; -webkit-user-select: none;
-      border-bottom: 1px solid var(--line);
-      min-height: 44px;
-    }
-    .sheet-handle-pip {
-      position: absolute;
-      top: 10px; left: 50%; transform: translateX(-50%);
-      width: 32px; height: 4px;
-      border-radius: 2px;
-      background: var(--line-strong);
-    }
-    .sheet-summary {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 6px;
-    }
-    .sheet-summary-name {
-      font-family: var(--font-display);
-      font-weight: 500;
-      font-size: 14px;
-    }
-    .sheet-chevron {
-      margin-left: auto;
-      color: var(--ink-4);
-      transition: transform 300ms;
-      flex-shrink: 0;
-    }
-    .sidebar.sheet-open .sheet-chevron { transform: rotate(180deg); }
-
-    /* Canvas corner overlays: hide both on mobile — technical info not needed on small screens */
-    .canvas-overlay.corner-overlay { display: none; }
-
-    /* Timezone row inside bottom sheet */
-    .sheet-tz {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 0;
-      border-top: 1px solid var(--line);
-      margin-top: 8px;
-    }
-    .sheet-label {
-      font-family: var(--font-mono);
-      font-size: 9.5px;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--ink-4);
-    }
-
-    /* Legend: hide by default on mobile (accessible via sidebar) */
-    .legend { display: none; }
-    /* Scale bar stays visible */
-  }
-
-  @media (max-width: 479px) {
-    .sim-clock .val { font-size: 10px; }
-  }
-
-  /* ── MPC Dossier Panel ──────────────────────────────────────── */
-  .mpc-dossier {
-    position: absolute; top: 0; right: 0; bottom: 0;
-    width: 380px; max-width: 100%;
-    background: rgba(5,5,10,0.97);
-    border-left: 1px solid var(--line);
-    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    overflow-y: auto; overflow-x: hidden;
-    transform: translateX(100%);
-    transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
-    z-index: 10; display: flex; flex-direction: column;
-  }
-  .mpc-dossier.open { transform: translateX(0); }
-  .mpc-dossier::-webkit-scrollbar { width: 4px; }
-  .mpc-dossier::-webkit-scrollbar-track { background: transparent; }
-  .mpc-dossier::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.07); border-radius: 2px; }
-  .mpc-dos-header {
-    padding: 18px 18px 14px; border-bottom: 1px solid var(--line);
-    position: sticky; top: 0; z-index: 1; background: rgba(5,5,10,0.97);
-  }
-  .mpc-dos-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-  .mpc-dos-name { font-family: var(--font-display); font-weight: 500; font-size: 17px; letter-spacing: -0.01em; line-height: 1.2; }
-  .mpc-dos-desig { font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); letter-spacing: 0.12em; text-transform: uppercase; margin-top: 3px; }
-  .dos-badges { display: flex; gap: 5px; align-items: flex-start; flex-shrink: 0; flex-wrap: wrap; }
-  .dos-type-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 600; }
-  .dos-type-Aten   { background: rgba(100,120,255,0.12); color: #6fb4ff; border: 1px solid rgba(111,180,255,0.2); }
-  .dos-type-Apollo { background: rgba(255,180,50,0.12);  color: #ffb832; border: 1px solid rgba(255,180,50,0.2); }
-  .dos-type-Amor   { background: rgba(47,208,122,0.12);  color: #2fd07a; border: 1px solid rgba(47,208,122,0.2); }
-  .dos-type-Atira  { background: rgba(220,80,80,0.12);   color: #ff8080; border: 1px solid rgba(200,80,80,0.2); }
-  .dos-type-MBA    { background: rgba(150,150,150,0.08); color: var(--ink-3); border: 1px solid var(--line); }
-  @keyframes pha-pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,50,50,0.4);} 50%{box-shadow:0 0 0 5px rgba(255,50,50,0);} }
-  .dos-pha-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: rgba(255,50,50,0.14); color: #ff6060; border: 1px solid rgba(255,50,50,0.3); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; animation: pha-pulse 1.8s ease-in-out infinite; }
-  .dos-close { background: transparent; border: 1px solid var(--line); border-radius: 5px; color: var(--ink-3); width: 26px; height: 26px; display: grid; place-items: center; cursor: pointer; font-size: 12px; transition: all 160ms; flex-shrink: 0; }
-  .dos-close:hover { color: var(--ink); border-color: var(--line-strong); }
-  .mpc-dos-section { padding: 14px 18px; border-bottom: 1px solid var(--line); }
-  .mpc-dos-sh { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-4); margin-bottom: 11px; }
-  .dos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 7px; overflow: hidden; margin-bottom: 8px; }
-  .dos-cell { padding: 8px 10px; background: rgba(8,10,18,0.7); }
-  .dos-cell .k { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-4); margin-bottom: 3px; }
-  .dos-cell .v { font-family: var(--font-mono); font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.3; }
-  .dos-cell .v small { color: var(--ink-3); font-size: 9px; margin-left: 2px; }
-  .dos-cell-full { grid-column: 1 / -1; }
-  .dos-ca-box { padding: 11px 13px; border-radius: 7px; background: rgba(26,108,246,0.06); border: 1px solid rgba(26,108,246,0.2); margin-bottom: 8px; }
-  .dos-ca-lbl { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--cobalt-soft); margin-bottom: 5px; }
-  .dos-ca-fig { font-family: var(--font-display); font-size: 24px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .dos-ca-fig small { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); font-weight: 400; margin-left: 3px; }
-  .dos-ca-sub { font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); margin-top: 4px; }
-  .dos-spinner-wrap { display: flex; align-items: center; gap: 9px; padding: 10px 0; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); letter-spacing: 0.06em; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .dos-spinner { width: 13px; height: 13px; border: 2px solid rgba(26,108,246,0.25); border-top-color: #1a6cf6; border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
-  .dos-impact-box { padding: 9px 11px; border-radius: 6px; background: rgba(255,107,43,0.05); border: 1px solid rgba(255,107,43,0.15); margin-top: 6px; }
-  .dos-impact-lbl { font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.13em; text-transform: uppercase; color: rgba(255,107,43,0.65); margin-bottom: 3px; }
-  .dos-jpl-btn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px 12px; border-radius: 6px; border: 1px solid var(--line); background: rgba(255,255,255,0.02); color: var(--ink-2); text-decoration: none; font-size: 11px; font-family: var(--font-mono); letter-spacing: 0.05em; transition: all 160ms; cursor: pointer; }
-  .dos-jpl-btn:hover { color: var(--ink); border-color: var(--line-strong); background: rgba(255,255,255,0.04); }
-  @keyframes hud-blink { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
-  .hud-promoted { animation: hud-blink 1.6s ease-in-out infinite; color: #1a6cf6; }
-  @media (max-width: 767px) { .mpc-dossier { width: 100%; } }
-
-  /* ── Floating Action Button — retired: SIMULATE lives in the mobile topbar
-     now and the fixed bottom bar owns the bottom edge ──────────── */
-  .fab-live {
-    display: none !important;
-    position: fixed;
-    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-    right: 16px;
-    z-index: 200;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
-    border-radius: 999px;
-    background: rgba(10, 10, 20, 0.85);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    font-family: var(--font-display);
-    font-size: 0.75rem;
-    letter-spacing: 0.08em;
-    color: var(--ink-3);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    min-height: 44px;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  .fab-live.is-live {
-    border-color: var(--cobalt);
-    color: var(--ink);
-  }
-  .fab-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--ink-4);
-    flex-shrink: 0;
-    transition: background 0.2s;
-  }
-  .fab-live.is-live .fab-dot {
-    background: var(--green);
-    animation: pulse-live 1.4s ease-in-out infinite;
-  }
-
-  /* ── Mobile bottom bar — selected object + FOCUS + sheet trigger ── */
-  .mobile-bar { display: none; }
-  @media (max-width: 767px) {
-    .mobile-bar {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      position: fixed;
-      left: 0; right: 0; bottom: 0;
-      height: calc(52px + env(safe-area-inset-bottom, 0px));
-      padding: 0 14px env(safe-area-inset-bottom, 0px);
-      background: rgba(8,9,16,0.92);
-      border-top: 1px solid var(--line);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      z-index: 15;               /* under the sheet (20), over the canvas */
-    }
-    .mobile-bar .mb-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
-    .mobile-bar .mb-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-4); flex-shrink: 0; }
-    .mobile-bar .mb-dot.r-safe    { background: var(--green); }
-    .mobile-bar .mb-dot.r-monitor { background: #6fb4ff; }
-    .mobile-bar .mb-dot.r-caution { background: var(--yellow); }
-    .mobile-bar .mb-dot.r-hazard  { background: var(--amber); box-shadow: 0 0 6px var(--amber-glow); }
-    .mobile-bar .mb-name {
-      font-family: var(--font-display); font-weight: 500; font-size: 14px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .mobile-bar .mb-focus {
-      height: 36px; padding: 0 16px; flex-shrink: 0;
-      border: 1px solid rgba(26,108,246,0.4); border-radius: 8px;
-      background: rgba(26,108,246,0.08); color: var(--cobalt-soft);
-      font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.14em;
-      cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-    }
-    .mobile-bar .mb-sheet {
-      width: 36px; height: 36px; flex-shrink: 0;
-      border: 1px solid var(--line); border-radius: 8px;
-      background: transparent; color: var(--ink-3);
-      display: grid; place-items: center;
-      cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-    }
-    /* Repr notice clears the bottom bar */
-    #repr-notice { bottom: 70px; }
-  }
-
-  /* Tap tooltip (touch input): bottom-centre, clear of the finger and the
-     mobile bottom bar. Outside the media query — desktop touchscreens tap too. */
-  .obj-tooltip.mobile-tap {
-    left: 50% !important; top: auto !important;
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%);
-    max-width: calc(100vw - 32px);
-  }
-
-  /* ── Focus exit button — circular ×, visible only while focused ── */
-  #focus-exit-btn {
-    position: absolute; top: 16px; right: 16px; z-index: 7;
-    width: 40px; height: 40px; border-radius: 50%;
-    border: 1px solid var(--line-strong);
-    background: rgba(5,6,12,0.78);
-    color: var(--ink-2); font-size: 18px; line-height: 1;
-    display: none; place-items: center; cursor: pointer;
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  }
-  #focus-exit-btn:hover { color: var(--ink); border-color: var(--ink-3); }
-  .canvas-area.focus-active #focus-exit-btn { display: grid; }
-
-  /* ── Timezone custom dropdown ───────────────────────────────── */
-  @keyframes fadeInDown {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-  .tz-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 3px;
-    flex-shrink: 0;
-    position: relative;
-  }
-  .tz-lbl {
-    font-family: var(--font-mono);
-    font-size: 9px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--ink-4);
-  }
-  .tz-dropdown { position: relative; }
-  .tz-trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: transparent;
-    border: 1px solid var(--line);
-    color: var(--ink-3);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    padding: 4px 10px;
-    border-radius: var(--r-sm);
-    cursor: pointer;
-    transition: border-color 0.15s, color 0.15s;
-    white-space: nowrap;
-    outline: none;
-  }
-  .tz-trigger:hover { border-color: var(--line-strong); color: var(--ink-2); }
-  .tz-menu {
-    display: none;
-    position: absolute;
-    top: calc(100% + 4px);
-    right: 0;
-    min-width: 160px;
-    background: var(--bg-2);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--r-md);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    padding: 4px;
-    z-index: 300;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-    margin: 0;
-    list-style: none;
-  }
-  .tz-menu.open {
-    display: block;
-    animation: fadeInDown 0.15s ease;
-  }
-  .tz-menu li {
-    padding: 7px 12px;
-    border-radius: var(--r-sm);
-    color: var(--ink-3);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
-    cursor: pointer;
-    list-style: none;
-    transition: background 0.1s, color 0.1s;
-    white-space: nowrap;
-  }
-  .tz-menu li:hover { background: rgba(255,255,255,0.05); color: var(--ink); }
-  .tz-menu li.active { color: var(--cobalt-soft); background: rgba(26,108,246,0.08); }
-  /* Hide topbar TZ wrap on mobile (lives in sidebar there) */
-  @media (max-width: 767px) { .tz-wrap { display: none; } }
-
-  /* ── Focus Mode HUD ─────────────────────────────────────────── */
-  #focus-hud {
-    position: absolute; top: 16px; left: 16px; z-index: 6;
-    min-width: 232px; padding: 14px 16px;
-    background: rgba(5,6,12,0.78);
-    border: 1px solid var(--line-strong); border-radius: 10px;
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    font-family: var(--font-mono);
-    opacity: 0; transform: translateY(-6px);
-    pointer-events: none;
-    transition: opacity 300ms, transform 300ms;
-  }
-  #focus-hud.show { opacity: 1; transform: translateY(0); }
-  #focus-hud .fh-title { font-size: 9px; letter-spacing: 0.22em; color: var(--cobalt-soft); }
-  #focus-hud .fh-rule { height: 1px; background: var(--line); margin: 10px 0; }
-  #focus-hud .fh-name { font-family: var(--font-display); font-size: 18px; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); }
-  #focus-hud .fh-desig { font-size: 9.5px; color: var(--ink-4); letter-spacing: 0.12em; margin-top: 3px; text-transform: uppercase; }
-  #focus-hud .fh-kv { display: flex; justify-content: space-between; gap: 18px; font-size: 10.5px; margin: 4px 0; }
-  #focus-hud .fh-kv .k { color: var(--ink-4); letter-spacing: 0.14em; }
-  #focus-hud .fh-kv .v { color: var(--ink); font-variant-numeric: tabular-nums; }
-  #focus-hud .fh-exit { font-size: 9.5px; letter-spacing: 0.16em; color: var(--ink-3); cursor: pointer; pointer-events: auto; transition: color 160ms; }
-  #focus-hud .fh-exit:hover { color: var(--ink); }
-  #focus-hud .fh-exit .kbd-esc { display: inline-block; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px; margin-right: 6px; color: var(--ink-2); }
-  /* Magnetic field toggle (planets and moons only) */
-  #focus-hud .fh-mag { max-width: 268px; }
-  /* display:flex on rows would beat the UA [hidden] rule and leave stale rows visible */
-  #focus-hud [hidden] { display: none !important; }
-  #focus-hud .fh-toggle {
-    display: flex; align-items: center; width: 100%; padding: 0; border: 0; background: none;
-    font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.16em; color: var(--ink-3);
-    cursor: pointer; pointer-events: auto; text-align: left; transition: color 160ms;
-  }
-  #focus-hud .fh-toggle:hover, #focus-hud .fh-toggle.on { color: var(--ink); }
-  #focus-hud .fh-toggle .kbd-esc { display: inline-block; padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 4px; margin-right: 6px; color: var(--ink-2); letter-spacing: 0.04em; }
-  #focus-hud .fh-toggle .fh-sw { margin-left: auto; padding: 1px 7px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-4); letter-spacing: 0.12em; }
-  #focus-hud .fh-toggle.on .fh-sw { color: #58d0ff; border-color: rgba(88,208,255,0.55); }
-  #focus-hud .fh-mag-info { margin-top: 10px; }
-  #focus-hud .fh-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
-  #focus-hud .fh-chips button { padding: 4px 8px; background: none; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-3); font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.1em; cursor: pointer; pointer-events: auto; transition: color 160ms, border-color 160ms; }
-  #focus-hud .fh-chips button:hover, #focus-hud .fh-chips button:focus-visible { color: var(--ink); border-color: #58d0ff; }
-  #focus-hud .fh-chips button.on { color: var(--ink); border-color: rgba(88,208,255,0.6); background: rgba(88,208,255,0.10); }
-  #focus-hud .fh-chips.dots button { padding: 3px 7px 3px 6px; opacity: 0.45; letter-spacing: 0.04em; }
-  #focus-hud .fh-chips.dots button.on { opacity: 1; background: none; border-color: var(--line-strong); }
-  #focus-hud .fh-chips.dots button::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: var(--dot); vertical-align: 1px; }
-  #focus-hud .fh-go { margin-top: 11px; }
-  #fh-moon .fh-chips { max-width: 268px; }
-  #focus-hud .fh-chips button.hot { color: #9fe3ff; border-color: rgba(88,208,255,0.45); }
-  #focus-hud.show:has(#fh-moon:not([hidden])) { pointer-events: auto; }
-  #focus-hud #fh-live { max-width: none; }
-  #focus-hud { max-height: calc(100% - 32px); overflow-y: auto; scrollbar-width: none; }
-  #focus-hud.show:has(#fh-live:not([hidden])) { pointer-events: auto; }
-  #fh-live-earth { max-width: 268px; }
-  #fh-live-scale { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 0; margin-top: 9px; font-size: 8.5px; letter-spacing: 0.06em; color: var(--ink-3); }
-  #fh-live-scale i { flex: 0 0 100%; height: 6px; border-radius: 3px; }
-  :is(#earth-pin, #moon-pin) {
-    position: absolute; left: 0; top: 0; z-index: 5; width: 204px; padding: 11px 13px; pointer-events: none;
-    background: rgba(5,6,12,0.84); border: 1px solid var(--line-strong); border-radius: 9px;
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-family: var(--font-mono); color: var(--ink);
-  }
-  :is(#earth-pin, #moon-pin)[hidden] { display: none; }
-  :is(#earth-pin, #moon-pin) header { font-size: 9px; letter-spacing: 0.06em; color: var(--ink-4); }
-  :is(#earth-pin, #moon-pin) .ep-big { margin: 5px 0 7px; font-family: var(--font-display); font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums; }
-  :is(#earth-pin, #moon-pin) .ep-big small { margin-left: 8px; font-size: 11px; color: var(--ink-3); }
-  :is(#earth-pin, #moon-pin) .fh-kv { display: flex; justify-content: space-between; gap: 12px; margin: 3px 0; font-size: 10px; }
-  :is(#earth-pin, #moon-pin) .fh-kv .k { color: var(--ink-4); letter-spacing: 0.1em; }
-  :is(#earth-pin, #moon-pin) .fh-kv .v { text-align: right; font-variant-numeric: tabular-nums; }
-  :is(#earth-pin, #moon-pin) .ep-load, :is(#earth-pin, #moon-pin) .ep-src { margin: 7px 0 0; font-size: 9px; line-height: 1.5; color: var(--ink-4); }
-  /* ── Live events ── */
-  #ev-btn { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 9px; max-width: min(460px, calc(100% - 32px)); height: 34px; padding: 0 14px; background: rgba(8,10,18,0.72); border: 1px solid var(--line-strong); border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--ink); font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.04em; white-space: nowrap; cursor: pointer; }
-  #ev-btn[hidden], #ev-panel[hidden], #ev-bar[hidden] { display: none; }
-  #ev-btn:hover, #ev-btn:focus-visible, #ev-btn[aria-expanded="true"] { border-color: var(--ink-3); }
-  #ev-btn i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
-  #ev-btn.now i { animation: pulse-live 1.4s ease-in-out infinite; }
-  #ev-btn b { font-weight: 500; font-size: 9px; letter-spacing: 0.16em; color: var(--ink-3); }
-  #ev-btn span { overflow: hidden; text-overflow: ellipsis; }
-  #ev-btn em { font-style: normal; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-  #ev-panel { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; flex-direction: column; width: min(420px, calc(100% - 32px)); max-height: calc(100% - 150px); background: rgba(8,10,18,0.90); border: 1px solid var(--line-strong); border-radius: 14px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 18px 60px rgba(0,0,0,0.5); overflow: hidden; }
-  #ev-panel header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 0 18px; }
-  #ev-panel h2 { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 500; letter-spacing: -0.01em; }
-  #ev-close { width: 30px; height: 30px; background: none; border: 0; color: var(--ink-3); font-size: 20px; line-height: 1; cursor: pointer; }
-  #ev-close:hover { color: var(--ink); }
-  .ev-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 18px 12px; border-bottom: 1px solid var(--line); }
-  .ev-chips button { padding: 5px 9px; background: none; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-3); font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.1em; cursor: pointer; }
-  .ev-chips button:hover, .ev-chips button:focus-visible { color: var(--ink); }
-  .ev-chips button.on { color: var(--ink); border-color: rgba(88,208,255,0.6); background: rgba(88,208,255,0.10); }
-  #ev-list { overflow-y: auto; padding: 4px 8px 12px; overscroll-behavior: contain; }
-  #ev-list h3 { margin: 14px 10px 4px; font-family: var(--font-mono); font-size: 9px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-4); }
-  .ev-row { display: grid; grid-template-columns: 8px 1fr auto; gap: 2px 11px; align-items: baseline; width: 100%; padding: 9px 10px; background: none; border: 0; border-radius: 9px; color: var(--ink); text-align: left; cursor: pointer; }
-  .ev-row:hover, .ev-row:focus-visible { background: rgba(255,255,255,0.055); }
-  .ev-row.cur { background: rgba(88,208,255,0.10); }
-  .ev-row i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); transform: translateY(-1px); }
-  .ev-row .ev-t { font-family: var(--font-display); font-size: 14px; }
-  .ev-row.big .ev-t { font-size: 16px; font-weight: 500; }
-  .ev-row .ev-w { font-family: var(--font-mono); font-size: 10.5px; color: var(--c); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .ev-row .ev-s { grid-column: 2 / -1; font-family: var(--font-mono); font-size: 10px; line-height: 1.5; color: var(--ink-3); }
-  .ev-more { display: block; margin: 8px 10px 0; padding: 8px 12px; background: none; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-3); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; cursor: pointer; }
-  .ev-more:hover { color: var(--ink); }
-  .ev-none { padding: 18px 10px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-4); }
-  #ev-bar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6; width: min(520px, calc(100% - 32px)); padding: 13px 16px 12px; background: rgba(8,10,18,0.82); border: 1px solid var(--line-strong); border-radius: 14px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-family: var(--font-mono); }
-  #ev-bar header { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
-  #ev-bar strong { font-family: var(--font-display); font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
-  #ev-bar time { font-size: 10.5px; color: var(--c); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  #ev-bar p { margin: 5px 0 9px; font-size: 10px; line-height: 1.5; color: var(--ink-3); }
-  #ev-bar input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 4px; margin: 0 0 11px; border-radius: 2px; background: linear-gradient(90deg, var(--c) var(--p, 0%), rgba(255,255,255,0.14) var(--p, 0%)); cursor: pointer; }
-  #ev-bar input[hidden] { display: none; }
-  #ev-bar input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--c); }
-  #ev-bar input::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 2px solid var(--c); }
-  #ev-bar nav { display: flex; flex-wrap: wrap; gap: 6px; }
-  #ev-bar nav button { min-width: 34px; padding: 6px 11px; background: none; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-2); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.08em; cursor: pointer; }
-  #ev-bar nav button:hover, #ev-bar nav button:focus-visible { color: var(--ink); border-color: var(--ink-3); }
-  #ev-bar nav button.on { color: #a9ffcb; border-color: rgba(125,255,176,0.5); }
-  #ev-bar nav button[hidden] { display: none; }
-  #ev-stop { margin-left: auto; }
-  .canvas-area.ev-on #fh-live, .canvas-area.ev-on #fh-mag, .canvas-area.ev-on #fh-moon .fh-chips, .canvas-area.ev-on #fh-moon .fh-note, .canvas-area.ev-on #controls-hint { display: none !important; }
-  .canvas-area.ev-on #repr-notice { display: none !important; }
-  #moon-pin .mp-name { font-size: 19px; line-height: 1.12; }
-  #moon-pin .mp-name small { margin: 0 4px 0 0; }
-  /* On a phone the globe matters more than the numbers: a short sheet at the bottom */
-  @media (max-width: 767px) {
-    .canvas-area.earth-on #focus-hud { top: auto; bottom: 10px; left: 10px; right: 10px; min-width: 0; max-height: 44%; padding: 10px 12px; }
-    .canvas-area.earth-on #focus-hud > .fh-title, .canvas-area.earth-on #focus-hud > .fh-rule, .canvas-area.earth-on #focus-hud > .fh-desig, .canvas-area.earth-on #fh-mag, .canvas-area.earth-on #fh-live > .fh-rule,
-    .canvas-area.earth-on:not(.sat-on) #focus-hud > .fh-kv, .canvas-area.earth-on:not(.sat-on) #fh-exit,
-    #fh-live .fh-note, #fh-live-rows .fh-kv:nth-child(n+4), .canvas-area.sat-on #fh-live-rows .fh-kv:nth-child(n+3), .canvas-area.earth-on #controls-hint { display: none !important; }
-    .canvas-area.earth-on #focus-hud .fh-name { margin-bottom: 5px; font-size: 14px; }
-    .canvas-area.earth-on #fh-exit { margin-top: 9px; }
-    .canvas-area.ev-on #focus-hud { display: none !important; }
-    .canvas-area.moon-on #focus-hud { top: auto; bottom: 10px; left: 10px; right: 10px; min-width: 0; max-height: 44%; padding: 10px 12px; }
-    .canvas-area.moon-on #focus-hud > .fh-title, .canvas-area.moon-on #focus-hud > .fh-rule, .canvas-area.moon-on #focus-hud > .fh-desig, .canvas-area.moon-on #focus-hud > .fh-kv, .canvas-area.moon-on #fh-mag, .canvas-area.moon-on #fh-moon > .fh-rule, .canvas-area.moon-on #fh-moon .fh-note, .canvas-area.moon-on #controls-hint { display: none !important; }
-    .canvas-area.moon-on #focus-hud .fh-name { margin-bottom: 5px; font-size: 14px; }
-    .canvas-area.moon-on #fh-exit { margin-top: 9px; }
-    #focus-hud #fh-moon { max-width: none; }
-    #fh-moon .fh-chips { max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-    #fh-moon .fh-chips button { flex: none; }
-    .canvas-area.focus-active #ev-btn b { display: none; }
-    .canvas-area.earth-on #repr-notice, .canvas-area.moon-on #repr-notice { top: 54px; bottom: auto !important; left: 14px !important; transform: none !important; max-width: calc(100% - 84px); }
-    #focus-hud .fh-chips button { padding: 6px 9px; }
-    #fh-live-earth { max-width: none; }
-    :is(#earth-pin, #moon-pin) { width: 178px; padding: 9px 11px; }
-    #ev-btn { top: 12px; height: 32px; padding: 0 12px; font-size: 10px; }
-    .canvas-area.focus-active #ev-btn { max-width: calc(100% - 130px); }
-    #ev-panel { top: 52px; max-height: calc(100% - 140px); }
-  }
-  #focus-hud .fh-note { margin: 8px 0 0; font-size: 9.5px; line-height: 1.55; color: var(--ink-3); letter-spacing: 0.02em; white-space: normal; }
-  #focus-hud .fh-note.caps { font-size: 8.5px; letter-spacing: 0.12em; color: var(--ink-4); }
-  #focus-hud .fh-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 9px; font-size: 8.5px; letter-spacing: 0.12em; color: var(--ink-4); }
-  #focus-hud .fh-legend span { display: inline-flex; align-items: center; gap: 5px; }
-  #focus-hud .fh-legend i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
-  /* Clean canvas while focused: hide chrome that only makes sense in map view
-     (!important beats #dyn-scale-bar's inline display:flex) */
-  .canvas-area.focus-active .legend,
-  .canvas-area.focus-active .scale-bar,
-  .canvas-area.focus-active .corner-overlay { display: none !important; }
-
-  /* ── Pilot mode ──────────────────────────────────────────────────────────
-     Entry button (bottom-right), HUD (top-left, same card language as the
-     focus HUD), key legend and exit button. Desktop only for now: the ship
-     needs a keyboard. */
-  #pilot-btn {
-    position: absolute; right: 16px; bottom: 16px; z-index: 5;
-    display: inline-flex; align-items: center; gap: 9px;
-    height: 36px; padding: 0 12px 0 11px;
-    border: 1px solid rgba(26,108,246,0.45); border-radius: 8px;
-    background: rgba(8,12,24,0.72); color: var(--cobalt-soft);
-    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.16em;
-    cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-    transition: border-color 160ms, color 160ms, background 160ms;
-  }
-  #pilot-btn:hover { color: var(--ink); border-color: var(--cobalt-soft); background: rgba(26,108,246,0.16); }
-  #pilot-btn svg { width: 15px; height: 15px; }
-  #pilot-btn .kbd, #pilot-keys .kbd {
-    display: inline-block; min-width: 16px; padding: 1px 5px; text-align: center;
-    border: 1px solid var(--line-strong); border-radius: 4px; color: var(--ink-2);
-    letter-spacing: 0.04em;
-  }
-  /* Inside the rings a phone screen belongs to the view: name, altitude, stops */
-  @media (max-width: 767px) {
-    .canvas-area.ring-deep #focus-hud { min-width: 0; width: 216px; padding: 10px 12px; }
-    .canvas-area.ring-deep #focus-hud > .fh-title, .canvas-area.ring-deep #focus-hud > .fh-rule, .canvas-area.ring-deep #focus-hud > .fh-desig,
-    .canvas-area.ring-deep #fh-mag, .canvas-area.ring-deep #fh-ring > .fh-rule, .canvas-area.ring-deep #fh-ring .fh-note,
-    .canvas-area.ring-deep #fh-ring-rows .fh-kv:nth-child(2), .canvas-area.ring-deep #fh-ring-rows .fh-kv:nth-child(n+4) { display: none; }
-    .canvas-area.ring-deep #focus-hud .fh-name { font-size: 14px; margin-bottom: 6px; }
-    .canvas-area.ring-deep #fh-exit { display: none; }
-  }
-
-  /* ── Select area (public/js/areapick.js) ── */
-  #area-btn {
-    position: absolute; right: 16px; bottom: 60px; z-index: 5;
-    display: inline-flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px 0 11px;
-    border: 1px solid var(--line-strong); border-radius: 8px; background: rgba(8,12,24,0.72); color: var(--ink-3);
-    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.16em; cursor: pointer;
-    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); touch-action: manipulation;
-    transition: border-color 160ms, color 160ms, background 160ms;
-  }
-  #area-btn:hover, #area-btn.on { color: var(--ink); border-color: var(--cobalt-soft); background: rgba(26,108,246,0.16); }
-  #area-btn svg { width: 14px; height: 14px; }
-  #area-btn .kbd { display: inline-block; min-width: 16px; padding: 1px 5px; text-align: center; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--ink-2); letter-spacing: 0.04em; }
-  #area-box { position: absolute; z-index: 5; display: none; pointer-events: none; border: 1px solid var(--cobalt-soft); background: rgba(26,108,246,0.10); box-shadow: 0 0 0 9999px rgba(2,3,8,0.35); }
-  #area-hint { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 8px 13px; white-space: nowrap; pointer-events: none; border: 1px solid var(--line-strong); border-radius: 8px; background: rgba(5,6,12,0.85); font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; color: var(--ink-2); }
-  #area-panel { position: absolute; right: 16px; bottom: 104px; z-index: 6; width: 264px; max-height: min(380px, calc(100% - 190px)); display: flex; flex-direction: column; background: rgba(5,6,12,0.86); border: 1px solid var(--line-strong); border-radius: 10px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-family: var(--font-mono); }
-  #area-panel[hidden], #area-hint[hidden] { display: none; }
-  #area-panel header { display: flex; justify-content: space-between; align-items: center; padding: 11px 8px 9px 14px; font-size: 9.5px; letter-spacing: 0.16em; color: var(--cobalt-soft); border-bottom: 1px solid var(--line); }
-  #area-panel header button { width: 30px; height: 26px; background: none; border: 0; color: var(--ink-3); font-size: 13px; cursor: pointer; }
-  #area-panel header button:hover { color: var(--ink); }
-  #area-list { overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
-  #area-list button { display: block; width: 100%; padding: 7px 10px; text-align: left; background: none; border: 0; border-radius: 6px; cursor: pointer; font-family: inherit; }
-  #area-list button:hover, #area-list button:focus-visible, #area-list button.sel { background: rgba(26,108,246,0.18); outline: none; }
-  #area-list .n { display: block; font-size: 11.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #area-list .m { display: block; margin-top: 2px; font-size: 9.5px; color: var(--ink-4); }
-  #area-foot { margin: 0; padding: 9px 14px 11px; border-top: 1px solid var(--line); font-size: 9.5px; line-height: 1.5; color: var(--ink-4); }
-  .canvas-area.focus-active #area-btn, .canvas-area.pilot-active #area-btn, .canvas-area.pilot-active #area-panel { display: none; }
-  @media (max-width: 767px) {
-    #area-btn { right: 12px; bottom: 14px; height: 40px; }
-    #area-btn .kbd { display: none; }
-    #area-panel { right: 12px; left: 12px; width: auto; bottom: 64px; max-height: 38%; }
-    .canvas-area.focus-active #area-panel { display: none; }
-    #area-list button { padding: 10px; }
-  }
-
-  #pilot-hud {
-    position: absolute; top: 16px; left: 16px; z-index: 6;
-    width: 268px; padding: 14px 16px;
-    background: rgba(5,6,12,0.78);
-    border: 1px solid var(--line-strong); border-radius: 10px;
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    font-family: var(--font-mono);
-    opacity: 0; transform: translateY(-6px); pointer-events: none;
-    transition: opacity 300ms, transform 300ms;
-  }
-  #pilot-hud.show { opacity: 1; transform: translateY(0); }
-  #pilot-hud .fh-title { display: flex; justify-content: space-between; align-items: center; font-size: 9px; letter-spacing: 0.22em; color: var(--cobalt-soft); }
-  #pilot-hud .ph-tag { padding: 2px 7px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink-3); letter-spacing: 0.14em; }
-  #pilot-hud .ph-tag.auto { color: #6fb4ff; border-color: rgba(111,180,255,0.55); }
-  #pilot-hud .fh-rule { height: 1px; background: var(--line); margin: 10px 0; }
-  #pilot-hud .ph-speed { font-family: var(--font-display); font-size: 26px; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); font-variant-numeric: tabular-nums; line-height: 1.1; }
-  #pilot-hud .ph-speed small { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); margin-left: 6px; letter-spacing: 0.08em; }
-  #pilot-hud .ph-c { font-size: 10px; color: var(--ink-3); letter-spacing: 0.1em; margin-top: 4px; min-height: 13px; }
-  #pilot-hud .ph-c.ftl { color: var(--amber-soft); }
-  #pilot-hud .fh-kv { display: flex; justify-content: space-between; gap: 14px; font-size: 10.5px; margin: 4px 0; }
-  #pilot-hud .fh-kv .k { color: var(--ink-4); letter-spacing: 0.14em; flex-shrink: 0; }
-  #pilot-hud .fh-kv .v { color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #pilot-hud .ph-dest-h { font-size: 9px; letter-spacing: 0.2em; color: var(--ink-4); margin-bottom: 7px; }
-  #pilot-hud .ph-dest { display: flex; flex-wrap: wrap; gap: 5px; pointer-events: auto; }
-  #pilot-hud .ph-dest button {
-    padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px;
-    background: transparent; color: var(--ink-3); cursor: pointer;
-    font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase;
-    transition: color 140ms, border-color 140ms;
-  }
-  #pilot-hud .ph-dest button:hover { color: var(--ink); border-color: var(--cobalt-soft); }
-  #pilot-hud .ph-credit { margin: 12px 0 0; font-size: 8px; line-height: 1.6; letter-spacing: 0.12em; color: var(--ink-4); white-space: normal; }
-  #pilot-keys {
-    /* Top, beside the HUD card: the ship owns the bottom of the view */
-    position: absolute; left: 300px; top: 16px; z-index: 5; display: none;
-    max-width: calc(100% - 300px - 72px);
-    padding: 10px 12px; background: rgba(8,10,18,0.6);
-    border: 1px solid var(--line); border-radius: 8px;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.1em;
-    color: var(--ink-3); line-height: 2; pointer-events: none;
-  }
-  #pilot-exit-btn {
-    position: absolute; top: 16px; right: 16px; z-index: 7;
-    width: 40px; height: 40px; border-radius: 50%;
-    border: 1px solid var(--line-strong); background: rgba(5,6,12,0.78);
-    color: var(--ink-2); font-size: 18px; line-height: 1;
-    display: none; place-items: center; cursor: pointer;
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-  }
-  #pilot-exit-btn:hover { color: var(--ink); border-color: var(--ink-3); }
-  .canvas-area.pilot-active #pilot-exit-btn { display: grid; }
-  /* Readable on entry, then steps back once the pilot has had time to read it */
-  .canvas-area.pilot-active #pilot-keys { display: block; animation: pilot-keys-dim 1.2s 18s forwards; }
-  @keyframes pilot-keys-dim { to { opacity: 0.35; } }
-  .canvas-area.pilot-active #pilot-btn,
-  .canvas-area.pilot-active #controls-hint,
-  .canvas-area.pilot-active .legend,
-  .canvas-area.pilot-active .scale-bar,
-  .canvas-area.pilot-active .corner-overlay { display: none !important; }
-  @media (max-width: 767px) { #pilot-btn { display: none; } }
-
-  /* ── Load screen ─────────────────────────────────────────────────────────
-     The sweep only animates transform/opacity, so the browser runs it on the
-     compositor and it keeps spinning even while the main thread is busy
-     building the scene. */
-  .radar-loader { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #050508; transition: opacity .6s ease, visibility .6s ease; }
-  .radar-loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
-  .radar-loader .rl-inner { display: grid; justify-items: center; gap: 28px; width: min(420px, 86vw); }
-  .radar-loader .rl-scope { position: relative; width: 168px; height: 168px; border-radius: 50%; border: 1px solid var(--line-strong); background:
-      radial-gradient(circle, rgba(79,143,255,.10) 0, transparent 62%); }
-  .radar-loader .rl-scope::before, .radar-loader .rl-scope::after { content: ""; position: absolute; border-radius: 50%; border: 1px solid var(--line); inset: 22%; }
-  .radar-loader .rl-scope::after { inset: 44%; }
-  .radar-loader .rl-sweep { position: absolute; inset: 0; border-radius: 50%; animation: rl-spin 2.4s linear infinite; will-change: transform;
-      background: conic-gradient(from 0deg, rgba(79,143,255,0) 0deg, rgba(79,143,255,0) 270deg, rgba(79,143,255,.55) 360deg); }
-  .radar-loader .rl-dot { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: var(--amber-soft); box-shadow: 0 0 8px var(--amber-glow); animation: rl-blip 2.4s ease-in-out infinite; }
-  .radar-loader .rl-dot:nth-child(2) { top: 30%; left: 64%; animation-delay: .4s; }
-  .radar-loader .rl-dot:nth-child(3) { top: 62%; left: 28%; animation-delay: 1.1s; }
-  .radar-loader .rl-dot:nth-child(4) { top: 44%; left: 78%; animation-delay: 1.7s; }
-  .radar-loader .rl-title { font-family: var(--font-display); font-weight: 500; font-size: 15px; letter-spacing: .02em; color: var(--ink); }
-  .radar-loader .rl-meta { display: grid; gap: 10px; width: 100%; font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; color: var(--ink-3); }
-  .radar-loader .rl-row { display: flex; justify-content: space-between; gap: 12px; }
-  .radar-loader .rl-row .v { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-  .radar-loader .rl-bar { height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
-  .radar-loader .rl-fill { height: 100%; width: 100%; background: var(--cobalt-soft); transform-origin: left center; transform: scaleX(0); transition: transform .25s ease-out; }
-  @keyframes rl-spin { to { transform: rotate(360deg); } }
-  @keyframes rl-blip { 0%, 100% { opacity: 0; } 12% { opacity: 1; } 55% { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) {
-    .radar-loader .rl-sweep, .radar-loader .rl-dot { animation: none; }
-    .radar-loader .rl-dot { opacity: 1; }
-  }
-</style>
+<link rel="stylesheet" href="<%= asset('/css/hud.css') %>">
 
 <section class="radar-loader" id="radar-loader" role="status" aria-live="polite">
   <section class="rl-inner">
-    <section class="rl-scope" aria-hidden="true">
-      <section class="rl-sweep"></section>
-      <span class="rl-dot"></span><span class="rl-dot"></span><span class="rl-dot"></span>
-    </section>
+    <section class="rl-orbit" aria-hidden="true"><i></i></section>
     <p class="rl-title">NEO Radar</p>
     <section class="rl-meta">
-      <section class="rl-row"><span id="rl-status">STARTING</span><span class="v" id="rl-pct">0%</span></section>
+      <section class="rl-row"><span id="rl-status">Starting</span><span id="rl-pct">0%</span></section>
       <section class="rl-bar"><section class="rl-fill" id="rl-fill"></section></section>
-      <section class="rl-row"><span>OBJECTS PROCESSED</span><span class="v" id="rl-count">0</span></section>
+      <section class="rl-row"><span>Asteroids placed</span><span id="rl-count">0</span></section>
     </section>
   </section>
 </section>
 
-<div class="radar-shell">
-  <div class="topbar" data-screen-label="02 Radar — Topbar">
-    <div class="left">
-      <a href="/" class="brand">
-        <svg class="mark" viewBox="0 0 64 64" fill="none"><g transform="translate(32 32) rotate(-18)"><ellipse cx="0" cy="0" rx="26" ry="9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="18" cy="-5.4" r="2.2" fill="currentColor"/><circle cx="-15" cy="5.6" r="2.2" fill="currentColor"/></g><path d="M32 6 L34.6 30 L48 32 L34.6 34 L32 58 L29.4 34 L16 32 L29.4 30 Z" fill="currentColor"/></svg>
-        <span class="name">NEO Radar</span>
-      </a>
-      <div class="links">
-        <a href="/">Overview</a>
-        <a href="/radar" class="active">Radar</a>
-        <a href="/asteroid/99942">Catalog</a>
-        <a href="/methodology">Methodology</a>
-        <a href="/updates">Updates</a>
-      </div>
-    </div>
-    <div class="sim-clock">
-      <span class="lbl">Sim Time</span>
-      <span class="val" id="sim-clock-val">2026·05·27 12:00 UTC</span>
-    </div>
-    <div class="tz-wrap">
-      <span class="tz-lbl">Display timezone</span>
-      <div class="tz-dropdown" id="tz-dropdown">
-        <button class="tz-trigger" id="tz-trigger" type="button">
-          <span id="tz-current">UTC</span>
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <ul class="tz-menu" id="tz-menu">
-          <li data-tz="UTC">UTC</li>
-          <li data-tz="America/Sao_Paulo">BRT (Brasília)</li>
-          <li data-tz="America/New_York">EST (New York)</li>
-          <li data-tz="America/Los_Angeles">PST (Los Angeles)</li>
-          <li data-tz="Europe/London">GMT (London)</li>
-          <li data-tz="Europe/Paris">CET (Paris)</li>
-          <li data-tz="Asia/Tokyo">JST (Tokyo)</li>
-          <li data-tz="Asia/Shanghai">CST (Shanghai)</li>
-          <li data-tz="Australia/Sydney">AEST (Sydney)</li>
-        </ul>
-      </div>
-    </div>
-    <button class="btn-live" id="btn-live" title="Toggle live / simulate time">
-      <span class="live-dot" id="live-dot"></span>
-      <span id="live-label">SIMULATE</span>
-    </button>
-    <div class="right">
-      <span class="live-dot">Live Data</span>
-      <span class="jpl-badge subtle">Data · MPC · JPL DE421</span>
-    </div>
-  </div>
-
-  <div class="canvas-area" data-screen-label="02 Radar — Canvas">
-    <canvas id="radar-canvas"></canvas>
-    <div class="canvas-overlay corner-overlay" style="top:0;left:0;">
-      <div>FRAME · <span class="v">Heliocentric Ecliptic J2000</span></div>
-      <div style="margin-top:4px;">SCALE · <span class="v" id="scale-val">1 AU = 120 px</span></div>
-    </div>
-    <div class="canvas-overlay corner-overlay" style="top:0;right:0;text-align:right;">
-      <div id="hud-tracking-line">TRACKING · <span class="v" id="hud-count"><%= neos.length %> HIGH-FIDELITY</span></div>
-      <div id="hud-catalog-line" style="margin-top:2px;display:none;">CATALOG · <span class="v" id="hud-catalog-count">—</span></div>
-      <div style="margin-top:4px;">PERTURBERS · <span class="v" id="pert-val">Sun · 8 planets · Moon · Pluto</span></div>
-      <div id="hud-promoted-line" style="margin-top:4px;display:none;" class="hud-promoted">PROMOTED · <span id="hud-promoted-name">—</span> · N-BODY ACTIVE</div>
-    </div>
-    <div class="legend">
-      <div class="item"><span class="dot" style="background:#4f8fff"></span>Earth</div>
-      <div class="item"><span class="dot" style="background:#c79b6e"></span>Jupiter</div>
-      <div class="item"><span class="dot" style="background:#c9b079"></span>Saturn</div>
-      <div class="item"><span class="dot" style="background:#7de8e8"></span>Uranus</div>
-      <div class="item"><span class="dot" style="background:#4b6eff"></span>Neptune</div>
-      <div class="item"><span class="dot" style="background:#ff6b2b;box-shadow:0 0 6px #ff6b2b"></span>Hazardous</div>
-      <div class="item"><span class="dot" style="background:#1a6cf6"></span>Tracked NEO</div>
-    </div>
-    <div class="scale-bar" id="dyn-scale-bar" style="position:absolute;bottom:60px;left:16px;right:auto;z-index:4;padding:8px 10px;background:rgba(8,10,18,0.6);border:1px solid var(--line);border-radius:6px;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);backdrop-filter:blur(8px);display:flex;align-items:center;gap:8px;">
-      <div id="dyn-scale-line" style="height:2px;background:var(--ink-2);width:80px;flex-shrink:0;"></div>
-      <span id="dyn-scale-label">1 AU</span>
-    </div>
-    <!-- Controls hint — bottom-left, above the legend; fades out 8 s after
-         the first interaction (see script below) -->
-    <div id="controls-hint" style="
-      position: absolute;
-      bottom: 80px;
-      left: 16px;
-      z-index: 4;
-      font-family: var(--font-mono);
-      font-size: 11.5px;
-      letter-spacing: 0.08em;
-      color: rgba(180, 200, 230, 0.85);
-      opacity: 0.75;
-      pointer-events: none;
-      line-height: 1.6;
-      transition: opacity 1s;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
-    ">
-      DRAG · orbit<br>
-      SHIFT ⇧ + DRAG · pan<br>
-      SCROLL · zoom to cursor
-    </div>
-    <!-- bottom-center: the right corner is covered by the dossier panel
-         (open exactly when this shows) and the legend owns the bottom-left -->
-    <div id="repr-notice" style="
-      display:none;
-      position:absolute;
-      bottom:60px;
-      left:50%;
-      transform:translateX(-50%);
-      z-index:4;
-      padding:6px 10px;
-      background:rgba(5,5,10,0.75);
-      border:1px solid var(--line);
-      border-radius:6px;
-      backdrop-filter:blur(8px);
-      font-family:var(--font-mono);
-      font-size:9px;
-      letter-spacing:0.10em;
-      color:var(--ink-4);
-      pointer-events:none;
-    ">⚠ ARTISTIC REPRESENTATION</div>
-
-    <!-- Focus Mode HUD — hidden by default, .show while focused -->
-    <div id="focus-hud" aria-hidden="true">
-      <div class="fh-title">FOCUS MODE</div>
-      <div class="fh-rule"></div>
-      <div class="fh-name" id="fh-name">—</div>
-      <div class="fh-desig" id="fh-desig">—</div>
-      <div class="fh-rule fh-kv-rule"></div>
-      <div class="fh-kv"><span class="k" id="fh-vel-k">VELOCITY</span><span class="v" id="fh-vel">—</span></div>
-      <div class="fh-kv"><span class="k" id="fh-sun-k">DIST SUN</span><span class="v" id="fh-sun">—</span></div>
-      <div class="fh-kv"><span class="k" id="fh-earth-k">DIST EARTH</span><span class="v" id="fh-earth">—</span></div>
-      <!-- The live Earth and its satellites (public/js/earthpage.js) -->
-      <section class="fh-mag" id="fh-live" hidden>
-        <section class="fh-rule"></section>
-        <section id="fh-live-rows"></section>
-        <section id="fh-live-earth">
-          <section class="fh-chips" id="fh-live-layers" aria-label="Map layer"></section>
-          <section id="fh-live-scale" hidden></section>
-          <section class="fh-chips" id="fh-live-show" aria-label="Show on the globe"></section>
-          <section class="fh-chips dots" id="fh-live-kinds" aria-label="Satellite groups" hidden></section>
-          <p class="fh-note">Click the globe for the weather there. Double-click a satellite to ride along.</p>
-        </section>
-        <button class="fh-toggle fh-go" id="fh-iss-btn" type="button"><span class="kbd-esc">I</span>SPACE STATION<span class="fh-sw">GO</span></button>
-      </section>
-      <!-- The Moon up close (public/js/moonpage.js) -->
-      <section class="fh-mag" id="fh-moon" hidden>
-        <section class="fh-rule"></section>
-        <section id="fh-moon-rows"></section>
-        <section class="fh-chips" aria-label="Apollo landing sites">
-          <button type="button" data-go="11">APOLLO 11</button><button type="button" data-go="12">12</button><button type="button" data-go="14">14</button><button type="button" data-go="15">15</button><button type="button" data-go="16">16</button><button type="button" data-go="17">17</button>
-        </section>
-        <section class="fh-chips" aria-label="Places on the Moon">
-          <button type="button" data-go="rise" class="hot">EARTHRISE</button><button type="button" data-go="tycho">TYCHO</button><button type="button" data-go="copernicus">COPERNICUS</button><button type="button" data-go="hadley">APENNINES</button><button type="button" data-go="alps">ALPINE VALLEY</button><button type="button" data-go="straight">STRAIGHT WALL</button>
-        </section>
-        <section class="fh-chips" aria-label="Lens and labels">
-          <button type="button" data-lens="1" class="on">1×</button><button type="button" data-lens="3.2">3×</button><button type="button" data-lens="8">8×</button><button type="button" id="fh-moon-names" class="on" aria-pressed="true">NAMES</button>
-        </section>
-        <p class="fh-note">Click the ground for its name. Double-click to go down there.</p>
-      </section>
-      <!-- Magnetic field: shown for planets and moons (see "Magnetic field" in the script) -->
-      <section class="fh-mag" id="fh-mag" hidden>
-        <section class="fh-rule"></section>
-        <button class="fh-toggle" id="fh-mag-btn" type="button" aria-pressed="false"><span class="kbd-esc">M</span>MAGNETIC FIELD<span class="fh-sw" id="fh-mag-sw">OFF</span></button>
-        <section class="fh-mag-info" id="fh-mag-info" hidden>
-          <section id="fh-mag-rows"></section>
-          <p class="fh-note" id="fh-mag-note"></p>
-          <p class="fh-note caps" id="fh-mag-tail"></p>
-          <section class="fh-legend" id="fh-mag-legend">
-            <span><i style="background:#5cd4ff"></i>CLOSED FIELD</span>
-            <span><i style="background:#cc8fff"></i>OPEN FIELD</span>
-            <span id="fh-mag-lg-ft"><i style="background:#9dff7a"></i>MOON FLUX TUBE</span>
-            <span id="fh-mag-lg-mp"><i style="background:#8c9bff"></i>MAGNETOPAUSE</span>
-            <span id="fh-mag-lg-bs"><i style="background:#ffb37a"></i>BOW SHOCK</span>
-            <span><i style="background:#ffc857"></i>MAGNETIC AXIS</span>
-            <span><i style="background:#e6ecff;opacity:.55"></i>SPIN AXIS</span>
-          </section>
-        </section>
-      </section>
-      <!-- Saturn's rings (public/js/ringdive.js) -->
-      <section class="fh-mag" id="fh-ring" hidden>
-        <section class="fh-rule"></section>
-        <button class="fh-toggle" id="fh-ring-btn" type="button"><span class="kbd-esc">R</span>INTO THE RINGS<span class="fh-sw" id="fh-ring-sw">GO</span></button>
-        <section class="fh-chips" id="fh-ring-chips"></section>
-        <section class="fh-mag-info" id="fh-ring-info" hidden>
-          <section id="fh-ring-rows"></section>
-          <p class="fh-note">Opacity measured by Cassini (UVIS, 2008), km by km. Sizes and numbers follow its occultations: grains of millimeters to blocks of ~10 m, over 95% water ice.</p>
-        </section>
-      </section>
-      <div class="fh-rule"></div>
-      <div class="fh-exit" id="fh-exit"><span class="kbd-esc">ESC</span>EXIT FOCUS</div>
-    </div>
-
-    <!-- Weather at the clicked point of the Earth -->
-    <aside id="earth-pin" aria-live="polite" hidden></aside>
-    <aside id="moon-pin" aria-live="polite" hidden></aside>
-    <!-- Live events (public/js/eventspage.js) -->
-    <button id="ev-btn" type="button" aria-expanded="false" aria-controls="ev-panel" hidden></button>
-    <aside id="ev-panel" aria-label="Live events" hidden>
-      <header><h2>Live events</h2><button id="ev-close" type="button" aria-label="Close">×</button></header>
-      <section class="ev-chips" id="ev-chips" aria-label="Show"></section>
-      <section id="ev-list"></section>
-    </aside>
-    <section id="ev-bar" aria-label="Event on screen" hidden>
-      <header><strong id="ev-bar-t"></strong><time id="ev-bar-c"></time></header>
-      <p id="ev-bar-l"></p>
-      <input type="range" id="ev-range" min="0" max="1000" value="0" aria-label="Time through the event">
-      <nav><button type="button" id="ev-play" aria-label="Play or pause">❚❚</button><button type="button" id="ev-peak">PEAK</button><button type="button" id="ev-me">MY LOCATION</button><button type="button" id="ev-link">COPY LINK</button><button type="button" id="ev-stop">BACK TO NOW</button></nav>
-    </section>
-
-    <!-- Circular exit button — shown only while .canvas-area has .focus-active -->
-    <button id="focus-exit-btn" aria-label="Exit focus" title="Exit focus">✕</button>
-
-    <!-- Select area: box part of the cloud, list what is inside (public/js/areapick.js) -->
-    <button id="area-btn" type="button" title="Drag a box to zoom into it and list its asteroids (Z)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
-      <span>SELECT AREA</span><span class="kbd">Z</span>
-    </button>
-    <section id="area-box"></section>
-    <p id="area-hint" hidden>Drag a box over the asteroids you want</p>
-    <section id="area-panel" aria-label="Asteroids in the selected area" hidden>
-      <header><span id="area-count"></span><button id="area-close" type="button" aria-label="Clear selection">✕</button></header>
-      <section id="area-list"></section>
-      <p id="area-foot"></p>
-    </section>
-
-    <!-- Pilot mode: entry button, HUD, key legend, exit (see "Pilot mode" in the script) -->
-    <button id="pilot-btn" type="button" title="Fly a ship through the system (P)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 L15 13 L21 18 L14.5 17.2 L12 21.5 L9.5 17.2 L3 18 L9 13 Z"/></svg>
-      <span>PILOT SHIP</span><span class="kbd">P</span>
-    </button>
-    <section id="pilot-hud" aria-hidden="true">
-      <section class="fh-title"><span>PILOT MODE</span><span class="ph-tag" id="ph-mode">MANUAL</span></section>
-      <section class="fh-rule"></section>
-      <section class="ph-speed"><span id="ph-speed">0</span><small id="ph-speed-u">km/s</small></section>
-      <section class="ph-c" id="ph-c">AT REST</section>
-      <section class="fh-rule"></section>
-      <section class="fh-kv"><span class="k">NEAREST</span><span class="v" id="ph-near">—</span></section>
-      <section class="fh-kv"><span class="k">SUN</span><span class="v" id="ph-sun">—</span></section>
-      <section class="fh-kv"><span class="k">TARGET</span><span class="v" id="ph-target">—</span></section>
-      <section class="fh-kv"><span class="k">LIGHT TIME</span><span class="v" id="ph-light">—</span></section>
-      <section class="fh-kv"><span class="k">THRUST LIMIT</span><span class="v" id="ph-limit">×1.0</span></section>
-      <section class="fh-rule"></section>
-      <section class="ph-dest-h">FLY TO</section>
-      <section class="ph-dest" id="ph-dest"></section>
-      <p class="ph-credit">SHIP · SPACE SHUTTLE ORBITER, PAYLOAD BAY OPEN AS ON ORBIT · MODEL: NASA 3D RESOURCES</p>
-    </section>
-    <section id="pilot-keys">
-      <span class="kbd">W</span> <span class="kbd">S</span> THRUST &nbsp; <span class="kbd">A</span> <span class="kbd">D</span> YAW &nbsp; <span class="kbd">↑</span> <span class="kbd">↓</span> PITCH &nbsp; <span class="kbd">Q</span> <span class="kbd">E</span> ROLL<br>
-      DRAG STEER &nbsp; <span class="kbd">SHIFT</span> BOOST &nbsp; SCROLL THRUST LIMIT &nbsp; <span class="kbd">X</span> STOP<br>
-      CLICK TARGET &nbsp; <span class="kbd">G</span> AUTOPILOT &nbsp; <span class="kbd">T</span> TARGET AHEAD &nbsp; <span class="kbd">ESC</span> EXIT
-    </section>
-    <button id="pilot-exit-btn" aria-label="Exit pilot mode" title="Exit pilot mode (Esc)">✕</button>
-
-    <div class="obj-tooltip" id="tooltip">
-      <div class="name" id="tt-name">—</div>
-      <div class="desig" id="tt-desig">—</div>
-      <div class="kv"><span class="k">Distance</span><span class="v" id="tt-d">—</span></div>
-      <div class="kv"><span class="k">Velocity</span><span class="v" id="tt-v">—</span></div>
-    </div>
-
-    <!-- MPC Dossier Panel — slides in from right edge of canvas -->
-    <div id="mpc-dossier" class="mpc-dossier" role="dialog" aria-label="Asteroid Dossier">
-      <div class="mpc-dos-header">
-        <div class="mpc-dos-top">
-          <div style="min-width:0;flex:1;">
-            <div class="mpc-dos-name" id="dos-name">—</div>
-            <div class="mpc-dos-desig" id="dos-desig">—</div>
-          </div>
-          <div class="dos-badges">
-            <span class="dos-type-badge" id="dos-type">—</span>
-            <span class="dos-pha-badge" id="dos-pha" style="display:none;">PHA</span>
-            <button class="dos-close" id="dos-close" title="Close dossier">✕</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="mpc-dos-section">
-        <div class="mpc-dos-sh">Orbital Elements · MPC Catalog</div>
-        <div class="dos-grid">
-          <div class="dos-cell"><div class="k">Semi-major a</div><div class="v" id="dos-a">—</div></div>
-          <div class="dos-cell"><div class="k">Eccentricity e</div><div class="v" id="dos-e">—</div></div>
-          <div class="dos-cell"><div class="k">Inclination i</div><div class="v" id="dos-i">—</div></div>
-          <div class="dos-cell"><div class="k">Ω · ω</div><div class="v" id="dos-angles">—</div></div>
-          <div class="dos-cell"><div class="k">Mean anomaly M</div><div class="v" id="dos-M">—</div></div>
-          <div class="dos-cell"><div class="k">Abs magnitude H</div><div class="v" id="dos-H">—</div></div>
-        </div>
-      </div>
-
-      <div class="mpc-dos-section">
-        <div class="mpc-dos-sh">Derived Geometry</div>
-        <div class="dos-grid">
-          <div class="dos-cell"><div class="k">Perihelion q</div><div class="v" id="dos-q">—</div></div>
-          <div class="dos-cell"><div class="k">Aphelion Q</div><div class="v" id="dos-Q">—</div></div>
-          <div class="dos-cell"><div class="k">Period P</div><div class="v" id="dos-P">—</div></div>
-          <div class="dos-cell"><div class="k">Mean motion n</div><div class="v" id="dos-n">—</div></div>
-          <div class="dos-cell"><div class="k">v at perihelion</div><div class="v" id="dos-vperi">—</div></div>
-          <div class="dos-cell"><div class="k">MOID · Earth</div><div class="v" id="dos-moid">—</div></div>
-        </div>
-        <div style="font-family:var(--font-mono);font-size:10px;color:var(--ink-3);">
-          Tisserand T<sub>J</sub> = <span id="dos-tj">—</span>
-          <span id="dos-tj-note" style="color:var(--ink-4);margin-left:6px;font-size:9px;"></span>
-        </div>
-      </div>
-
-      <div class="mpc-dos-section">
-        <div class="mpc-dos-sh">Physical Estimates (from H magnitude)</div>
-        <div class="dos-grid">
-          <div class="dos-cell dos-cell-full"><div class="k">Diameter estimate (albedo range)</div><div class="v" id="dos-diam">—</div></div>
-          <div class="dos-cell"><div class="k">Mass estimate</div><div class="v" id="dos-mass">—</div></div>
-          <div class="dos-cell"><div class="k">Escape velocity</div><div class="v" id="dos-vesc">—</div></div>
-        </div>
-        <div class="dos-impact-box">
-          <div class="dos-impact-lbl">Impact Energy Estimate · v at perihelion</div>
-          <div style="font-family:var(--font-mono);font-size:12px;color:var(--ink);" id="dos-impact">—</div>
-          <div style="font-family:var(--font-mono);font-size:9.5px;color:var(--ink-3);margin-top:3px;" id="dos-impact-cmp">—</div>
-        </div>
-      </div>
-
-      <div class="mpc-dos-section">
-        <div class="mpc-dos-sh" id="dos-ca-head">Close Approach · N-body RK4 + Monte Carlo</div>
-        <div id="dos-ca-idle" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-4);padding:2px 0 6px;">
-          Loading trajectory…
-        </div>
-        <div id="dos-ca-spinner" class="dos-spinner-wrap" style="display:none;">
-          <div class="dos-spinner"></div>
-          <span>Computing N-body trajectory…</span>
-        </div>
-        <div id="dos-ca-error" style="display:none;font-family:var(--font-mono);font-size:10px;color:var(--amber);padding:6px 0;"></div>
-        <div id="dos-ca-content" style="display:none;">
-          <div id="dos-ca-approx" style="display:none;font-family:var(--font-mono);font-size:9.5px;line-height:1.45;color:var(--amber);border:1px solid rgba(255,176,32,0.35);border-radius:6px;padding:7px 9px;margin-bottom:8px;">
-            Approximate: propagated from MPC elements, not validated against JPL.
-          </div>
-          <div class="dos-ca-box">
-            <div class="dos-ca-lbl">Min. Distance in −2 / +5 yr Window</div>
-            <div class="dos-ca-fig" id="dos-ca-dist">—</div>
-            <div class="dos-ca-sub" id="dos-ca-sub">—</div>
-          </div>
-          <div id="dos-sigma-row" style="font-family:var(--font-mono);font-size:10px;color:var(--ink-3);">
-            Monte Carlo 3σ spread: <span id="dos-sigma" style="color:var(--ink);">—</span>
-          </div>
-          <div id="dos-ca-src" style="display:none;font-family:var(--font-mono);font-size:10px;color:var(--ink-3);">
-            Source: <span style="color:var(--ink);">integrated trajectory (ephem.json)</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="mpc-dos-section">
-        <div class="mpc-dos-sh">Discovery &amp; Physical Data · JPL SBDB</div>
-        <div class="dos-grid">
-          <div class="dos-cell"><div class="k">Discovery date</div><div class="v" id="dos-disc-date">—</div></div>
-          <div class="dos-cell"><div class="k">Discoverer</div><div class="v" id="dos-disc-who">—</div></div>
-          <div class="dos-cell"><div class="k">Albedo pᵥ</div><div class="v" id="dos-albedo">—</div></div>
-          <div class="dos-cell"><div class="k">Rotation</div><div class="v" id="dos-rot">—</div></div>
-          <div class="dos-cell"><div class="k">Spectral class</div><div class="v" id="dos-spec">—</div></div>
-          <div class="dos-cell"><div class="k">Obs arc</div><div class="v" id="dos-arc">—</div></div>
-        </div>
-      </div>
-
-      <div class="mpc-dos-section" style="border-bottom:none;">
-        <a id="dos-jpl-btn" class="dos-jpl-btn" href="#" target="_blank" rel="noopener noreferrer">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-          Open in JPL Small-Body Database
-        </a>
-      </div>
-    </div><!-- /#mpc-dossier -->
-  </div>
-
-  <aside class="sidebar" id="radar-sidebar" data-screen-label="02 Radar — Sidebar">
-    <!-- Mobile bottom-sheet handle (hidden on desktop via CSS display:none) -->
-    <div class="sheet-handle" id="sheet-handle" style="display:none;" role="button" aria-label="Toggle sidebar">
-      <div class="sheet-handle-pip"></div>
-      <div class="sheet-summary">
-        <span class="sheet-summary-name" id="sheet-name">Apophis</span>
-        <span class="risk caution" id="sheet-risk">Caution</span>
-      </div>
-      <svg class="sheet-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg>
-    </div>
-
-    <div class="sb-section sel-card" id="sel-card">
-      <div class="sb-h"><span>Selected Object</span><span class="jpl-badge subtle" style="padding:4px 9px;font-size:9px;">MPC · DE421 N-body</span></div>
-      <div class="title-row">
-        <div>
-          <div class="name" id="sel-name">Apophis</div>
-          <div class="desig" id="sel-desig">99942 · Aten Group · NEA</div>
-        </div>
-        <span class="risk caution" id="sel-risk">Caution</span>
-      </div>
-      <div class="approach">
-        <div class="top" id="sel-top">Next Close Approach</div>
-        <div class="figure" id="sel-figure">—<small>km</small></div>
-        <div class="sub" id="sel-sub">—</div>
-      </div>
-      <div class="elements">
-        <div class="cell"><div class="k">Semi-major</div><div class="v" id="el-a">0.922 <small>AU</small></div></div>
-        <div class="cell"><div class="k">Eccentricity</div><div class="v" id="el-e">0.191</div></div>
-        <div class="cell"><div class="k">Inclination</div><div class="v" id="el-i">3.34<small>°</small></div></div>
-        <div class="cell"><div class="k">Ω · ω</div><div class="v" id="el-o">204·126</div></div>
-      </div>
-      <div class="actions">
-        <a href="/asteroid/99942" id="dossier-btn">Full Dossier →</a>
-        <a href="#" id="focus-btn">Focus</a>
-      </div>
-    </div>
-
-    <div class="sb-section">
-      <div class="sb-h"><span>Catalog</span><span id="result-count"><%= neos.length %> results</span></div>
-      <div class="search">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink-3)"><circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/></svg>
-        <input id="search-input" placeholder="Search by name or designation…" />
-        <span class="kbd">/</span>
-      </div>
-      <div class="filters" id="filter-chips">
-        <button class="chip active" data-risk="all">All</button>
-        <button class="chip" data-risk="hazard">Hazardous</button>
-        <button class="chip" data-risk="caution">Caution</button>
-        <button class="chip" data-risk="monitor">Monitor</button>
-        <button class="chip" data-risk="safe">Safe</button>
-      </div>
-    </div>
-
-    <div class="sb-section">
-      <div class="sb-h"><span>Tracked Objects</span><span>Sorted by Δd</span></div>
-      <div class="neo-list" id="neo-list"></div>
-    </div>
-
-    <div class="sb-section">
-      <div class="sb-h"><span>Simulation</span></div>
-      <div class="playback">
-        <button id="btn-rew" title="Rewind"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M11 6v12L3 12zM20 6v12l-8-6z"/></svg></button>
-        <button id="btn-play" title="Play/Pause"><svg id="play-ic" width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
-        <button id="btn-fwd" title="Forward"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M13 6v12l8-6zM4 6v12l8-6z"/></svg></button>
-        <span class="speed" id="speed-val">×1.0</span>
-      </div>
-      <div class="slider-row">
-        <div class="top"><span class="t">Timestep</span><span class="v" id="dt-val">Δt = 1.0 d</span></div>
-        <input id="dt-slider" type="range" min="0" max="100" value="50" />
-        <div class="ticks"><span>0.001 d</span><span>0.1 d</span><span>10 d</span><span>1 yr</span></div>
-      </div>
-      <div class="control"><div class="label"><span class="t">Jupiter Pull</span><span class="d">Direction of its perturbing acceleration</span></div><div class="toggle on" id="tg-jup"></div></div>
-      <div class="control"><div class="label"><span class="t">Uncertainty Cone</span><span class="d">Widens near gravitational keyholes</span></div><div class="toggle on" id="tg-unc"></div></div>
-      <div class="control"><div class="label"><span class="t">Orbit Trails</span><span class="d">Persistent path history</span></div><div class="toggle on" id="tg-trail"></div></div>
-      <div class="control"><div class="label"><span class="t">All Planets</span><span class="d">Show/hide planet layer</span></div><div class="toggle on" id="tg-planets"></div></div>
-      <div class="control"><div class="label"><span class="t">All Orbits</span><span class="d">Show/hide orbital paths</span></div><div class="toggle on" id="tg-orbits"></div></div>
-      <div class="control"><div class="label"><span class="t">All NEAs (MPC)</span><span class="d">~41k background asteroids</span></div><div class="toggle on" id="tg-mpc"></div></div>
-      <div style="padding:10px 0 4px;border-top:1px solid var(--line);font-family:var(--font-mono);font-size:9px;letter-spacing:0.16em;text-transform:uppercase;color:var(--ink-4);">Individual Planets</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-bottom:8px;">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--ink-3);"><input type="checkbox" id="ptg-mercury" style="accent-color:var(--cobalt);" checked> Mercury</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--ink-3);"><input type="checkbox" id="ptg-venus"   style="accent-color:var(--cobalt);" checked> Venus</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--ink-3);"><input type="checkbox" id="ptg-earth"   style="accent-color:var(--cobalt);" checked> Earth</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--ink-3);"><input type="checkbox" id="ptg-mars"    style="accent-color:var(--cobalt);" checked> Mars</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--ink-3);"><input type="checkbox" id="ptg-jupiter" style="accent-color:var(--cobalt);" checked> Jupiter</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--ink-3);"><input type="checkbox" id="ptg-saturn"  style="accent-color:var(--cobalt);" checked> Saturn</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--ink-3);"><input type="checkbox" id="ptg-uranus"  style="accent-color:var(--cobalt);" checked> Uranus</label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--ink-3);"><input type="checkbox" id="ptg-neptune" style="accent-color:var(--cobalt);" checked> Neptune</label>
-      </div>
-      <div class="sheet-tz">
-        <span class="sheet-label">Timezone</span>
-        <div class="tz-dropdown" id="tz-dropdown-mobile">
-          <button class="tz-trigger" id="tz-trigger-mobile" type="button">
-            <span id="tz-current-mobile">UTC</span>
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4l3 3 3-3"/></svg>
-          </button>
-          <ul class="tz-menu" id="tz-menu-mobile">
-            <li data-tz="UTC">UTC</li>
-            <li data-tz="America/Sao_Paulo">BRT (Brasília)</li>
-            <li data-tz="America/New_York">EST (New York)</li>
-            <li data-tz="America/Los_Angeles">PST (Los Angeles)</li>
-            <li data-tz="Europe/London">GMT (London)</li>
-            <li data-tz="Europe/Paris">CET (Paris)</li>
-            <li data-tz="Asia/Tokyo">JST (Tokyo)</li>
-            <li data-tz="Asia/Shanghai">CST (Shanghai)</li>
-            <li data-tz="Australia/Sydney">AEST (Sydney)</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-
-    <div class="sb-section">
-      <div class="sb-h"><span>Upcoming Alignments</span><span style="font-size:9px;">≤ 15° sep</span></div>
-      <div id="alignments-list" style="display:flex;flex-direction:column;gap:8px;"></div>
-    </div>
-
-    <div class="sb-section" style="border-bottom:none;">
-      <div class="sb-h"><span>Integrator</span><span>N-body · build time</span></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:6px;"><div style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.14em;color:var(--ink-4);text-transform:uppercase;margin-bottom:6px;">Method</div><div style="font-family:var(--font-mono);font-size:12px;">Bulirsch-Stoer</div></div>
-        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:6px;"><div style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.14em;color:var(--ink-4);text-transform:uppercase;margin-bottom:6px;">Planets</div><div style="font-family:var(--font-mono);font-size:12px;color:#6fb4ff;">JPL DE421</div></div>
-      </div>
-    </div>
-  </aside>
-
-  <!-- Mobile FAB — retired (SIMULATE lives in the topbar); kept for the shared
-       live-button JS, permanently hidden via CSS -->
-  <button id="fab-live" class="fab-live" aria-label="Toggle live mode">
-    <span class="fab-dot"></span>
-    <span class="fab-label">SIMULATE</span>
-  </button>
-
-  <!-- Mobile bottom bar — selected object + FOCUS + bottom-sheet trigger -->
-  <div id="mobile-bar" class="mobile-bar">
-    <div class="mb-info">
-      <span class="mb-dot r-caution" id="mb-dot"></span>
-      <span class="mb-name" id="mb-name">Apophis</span>
-    </div>
-    <button class="mb-focus" id="mb-focus">FOCUS</button>
-    <button class="mb-sheet" id="mb-sheet" aria-label="Open object panel">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
-    </button>
-  </div>
-</div>
+<%- include('partials/hud') %>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!-- GLTFLoader served locally (CSP allows 'self' + cdnjs only; cdnjs lacks examples/).
@@ -1340,6 +48,7 @@
 <script src="<%= asset('/js/moonpage.js') %>"></script>
 <script src="<%= asset('/js/eventspage.js') %>"></script>
 <script src="<%= asset('/js/areapick.js') %>"></script>
+<script src="<%= asset('/js/hudpage.js') %>"></script>
 
 <script>
 // ─── Load screen controller ──────────────────────────────────────────────────
@@ -1354,7 +63,7 @@ var _loader = (function () {
   if (!el) return { stage: function () {}, count: function () {}, done: function () {} };
   var W = { catalog: 0.55, assets: 0.30, scene: 0.15 };
   var P = { catalog: 0, assets: 0, scene: 0 };
-  var LABEL = { catalog: 'ACQUIRING CATALOG', assets: 'LOADING SURFACES', scene: 'COMPILING SCENE' };
+  var LABEL = { catalog: 'Placing 41,000 asteroids', assets: 'Loading surfaces', scene: 'Building the scene' };
   var fill = document.getElementById('rl-fill');
   var pctEl = document.getElementById('rl-pct');
   var statusEl = document.getElementById('rl-status');
@@ -1448,6 +157,10 @@ const NEOS = <%- JSON.stringify(neos.map(n => ({
   vel:      n.velocity_kms,
   U:        n.uncertaintyU,
   nextKind: n.nextApproachKind,
+  nextT:    n.nextApproachTime,
+  km:       n.missDist_km,
+  D:        n.diameter_est_km,          // measured when Dm, otherwise from its brightness
+  Dm:       n.diameter_km != null,
   lastObs:  n.lastObs,
 }))) %>;
 
@@ -1488,11 +201,11 @@ const state = {
   // playing=true  → simulate mode (dt accumulates)
   // Deep-link dates start in simulate so the specific date is shown.
   playing: !!_FOCUS_DATE, speed: 1.0,
-  daysPerSec: 12,
+  daysPerSec: 1 / 86400,
   simTime: _FOCUS_DATE
     ? _initSimTime
     : (Date.now() - (Date.UTC(2000, 0, 1, 12, 0, 0) + 9643 * 86400000)) / 86400000,
-  jupiter: true, saturn: true, uncertainty: true, trails: true, inner: false,
+  jupiter: false, saturn: true, uncertainty: true, inner: false,
   // ── Free-orbit perspective camera (NASA Eyes style) ──
   // The renderer derives the camera position by spherical coordinates around
   // the target; the ecliptic plane is world XY and +z is "up".
@@ -1502,7 +215,9 @@ const state = {
     theta: 0,              // azimuth, rad (rotation about the ecliptic normal)
     phi: 1.20,             // elevation, rad (~69° — tilted near-top-down, Eyes-like)
   },
-  showPlanets: true, showOrbits: true, showMPC: true,
+  showPlanets: true, showOrbits: true, showMPC: true, showNames: true,
+  showNeo: false,          // orbits of every tracked asteroid, not only the selected one
+  hudOff: false, lineSel: false,
   showMag: false,          // focus mode: magnetic field of the focused planet/moon
   planetToggles: { mercury:true, venus:true, earth:true, mars:true, jupiter:true, saturn:true, uranus:true, neptune:true },
   // ── Focus mode — cinematic camera follow on the MAIN scene ──
@@ -1571,28 +286,6 @@ function orbitPos(o, t) {
   }
   const ang=((o.w||0)+(o.om||0))*Math.PI/180;
   return { x:x*Math.cos(ang)-y*Math.sin(ang), y:x*Math.sin(ang)+y*Math.cos(ang), z:0 };
-}
-
-// ─── Moons — the shared MOONS table + moonLocalPos live in renderer3d.js ─────
-// (classic scripts share the global scope; renderer3d.js loads first)
-function _moonWorldPos(id, t) {                                  // heliocentric, AU
-  var md = MOONS_BY_ID[id];
-  var pIdx = PLANETS.findIndex(function (p) { return p.key === md.parent; });
-  var pp;
-  if (pIdx >= 0) {
-    pp = orbitPos(PLANETS[pIdx], t);
-  } else {
-    // Parent is a dwarf planet (Charon → Pluto): inclined orbit, so it has a z
-    var dIdx = DWARF_PLANETS.findIndex(function (d) { return d.id === md.parent; });
-    pp = orbitPos(DWARF_ELEMS[dIdx], t);
-  }
-  var lp = moonLocalPos(md, t);
-  return { x: pp.x + lp.x, y: pp.y + lp.y, z: (pp.z || 0) + lp.z, parentIdx: pIdx, parentPos: pp };
-}
-// Circular-orbit speed around the parent, km/s
-// Current orbital speed of a moon around its parent (its real, elliptical motion)
-function _moonOrbSpeedKms(md) {
-  return _speedKms(function (tt) { return moonLocalPos(md, tt); }, state.simTime);
 }
 
 // ─── MPC asteroid layer (Layer 2 — Keplerian + Laplace-Lagrange secular) ─────
@@ -1728,10 +421,9 @@ async function loadMPCAsteroids() {
 
     // Update HUD catalog count
     var el = document.getElementById('hud-catalog-count');
-    var el2 = document.getElementById('hud-catalog-line');
     // MPC dots plus the tracked objects (their MPC copies are not drawn twice)
     if (el) el.textContent = (_mpcAsteroids.length + NEOS.length).toLocaleString();
-    if (el2) el2.style.display = '';
+    document.querySelectorAll('#menu .cat').forEach(function (x) { x.hidden = false; });
   } catch (e) {
     console.warn('[MPC] Failed to load asteroids:', e.message);
   }
@@ -1885,7 +577,7 @@ function _renderDossierStatic(data) {
   _setText('dos-a',      ast.a  != null ? ast.a.toFixed(4)  + ' <small>AU</small>' : '—');
   _setText('dos-e',      ast.e  != null ? ast.e.toFixed(6)  : '—');
   _setText('dos-i',      ast.i  != null ? ast.i.toFixed(3)  + ' <small>°</small>'  : '—');
-  _setText('dos-angles', (ast.node != null ? ast.node.toFixed(2) : '—') + ' · ' + (ast.w != null ? ast.w.toFixed(2) : '—'));
+  _setText('dos-angles', (ast.node != null ? ast.node.toFixed(2) : '—') + ', ' + (ast.w != null ? ast.w.toFixed(2) : '—'));
   _setText('dos-M',      ast.M  != null ? ast.M.toFixed(3)  + ' <small>°</small>'  : '—');
   _setText('dos-H',      ast.H  != null ? ast.H.toFixed(1)  : '—');
 
@@ -1901,7 +593,7 @@ function _renderDossierStatic(data) {
   if (moidAU != null && isFinite(moidAU)) {
     const moidLD = (moidAU / 0.00257).toFixed(2);
     const moidClass = moidAU <= 0.05 ? 'color:var(--amber)' : '';
-    moidStr = '<span style="' + moidClass + '">' + moidAU.toFixed(5) + ' <small>AU</small></span> · ' + moidLD + ' <small>LD</small>';
+    moidStr = '<span style="' + moidClass + '">' + moidAU.toFixed(5) + ' <small>AU</small></span>, ' + moidLD + ' <small>LD</small>';
   }
   _setText('dos-moid', moidStr);
 
@@ -1938,7 +630,7 @@ function _renderDossierStatic(data) {
     else if (tung < 2) impCmp = (d.impact_Mt / 12).toFixed(2) + '× Tunguska';
     else impCmp = (d.impact_Mt / 12).toFixed(0) + '× Tunguska';
     _setText('dos-impact', impStr);
-    if (d.v_impact_kms != null) impCmp += ' · at ' + d.v_impact_kms.toFixed(1) + ' km/s';
+    if (d.v_impact_kms != null) impCmp += ', at ' + d.v_impact_kms.toFixed(1) + ' km/s';
     _setText('dos-impact-cmp', impCmp);
   } else {
     _setText('dos-impact', '—'); _setText('dos-impact-cmp', '—');
@@ -1970,7 +662,7 @@ function _renderDossierTrajectory(result) {
   document.getElementById('dos-sigma-row').style.display = '';
   document.getElementById('dos-ca-src').style.display = 'none';
   const head = document.getElementById('dos-ca-head');
-  if (head) head.textContent = 'Close Approach · N-body RK4 + Monte Carlo';
+  if (head) head.textContent = 'Closest pass';
 
   // Distance. This came from RK4 over raw MPC elements with no JPL check, so
   // it is shown to 2 significant figures rather than to the kilometre.
@@ -1980,8 +672,8 @@ function _renderDossierTrajectory(result) {
     distStr = km < 384400
       ? _sig2(km).toLocaleString('en-US') + ' <small>km</small>'
       : _sig2(ca.dist_AU / _LD_AU) + ' <small>LD</small>';
-    subStr = (ca.date || '—') + ' · ~' +
-             _sig2(ca.dist_AU) + ' AU · ' +
+    subStr = (ca.date || '—') + ', ~' +
+             _sig2(ca.dist_AU) + ' AU, ' +
              (ca.rel_vel_kms != null ? _sig2(ca.rel_vel_kms) + ' km/s relative' : '—');
   }
   _setText('dos-ca-dist', distStr);
@@ -2059,7 +751,7 @@ function _renderDossierHiFi(o) {
   document.getElementById('dos-sigma-row').style.display = 'none';
   document.getElementById('dos-ca-src').style.display = '';
   const head = document.getElementById('dos-ca-head');
-  if (head) head.textContent = 'Close Approach · integrated N-body (DE421)';
+  if (head) head.textContent = 'Closest pass, integrated trajectory';
 
   const tj = _tJ(state.simTime), t0 = tj - 2 * 365.25, t1 = tj + 5 * 365.25;
   const ca = (o.traj && o.traj.ca) || [];
@@ -2075,7 +767,7 @@ function _renderDossierHiFi(o) {
     distStr = km < 384400
       ? Math.round(km).toLocaleString('en-US') + ' <small>km</small>'
       : (best[1] / _LD_AU).toFixed(3) + ' <small>LD</small>';
-    subStr = _dateFromTJ(best[0]) + ' · ' + best[1].toFixed(5) + ' AU · ' +
+    subStr = _dateFromTJ(best[0]) + ', ' + best[1].toFixed(5) + ' AU, ' +
              (best[2] != null ? best[2].toFixed(2) + ' km/s relative' : '—');
   } else {
     // Nothing catalogued in the window, which only means the object never came
@@ -2084,8 +776,8 @@ function _renderDossierHiFi(o) {
     const samp = _minGeoDistance(o.traj, t0, t1);
     if (samp) {
       distStr = _sig2(samp.au / _LD_AU) + ' <small>LD</small>';
-      subStr = 'closest around ' + _dateFromTJ(samp.t) + ' · ~' + _sig2(samp.au) +
-               ' AU · sampled from the integrated trajectory';
+      subStr = 'closest around ' + _dateFromTJ(samp.t) + ', ~' + _sig2(samp.au) +
+               ' AU, sampled from the integrated trajectory';
     } else {
       subStr = 'No Earth pass inside the window';
     }
@@ -2227,8 +919,9 @@ function _elemsFromEpoch(d) {
 const DWARF_ELEMS = DWARF_PLANETS.map(_elemsFromEpoch);   // no epoch_jd → J2000, unchanged
 const COMET_ELEMS = COMETS.map(_elemsFromEpoch);
 
-const _container = document.querySelector('.canvas-area');
-const _renderer  = new ThreeJSRenderer(_container, {
+const _container = document.querySelector('.canvas-area');   // state classes
+const _sky       = document.getElementById('sky');            // the part the scene fills
+const _renderer  = new ThreeJSRenderer(_sky, {
   planets: PLANETS.map(p => ({ key:p.key, name:p.name, color:p.color, r:p.r, glow:!!p.glow, ring:!!p.ring, orbitPts: planetPathPts(p.key, state.simTime, 360) })),
   neos:    NEOS.map(n => ({ id:n.id, name:n.name, risk:n.risk, orbitPts: buildOrbitPts(n, 200) })),
   // 512 segments for comets: uniform-M sampling starves the perihelion whip
@@ -2283,15 +976,14 @@ let _orbitCheckAt = 0;
 const cv = _renderer.domElement;
 let W=0, H=0, DPR=1;
 function resize() {
-  const r=_container.getBoundingClientRect();
+  const r=_sky.getBoundingClientRect();
   W=r.width; H=r.height; DPR=Math.max(1,window.devicePixelRatio||1);
   _renderer.resize();
 }
 resize(); window.addEventListener('resize', resize);
-// The mobile canvas also resizes WITHOUT a window resize (45vh squeeze while
-// the bottom sheet is open) — observe the container itself
+// The sky also changes size without a window resize (hidden interface on a phone)
 if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(function () { resize(); }).observe(_container);
+  new ResizeObserver(function () { resize(); }).observe(_sky);
 }
 
 // ─── World → screen through the renderer's view-projection matrix ────────────
@@ -2350,6 +1042,23 @@ function computeActiveConjunctions(t) {
 const _CONE_N = 101;
 const _coneUpper = new Float32Array(_CONE_N * 3);
 const _coneLower = new Float32Array(_CONE_N * 3);
+// ─── Moons — the shared MOONS table + moonLocalPos live in renderer3d.js ─────
+// (classic scripts share the global scope; renderer3d.js loads first)
+function _moonWorldPos(id, t) {                                  // heliocentric, AU
+  var md = MOONS_BY_ID[id];
+  var pIdx = PLANETS.findIndex(function (p) { return p.key === md.parent; });
+  var pp;
+  if (pIdx >= 0) {
+    pp = orbitPos(PLANETS[pIdx], t);
+  } else {
+    // Parent is a dwarf planet (Charon → Pluto): inclined orbit, so it has a z
+    var dIdx = DWARF_PLANETS.findIndex(function (d) { return d.id === md.parent; });
+    pp = orbitPos(DWARF_ELEMS[dIdx], t);
+  }
+  var lp = moonLocalPos(md, t);
+  return { x: pp.x + lp.x, y: pp.y + lp.y, z: (pp.z || 0) + lp.z, parentIdx: pIdx, parentPos: pp };
+}
+
 // Position uncertainty of the selected object, honestly sized. The Minor
 // Planet Center's U parameter bounds the in-orbit runoff after 10 years
 // (arcsec); the band is ±3σ along the orbit, grown linearly in time from the
@@ -2438,7 +1147,7 @@ const _frame = {
   // Magnetic field overlay: key into MAGNETOSPHERES (renderer3d.js) or null
   mag: { key: null, kind: null, data: null, products: null, W: null },
   simRate: 0,              // sim days per real second (the renderer rate-limits spin with it)
-  promoted: { active:false, focused:false, x:0, y:0, z:0, ex:0, ey:0, distLD:'', radius:0 },
+  promoted: { active:false, focused:false, x:0, y:0, z:0, ex:0, ey:0, distText:'', radius:0 },
 };
 
 let last=performance.now();
@@ -2523,7 +1232,7 @@ function tick(now) {
       const ep=orbitPos(PLANETS[2],t);
       pr.active=true; pr.x=sx; pr.y=sy; pr.z=sz; pr.ex=ep.x; pr.ey=ep.y;
       pr.radius=srcRadius;
-      pr.distLD=(Math.hypot(sx-ep.x,sy-ep.y,sz-ep.z)/0.00257).toFixed(2);
+      pr.distText=hudKmWords(Math.hypot(sx-ep.x,sy-ep.y,sz-ep.z)*EV_AU);
       // Focus flag: only then does the renderer apply the big min-px floor —
       // a dossier promotion viewed from the map stays a small marker
       pr.focused = !!(state.focusTarget && (tg.type==='neo' || tg.type==='mpc'));
@@ -2671,63 +1380,23 @@ function tick(now) {
   _evTick(dt, t);
 
   _renderer.render(state, _frame);
-  areaLabels(_renderer.octx);
-  _earthLabels(_renderer.octx);
-  _moonLabels(_renderer.octx);
+  if (!state.hudOff) { areaLabels(_renderer.octx); _earthLabels(_renderer.octx); _moonLabels(_renderer.octx); hudLine(_renderer.octx); }
   _evLabels(_renderer.octx);
   _rdHud(now);
   _epHud(); _luHud();
-  updateScaleBar();
-  updateClock();
+  hudTick(dt, now);
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
 
-// Display timezone — physics always runs in UTC/J2000 internally
+// Display time zone: physics always runs in UTC
 var _selectedTz = (function () {
   try {
-    var known = ['UTC','America/Sao_Paulo','America/New_York','America/Los_Angeles',
-                 'Europe/London','Europe/Paris','Asia/Tokyo','Asia/Shanghai','Australia/Sydney'];
-    var btz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    return known.includes(btz) ? btz : 'UTC';
+    var tz = localStorage.getItem('neoradar.tz') || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });   // throws when unknown
+    return tz;
   } catch (e) { return 'UTC'; }
 }());
-
-function updateClock() {
-  var epoch = new Date(Date.UTC(2026, 4, 27, 12, 0, 0));
-  var d     = new Date(epoch.getTime() + state.simTime * 86400000);
-  var fmt   = new Intl.DateTimeFormat('en-CA', {
-    timeZone: _selectedTz,
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false,
-  });
-  var p = Object.fromEntries(fmt.formatToParts(d).map(function (x) { return [x.type, x.value]; }));
-  var tzLabel = _selectedTz === 'UTC' ? 'UTC' : _selectedTz.split('/').pop().replace(/_/g, ' ');
-  document.getElementById('sim-clock-val').textContent =
-    p.year + '·' + p.month + '·' + p.day + ' ' + p.hour + ':' + p.minute + ' ' + tzLabel;
-}
-function updateScaleBar() {
-  // Perspective: px-per-AU is only meaningful at one depth — we measure it at
-  // the camera-target plane, so the bar stays honest as the dolly moves
-  const ROUND = [1e-5,2e-5,5e-5,1e-4,2e-4,5e-4,0.001,0.002,0.005,0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100];
-  const scale = pxPerAU();
-  let chosen = ROUND[0];
-  for (const v of ROUND) {
-    chosen = v;
-    if (v * scale >= 80) break;
-  }
-  const barPx = Math.round(chosen * scale);
-  const label = chosen >= 0.01 ? chosen + ' AU'
-    : Math.round(chosen * 1.496e8).toLocaleString('en-US') + ' km';
-  const line = document.getElementById('dyn-scale-line');
-  const lbl  = document.getElementById('dyn-scale-label');
-  if (line) line.style.width = barPx + 'px';
-  if (lbl)  lbl.textContent  = label;
-  const sv = document.getElementById('scale-val');
-  if (sv) sv.textContent = scale >= 1
-    ? '1 AU = ' + scale.toFixed(0) + ' px'
-    : '1 AU = ' + scale.toFixed(2) + ' px';
-}
 
 // Vis-viva orbital speed: v = sqrt(GM*(2/r - 1/a)) in km/s
 function visVivaKms(a, r) {
@@ -2753,11 +1422,13 @@ function _focusFromSearch(target){
 window.radarGo = function (name) {
   if (name === 'iss') { _satFocusId(25544); return; }
   if (name === 'events') { _evOpen(true); return; }
+  if (name === 'keys') { document.getElementById('keys').showModal(); return; }
+  if (name === 'apophis') { state.selectedId = '99942'; renderSelected(); tmGo(NEOS.find(n => n.id === '99942').t, true); return; }
   const lu = { earthrise: 'rise', apollo11: '11', apollo17: '17' }[name]; if (lu) { moonGo(lu); return; }
   const r = SEARCH_INDEX.find(x => x.name.toLowerCase() === name); if (r && r.onPick) r.onPick();
 };
 (function () {
-  const evm = location.search.match(/[?&]event=([\w%.-]{3,80})/), go = evm ? 'event' : (location.search.match(/[?&]go=(earth|iss|sun|saturn|moon|earthrise|apollo11|apollo17|events)\b/) || [])[1], el = document.querySelector('.radar-loader'); if (!go) return;
+  const evm = location.search.match(/[?&]event=([\w%.-]{3,80})/), go = evm ? 'event' : (location.search.match(/[?&]go=(earth|iss|sun|saturn|moon|earthrise|apollo11|apollo17|events|apophis|keys)\b/) || [])[1], el = document.querySelector('.radar-loader'); if (!go) return;
   const o = new MutationObserver(() => { if (el.classList.contains('is-done')) { o.disconnect(); setTimeout(() => { if (evm) evGo(decodeURIComponent(evm[1])); else radarGo(go); }, 500); } });
   o.observe(el, { attributes: true, attributeFilter: ['class'] });
 })();
@@ -2772,15 +1443,11 @@ function _focusMPCByName(keys){
   if (ast) { _focusFromSearch({type:'mpc', ast:ast}); return true; }
   return false;
 }
-const _BADGE_COLORS = {
-  NEO:'#6fb4ff', STAR:'#ffd27a', PLANET:'#e8cda0', MOON:'#c0c6d8',
-  DWARF:'#c4ceb6', COMET:'#8cd6e0', MODEL:'#d0a0ff', SAT:'#79f7a8',
-};
 const SEARCH_INDEX = (function(){
   const idx=[];
   NEOS.forEach((n,i)=>idx.push({ name:n.name, sub:n.desig, kind:'NEO',
     onPick(){ state.selectedId=n.id; renderSelected(); _focusFromSearch({type:'neo',idx:i}); } }));
-  idx.push({ name:'Sun', sub:'Star · Sol', kind:'STAR', onPick(){ _focusFromSearch({type:'sun'}); } });
+  idx.push({ name:'Sun', sub:'Star', kind:'STAR', onPick(){ _focusFromSearch({type:'sun'}); } });
   PLANETS.forEach((p,i)=>idx.push({ name:p.name, sub:'Planet', kind:'PLANET',
     onPick(){ _focusFromSearch({type:'planet',idx:i}); } }));
   MOONS.forEach(m=>idx.push({ name:m.name, sub:'Moon of '+_cap(m.parent), kind:'MOON',
@@ -2789,9 +1456,9 @@ const SEARCH_INDEX = (function(){
     onPick(){ _focusFromSearch({type:'dwarf',idx:i}); } }));
   COMETS.forEach((c,i)=>idx.push({ name:c.name, sub:'Comet', kind:'COMET',
     onPick(){ _focusFromSearch({type:'comet',idx:i}); } }));
-  idx.push({ name:'International Space Station', sub:'ISS · where it is right now', kind:'SAT', onPick(){ _satFocusId(25544); } });
-  idx.push({ name:'Tiangong Space Station', sub:'CSS · where it is right now', kind:'SAT', onPick(){ _satFocusId(48274); } });
-  idx.push({ name:'Hubble Space Telescope', sub:'HST · where it is right now', kind:'SAT', onPick(){ _satFocusId(20580); } });
+  idx.push({ name:'International Space Station', sub:'ISS, where it is right now', kind:'SAT', onPick(){ _satFocusId(25544); } });
+  idx.push({ name:'Tiangong Space Station', sub:'CSS, where it is right now', kind:'SAT', onPick(){ _satFocusId(48274); } });
+  idx.push({ name:'Hubble Space Telescope', sub:'HST, where it is right now', kind:'SAT', onPick(){ _satFocusId(20580); } });
   idx.push({ name:'Vesta', sub:'Asteroid (shape model)', kind:'MODEL',
     onPick(){ _focusMPCByName(['vesta','4']); } });
   // Dedup by lowercased name — earlier wins, so Toutatis stays a NEO and Ceres
@@ -2801,86 +1468,10 @@ const SEARCH_INDEX = (function(){
   return out;
 })();
 
-function renderList() {
-  const q=state.search.toLowerCase().trim();
-  const listEl=document.getElementById('neo-list');
-  if (q) {
-    // ── Search mode — every body type, type badges, direct focus on click ──
-    const results=SEARCH_INDEX.filter(r=>
-      r.name.toLowerCase().includes(q)||(r.sub&&r.sub.toLowerCase().includes(q))
-    ).concat(_satSearch(q)).slice(0,80);
-    document.getElementById('result-count').textContent=`${results.length} result${results.length===1?'':'s'}`;
-    listEl.innerHTML=results.map(r=>{
-      const col=_BADGE_COLORS[r.kind]||'#aab4d2';
-      const badge=`<span style="font-family:var(--font-mono);font-size:8.5px;letter-spacing:0.12em;padding:2px 6px;border-radius:999px;border:1px solid ${col}55;color:${col};margin-left:7px;vertical-align:middle;">${r.kind}</span>`;
-      return `<div class="neo-item search-item" data-sidx="${results.indexOf(r)}">
-        <div class="name">${r.name}${badge}</div>
-        <div class="desig">${r.sub||''}</div>
-      </div>`;
-    }).join('');
-    listEl.querySelectorAll('.search-item').forEach(el=>el.addEventListener('click',()=>{
-      const r=results[+el.dataset.sidx]; if(r&&r.onPick)r.onPick();
-    }));
-    return;
-  }
-  // ── Browse mode — NEOs filtered by the risk chip (original behavior) ──
-  const filtered=NEOS.filter(n=>{
-    if(state.filter!=='all'&&n.risk!==state.filter)return false;
-    return true;
-  }).sort((a,b)=>a.nextLD-b.nextLD);
-  document.getElementById('result-count').textContent=`${filtered.length} result${filtered.length===1?'':'s'}`;
-  listEl.innerHTML=filtered.map(n=>`
-    <div class="neo-item r-${n.risk}${state.selectedId===n.id?' selected':''}" data-id="${n.id}">
-      <div class="name"><span class="risk-dot"></span>${n.name}</div>
-      <div class="desig">${n.desig}</div>
-      <div class="ld">${n.nextLD<1?n.nextLD.toFixed(2):n.nextLD.toFixed(1)}<small>LUNAR DIST</small></div>
-    </div>`).join('');
-  listEl.querySelectorAll('.neo-item').forEach(el=>el.addEventListener('click',()=>{state.selectedId=el.dataset.id;renderList();renderSelected();}));
-}
-function renderSelected() {
-  const n=NEOS.find(x=>x.id===state.selectedId); if(!n)return;
-  document.getElementById('sel-name').textContent=n.name;
-  document.getElementById('sel-desig').textContent=`${n.desig} · NEA`;
-  const re=document.getElementById('sel-risk'); re.className=`risk ${n.risk}`; re.textContent=n.label;
-  document.getElementById('sel-figure').innerHTML=`${n.nextKm}<small>km</small>`;
-  document.getElementById('sel-top').textContent = n.nextKind === 'closest' ? 'Closest Pass Before 2100' : 'Next Close Approach';
-  document.getElementById('sel-sub').textContent=`${n.nextDate} — ${n.nextLD} LD — ${n.vel} km/s relative`;
-  document.getElementById('el-a').innerHTML=`${n.a.toFixed(3)} <small>AU</small>`;
-  document.getElementById('el-e').textContent=n.e.toFixed(3);
-  document.getElementById('el-i').innerHTML=`${n.i.toFixed(2)}<small>°</small>`;
-  document.getElementById('el-o').textContent=`${n.om.toFixed(0)}·${n.w.toFixed(0)}`;
-}
-function renderAlignments() {
-  const list = document.getElementById('alignments-list');
-  if (!list) return;
-  if (!ALIGNMENTS || !ALIGNMENTS.length) {
-    list.innerHTML='<div style="font-family:var(--font-mono);font-size:11px;color:var(--ink-4);padding:4px 0;">No conjunctions found in next 12 months.</div>';
-    return;
-  }
-  list.innerHTML = ALIGNMENTS.map(al=>`
-    <div style="padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,0.01);">
-      <div style="font-family:var(--font-display);font-weight:500;font-size:13px;margin-bottom:4px;">${al.bodies.join(' ↔ ')}</div>
-      <div style="font-family:var(--font-mono);font-size:10px;color:var(--ink-3);">${al.date} · ${al.minSeparation}° sep${al.type==='triple'?' · triple':''}</div>
-      <button data-simday="${al.simDay}" style="margin-top:8px;padding:3px 10px;border:1px solid var(--line);border-radius:4px;background:transparent;color:var(--ink-3);font-family:var(--font-mono);font-size:10px;cursor:pointer;transition:all 160ms;">Jump →</button>
-    </div>
-  `).join('');
-  list.querySelectorAll('[data-simday]').forEach(btn=>{
-    btn.addEventListener('click',()=>{
-      // Live mode pins the clock to now on every frame, so leave it first
-      if(!state.playing) _handleLive();
-      state.simTime=parseFloat(btn.dataset.simday);
-    });
-    // Hover colour, bound here because the CSP blocks inline on* attributes
-    btn.addEventListener('mouseover',()=>{ btn.style.color='var(--ink)'; });
-    btn.addEventListener('mouseout',()=>{ btn.style.color='var(--ink-3)'; });
-  });
-}
-
-document.getElementById('search-input').addEventListener('input',e=>{state.search=e.target.value;renderList();});
-document.querySelectorAll('#filter-chips .chip').forEach(c=>c.addEventListener('click',()=>{state.filter=c.dataset.risk;document.querySelectorAll('#filter-chips .chip').forEach(x=>x.classList.toggle('active',x===c));renderList();}));
-function toggle(id,key,cb){const el=document.getElementById(id);if(!el)return;el.addEventListener('click',function(){state[key]=!state[key];this.classList.toggle('on',state[key]);if(cb)cb();});}
+// Lists, selected object, clock and panels: public/js/hudpage.js
+function toggle(id,key,cb){const el=document.getElementById(id);if(!el)return;el.addEventListener('click',function(){state[key]=!state[key];this.classList.toggle('on',state[key]);this.setAttribute('aria-checked',state[key]);if(cb)cb();});}
 toggle('tg-jup','jupiter',()=>{});
-toggle('tg-unc','uncertainty'); toggle('tg-trail','trails');
+toggle('tg-unc','uncertainty'); toggle('tg-names','showNames'); toggle('tg-neo','showNeo');
 toggle('tg-planets','showPlanets'); toggle('tg-orbits','showOrbits');
 toggle('tg-mpc','showMPC', () => { if (state.showMPC && !_mpcLoaded) loadMPCAsteroids(); });
 
@@ -2891,17 +1482,6 @@ toggle('tg-mpc','showMPC', () => { if (state.showMPC && !_mpcLoaded) loadMPCAste
   el.checked=state.planetToggles[key];
   el.addEventListener('change',()=>{ state.planetToggles[key]=el.checked; });
 });
-const dtSlider=document.getElementById('dt-slider');
-dtSlider.addEventListener('input',()=>{const v=parseFloat(dtSlider.value),lo=Math.log(0.001),hi=Math.log(365),d=Math.exp(lo+(v/100)*(hi-lo));state.daysPerSec=Math.max(0.1,d*10);document.getElementById('dt-val').textContent=`Δt = ${d<1?d.toFixed(3):d<10?d.toFixed(2):d.toFixed(0)} d`;dtSlider.style.setProperty('--p',v+'%');});
-dtSlider.style.setProperty('--p',dtSlider.value+'%');
-const playIc=document.getElementById('play-ic');
-document.getElementById('btn-play').addEventListener('click',()=>{
-  state.playing=!state.playing;
-  playIc.innerHTML=state.playing?'<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>';
-  _updateLiveBtn();
-});
-document.getElementById('btn-fwd').addEventListener('click',()=>{state.speed=Math.min(8,state.speed*2);document.getElementById('speed-val').textContent='×'+state.speed.toFixed(1);});
-document.getElementById('btn-rew').addEventListener('click',()=>{state.speed=Math.max(0.125,state.speed/2);document.getElementById('speed-val').textContent='×'+state.speed.toFixed(1);});
 // ─── Focus Mode ──────────────────────────────────────────────────────────────
 // Double-click any object (planet, Moon, tracked NEO, MPC asteroid) — or press
 // F on hover, or the sidebar Focus button — for a cinematic single-object view.
@@ -3140,7 +1720,7 @@ function _magTick(dt, t) {
 }
 
 function _fmtKmShort(km) {
-  if (km >= 1e6) return (km / 1e6).toFixed(2) + ' M km';
+  if (km >= 1e6) return (km / 1e6).toFixed(2) + ' million km';
   return (Math.round(km / 100) * 100).toLocaleString('en-US') + ' km';
 }
 function _magRow(k, v) {
@@ -3154,7 +1734,7 @@ function _refreshMagHud() {
   var btn = document.getElementById('fh-mag-btn');
   btn.classList.toggle('on', state.showMag);
   btn.setAttribute('aria-pressed', state.showMag ? 'true' : 'false');
-  document.getElementById('fh-mag-sw').textContent = state.showMag ? 'ON' : 'OFF';
+  
   document.getElementById('fh-mag-info').hidden = !state.showMag;
   if (!state.showMag) return;
   var body = NEOMag.BODIES[key];
@@ -3176,16 +1756,16 @@ function _refreshMagHud() {
   function muT(v) { return v >= 1000 ? (v / 1000).toFixed(v >= 1e5 ? 0 : 1) + ' µT' : Math.round(v) + ' nT'; }
   if (body.embedded) {
     var nr = n ? n.neutralR : null;
-    html += _magRow('CLOSED FIELD TO', nr ? nr.toFixed(2) + ' radii' : '…');
+    html += _magRow('Field closed up to', nr ? nr.toFixed(2) + ' radii' : '…');
     html += _magRow("JUPITER'S FIELD HERE", n ? Math.round(n.ambient) + ' nT' : '…');
   } else {
     var r0 = n ? n.r0 : s.r0, rbs = n ? n.rbs : s.rbs, sw = n || { Dp: s.sw.Dp, v: s.sw.v, live: s.sw.live };
-    html += _magRow('MAGNETOPAUSE', r0.toFixed(1) + ' radii · ' + _fmtKmShort(r0 * Rkm));
-    html += _magRow('BOW SHOCK', rbs.toFixed(1) + ' radii');
-    html += _magRow('SOLAR WIND', (sw.Dp < 0.1 ? sw.Dp.toFixed(3) : sw.Dp.toFixed(2)) + ' nPa · ' + Math.round(sw.v) + ' km/s' + (sw.live ? ' · LIVE' : ''));
+    html += _magRow('Magnetopause', r0.toFixed(1) + ' radii, ' + _fmtKmShort(r0 * Rkm));
+    html += _magRow('Bow shock', rbs.toFixed(1) + ' radii');
+    html += _magRow('Solar wind', (sw.Dp < 0.1 ? sw.Dp.toFixed(3) : sw.Dp.toFixed(2)) + ' nPa, ' + Math.round(sw.v) + ' km/s' + (sw.live ? ', live' : ''));
   }
-  html += _magRow('DIPOLE TILT', deg(s.tiltDeg) + ' from spin axis');
-  if (n && n.psiNDeg != null) html += _magRow('TILT TO WIND', 'N pole ' + deg(Math.abs(n.psiNDeg)) + (n.psiNDeg >= 0 ? ' toward' : ' away'));
+  html += _magRow('Tilt of the field', deg(s.tiltDeg) + ' from spin axis');
+  if (n && n.psiNDeg != null) html += _magRow('Toward the wind', 'N pole ' + deg(Math.abs(n.psiNDeg)) + (n.psiNDeg >= 0 ? ' toward' : ' away'));
   if (n && n.recon) {
     // Dayside reconnection now, and the open flux it keeps in the lobes
     var rc = n.recon, kV = rc.phiD / 1e3;
@@ -3193,24 +1773,24 @@ function _refreshMagHud() {
     // on: the shear where the X-line is strongest; off: the shear at the nose and what onset needs there
     var sh = on && rc.shearMax != null ? rc.shearMax : rc.shearNose;
     sh = sh != null ? Math.round(sh) + '°' : '…';
-    html += _magRow('RECONNECTION', on ? (kV < 10 ? kV.toFixed(1) : Math.round(kV)) + ' kV · shear ' + sh
-                                       : 'OFF · shear ' + sh + (rc.needDeg != null ? ', needs ' + Math.round(rc.needDeg) + '°' : ''));
+    html += _magRow('Reconnection', on ? (kV < 10 ? kV.toFixed(1) : Math.round(kV)) + ' kV, shear ' + sh
+                                       : 'off, shear ' + sh + (rc.needDeg != null ? ', needs ' + Math.round(rc.needDeg) + '°' : ''));
     // how open, against the most this wind could open or the lobes could hold
     var ph = n.openFlux, cap = Math.min(n.phiSat, n.phiLobe), fr = cap > 0 ? ph / cap : 0;
     var full = ph >= 0.97 * n.phiLobe, rate = rc.phiD - ph / n.tauN;
     var trend = full || Math.abs(rate) < 0.03 * cap / n.tauN ? 'steady' : rate > 0 ? 'rising' : 'falling';
     var fx = ph >= 1e7 ? (ph / 1e9).toFixed(ph >= 1e10 ? 0 : ph >= 1e9 ? 1 : 2) + ' GWb' : (ph / 1e6).toFixed(ph >= 1e6 ? 1 : 2) + ' MWb';
-    html += _magRow('OPEN FLUX', fx + ' · ' + trend);
-    html += _magRow('MAGNETOSPHERE', fr >= 0.5 ? 'OPEN' : fr >= 0.15 ? 'PARTLY OPEN' : 'MOSTLY CLOSED');
+    html += _magRow('Open flux', fx + ', ' + trend);
+    html += _magRow('Magnetosphere', fr >= 0.5 ? 'open' : fr >= 0.15 ? 'partly open' : 'mostly closed');
   }
-  html += _magRow('SURFACE FIELD', p ? muT(p.surfMin) + ' to ' + muT(p.surfMax) : '…');
-  if (body.aurora) html += _magRow('AURORAL OVAL', p && p.ovalN ? Math.round(p.ovalN[0]) + ' to ' + Math.round(p.ovalN[1]) + '° mag. lat' : '…');
-  html += _magRow('POLARITY', s.polarity === 'south' ? 'moment points south' : 'moment points north');
+  html += _magRow('At the surface', p ? muT(p.surfMin) + ' to ' + muT(p.surfMax) : '…');
+  if (body.aurora) html += _magRow('Auroral oval', p && p.ovalN ? Math.round(p.ovalN[0]) + ' to ' + Math.round(p.ovalN[1]) + '° mag. lat' : '…');
+  html += _magRow('Polarity', s.polarity === 'south' ? 'moment points south' : 'moment points north');
   rows.innerHTML = html;
 
   var bits = [];
   bits.push(body.field + (body.disc ? ' + ' + body.disc.src.split(' (')[0] : '') +
-            (body.embedded ? " + Jupiter's field at the moon" : ' · ' + (n ? n.mpModel : body.mp.src)));
+            (body.embedded ? " + Jupiter's field at the moon" : ', ' + (n ? n.mpModel : body.mp.src)));
   if (key === 'uranus') bits.push('Magnetic longitude: Lamy et al. 2025 period, phase tied to the Voyager 2 flyby (our assumption).');
   if (key === 'uranus' || key === 'neptune') bits.push('The tilted field swings against the solar wind each day, so the magnetosphere opens and closes once a rotation (Cao & Paty 2017).');
   if (body.recon) bits.push('Reconnection: local onset and rate at the magnetopause, scaled to the rate measured at Earth' +
@@ -3226,7 +1806,7 @@ function _refreshMagHud() {
   tail.hidden = !!body.embedded;
   if (!body.embedded) {
     var len = n ? n.len : s.len;
-    tail.textContent = 'TAIL FOLLOWED TO ' + Math.round(len) + ' RADII. THE REAL ONE KEEPS GOING.';
+    tail.textContent = 'Tail drawn to ' + Math.round(len) + ' radii. The real one keeps going.';
   }
 }
 function setMagField(on) {
@@ -3278,9 +1858,9 @@ function _refreshReprNotice() {
   var txt = null;
   var tg = state.focusTarget;
   if (tg && _rd.on && _frame.ring && _frame.ring.close) {
-    txt = '⚠ BLOCK SHAPES ARE MODELLED · NEVER SEEN UP CLOSE';
+    txt = 'Shapes of the blocks are modelled: nobody has seen them up close';
   } else if (tg && (tg.type === 'neo' || tg.type === 'mpc')) {
-    txt = _promoModelText || '⚠ ARTISTIC REPRESENTATION · ACTUAL SHAPE UNKNOWN';
+    txt = _promoModelText || 'Its real shape is unknown: this one is an illustration';
   } else if (tg && tg.type === 'sun') {
     txt = _sunNotice();
   } else if (_epActive()) {
@@ -3288,7 +1868,7 @@ function _refreshReprNotice() {
   } else if (_luActive()) {
     txt = _luNotice();
   } else if (_promotedAst) {
-    txt = _promoModelText || '⚠ ARTISTIC REPRESENTATION';
+    txt = _promoModelText || 'Illustration: the real shape is unknown';
   }
   if (txt) { el.textContent = txt; el.style.display = ''; }
   else el.style.display = 'none';
@@ -3378,21 +1958,21 @@ function updateFocusHud(pos, t) {
   var r = Math.hypot(pos.x, pos.y, pz);
   var ep = orbitPos(PLANETS[2], t);
   if (tg.type === 'moon') {
-    _fhVelK.textContent = 'VELOCITY';
+    _fhVelK.textContent = 'Speed';
     // Speed and distance relative to the parent, from the moon's real orbit
     var md = MOONS_BY_ID[tg.id];
     var rel = function (tt) { return moonLocalPos(md, tt); };
     var lp = rel(t);
     _fhVel.textContent    = _speedKms(rel, t).toFixed(2) + ' km/s';
-    _fhSunK.textContent   = 'PERIOD';
-    _fhSun.textContent    = Math.abs(md.T).toFixed(2) + ' d';
-    _fhEarthK.textContent = 'DIST ' + md.parent.toUpperCase();
+    _fhSunK.textContent   = 'One orbit';
+    _fhSun.textContent    = Math.abs(md.T).toFixed(2) + ' days';
+    _fhEarthK.textContent = 'From ' + _cap(md.parent);
     _fhEarth.textContent  = Math.round(Math.hypot(lp.x, lp.y, lp.z) * 1.495978707e8).toLocaleString('en-US') + ' km';
     return;
   }
-  _fhVelK.textContent   = 'VELOCITY';
-  _fhSunK.textContent   = 'DIST SUN';
-  _fhEarthK.textContent = 'DIST EARTH';
+  _fhVelK.textContent   = 'Speed';
+  _fhSunK.textContent   = 'From the Sun';
+  _fhEarthK.textContent = 'From the Earth';
   _fhVel.textContent = tg.type === 'mpc' ? (tg.a && r > 0 ? visVivaKms(tg.a, r).toFixed(1) + ' km/s' : '—')
                      : _speedKms(_focusTargetPos, t).toFixed(1) + ' km/s';
   _fhSun.textContent = r.toFixed(3) + ' AU';
@@ -3401,14 +1981,11 @@ function updateFocusHud(pos, t) {
     if (PLANETS[tg.idx].key === 'earth') {
       _fhEarth.textContent = '—';
     } else {
-      var dLD = dAU / 0.00257;
-      _fhEarth.textContent = dAU.toFixed(3) + ' AU · ' +
-        (dLD >= 100 ? dLD.toFixed(0) : dLD.toFixed(1)) + ' LD';
+      _fhEarth.textContent = hudKmWords(dAU * EV_AU);
     }
     return;
   }
-  var dE_LD = dAU / 0.00257;
-  _fhEarth.textContent = (dE_LD < 100 ? dE_LD.toFixed(2) : dE_LD.toFixed(0)) + ' LD';
+  _fhEarth.textContent = hudKmWords(dAU * EV_AU);
 }
 
 // Dolly targets for an object of physical radius r (Part 6): the end distance
@@ -3499,13 +2076,11 @@ function _applyFocusTarget(target) {
     radiusAU = target.size / 2 / 1000 / EP_AU; focusKind = 'sat';
   } else if (target.type === 'sun') {
     target.a = 0; target.name = 'Sun';
-    target.desig = 'G2V STAR · 5,772 K · 1,391,400 KM ACROSS';
     radiusAU = REAL_RADIUS_AU.sun; focusKind = 'sun';
     _sunFetch();
   } else if (target.type === 'planet') {
     var p = PLANETS[target.idx];
     target.a = p.a; target.name = p.name;
-    target.desig = 'PLANET · a = ' + p.a.toFixed(3) + ' AU';
     radiusAU = REAL_RADIUS_AU[p.key] || 2e-5;  // shared table from renderer3d.js
     focusKind = p.key === 'earth' ? 'earth'
       : (p.key === 'jupiter' || p.key === 'saturn' || p.key === 'uranus' || p.key === 'neptune') ? 'gas'
@@ -3516,19 +2091,16 @@ function _applyFocusTarget(target) {
       || DWARF_PLANETS.find(function (d) { return d.id === md.parent; });   // Charon
     target.a = mpar ? mpar.a : 1.0;            // heliocentric fallback for the HUD
     target.name = md.name;
-    target.desig = 'MOON OF ' + md.parent.toUpperCase() + ' · P = ' + Math.abs(md.T).toFixed(2) + ' D';
     radiusAU = md.r;
     focusKind = 'luna';
   } else if (target.type === 'dwarf') {
     var dw = DWARF_PLANETS[target.idx];
     target.a = dw.a; target.name = dw.name;
-    target.desig = 'DWARF PLANET · a = ' + dw.a.toFixed(3) + ' AU';
     radiusAU = dw.r;
     focusKind = 'luna';                        // r×8 framing — same as big moons
   } else if (target.type === 'comet') {
     var cm = COMETS[target.idx];
     target.a = cm.a; target.name = cm.name;
-    target.desig = 'COMET · P = ' + Math.pow(cm.a, 1.5).toFixed(1) + ' YR · q = ' + (cm.a * (1 - cm.e)).toFixed(2) + ' AU';
     radiusAU = cm.r;
     focusKind = 'luna';                        // tiny-body floor keeps sane framing
   } else if (target.type === 'neo') {
@@ -3580,9 +2152,7 @@ function _applyFocusTarget(target) {
   _refreshReprNotice();
   _refreshMagHud();
 
-  document.getElementById('fh-name').textContent = target.name;
-  document.getElementById('fh-desig').textContent = target.desig;
-  document.getElementById('fh-exit').lastChild.nodeValue = target.type === 'sat' ? 'BACK TO EARTH' : 'EXIT FOCUS';
+  hudFocus(target);
   _epHud(true);
 }
 
@@ -3716,7 +2286,7 @@ function exitFocusSilent() {
 
 document.getElementById('fh-exit').addEventListener('click', function () { if (!_rdBack() && !_epBack() && !_luBack()) exitFocus(); });
 document.getElementById('fh-mag-btn').addEventListener('click', function () { setMagField(!state.showMag); });
-document.getElementById('focus-exit-btn').addEventListener('click', exitFocus);
+document.getElementById('focus-exit-btn').addEventListener('click', function (e) { e.stopPropagation(); exitFocus(); });
 document.getElementById('focus-btn').addEventListener('click', function (e) {
   e.preventDefault();
   var idx = NEOS.findIndex(function (n) { return n.id === state.selectedId; });
@@ -4128,7 +2698,7 @@ function _pilotFmtDist(au) {
 function _pilotFmtLight(au) {
   var s = au * 499.004784;                      // light time: 499.005 s per AU
   if (s < 90) return s.toFixed(1) + ' s';
-  if (s < 5400) return Math.floor(s / 60) + ' m ' + ('0' + Math.floor(s % 60)).slice(-2) + ' s';
+  if (s < 5400) return Math.floor(s / 60) + ' min ' + ('0' + Math.floor(s % 60)).slice(-2) + ' s';
   return (s / 3600).toFixed(2) + ' h';
 }
 function _pilotHud(force) {
@@ -4142,21 +2712,21 @@ function _pilotHud(force) {
   else if (kms >= 1000) { sp.textContent = Math.round(kms).toLocaleString('en-US'); su.textContent = 'km/s'; }
   else { sp.textContent = kms < 10 ? kms.toFixed(2) : kms.toFixed(1); su.textContent = 'km/s'; }
   pc.classList.toggle('ftl', c >= 1);
-  pc.textContent = v === 0 ? 'AT REST'
-    : c >= 1 ? 'FASTER THAN LIGHT · NOT PHYSICAL'
-    : (c * 100 < 0.01 ? '< 0.01' : (c * 100).toFixed(2)) + '% OF LIGHT SPEED';
+  pc.textContent = v === 0 ? 'at rest'
+    : c >= 1 ? 'faster than light, which nothing real can do'
+    : (c * 100 < 0.01 ? '< 0.01' : (c * 100).toFixed(2)) + '% of the speed of light';
   var tag = document.getElementById('ph-mode');
-  tag.textContent = P.auto ? 'AUTOPILOT' : 'MANUAL';
+  tag.textContent = P.auto ? 'On autopilot, ' : '';
   tag.classList.toggle('auto', P.auto);
   document.getElementById('ph-near').textContent = P.near
-    ? P.near.name + ' · ' + _pilotFmtDist(Math.max(0, P.nearSurf)) : '—';
+    ? P.near.name + ', ' + _pilotFmtDist(Math.max(0, P.nearSurf)) : '—';
   var rs = Math.hypot(P.x, P.y, P.z);
-  document.getElementById('ph-sun').textContent = rs.toFixed(rs < 10 ? 3 : 2) + ' AU · light ' + _pilotFmtLight(rs);
+  document.getElementById('ph-sun').textContent = rs.toFixed(rs < 10 ? 3 : 2) + ' AU, light takes ' + _pilotFmtLight(rs);
   document.getElementById('ph-target').textContent = P.target
-    ? P.target.name + ' · ' + _pilotFmtDist(Math.max(0, Math.hypot(P.x - P.target.x, P.y - P.target.y, P.z - P.target.z) - P.target.r))
-    : 'none · click a body';
+    ? P.target.name + ', ' + _pilotFmtDist(Math.max(0, Math.hypot(P.x - P.target.x, P.y - P.target.y, P.z - P.target.z) - P.target.r))
+    : 'click a target';
   var dl = P.target ? Math.hypot(P.x - P.target.x, P.y - P.target.y, P.z - P.target.z) : 0;
-  document.getElementById('ph-light').textContent = P.target ? _pilotFmtLight(dl) : '—';
+  document.getElementById('ph-light').textContent = P.target ? _pilotFmtLight(dl) : 'nothing yet';
   document.getElementById('ph-limit').textContent = '×' + (P.limit < 1 ? P.limit.toFixed(2) : P.limit.toFixed(1));
 }
 
@@ -4179,7 +2749,7 @@ function _pilotBuildChips() {
     if (!tg) return;
     var btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = _bodyName(tg);
+    btn.textContent = _bodyName(tg).replace(/^1P\//, '');
     btn.addEventListener('click', function () { _pilotSetTarget(tg, true); btn.blur(); });
     wrap.appendChild(btn);
   });
@@ -4441,75 +3011,36 @@ cv.addEventListener('mousemove',e=>{
   const tt=document.getElementById('tooltip');
   if(best){
     state.hoverId=best.id; state.hoverPlanet=null; _hoverMPC=null;
-    tt.style.left=x+'px';tt.style.top=y+'px';tt.classList.add('show');
-    document.getElementById('tt-name').textContent=best.name;
-    document.getElementById('tt-desig').textContent=best.desig;
-    document.getElementById('tt-d').textContent=`${best.nextLD} LD · ${best.nextKm} km`;
-    document.getElementById('tt-v').textContent=`${best.vel} km/s`;
+    ttAt(x, y);
+    ttBody('neo', best);
     cv.style.cursor='pointer';
   } else if(bestPlanet){
     state.hoverId=null; state.hoverPlanet=bestPlanet.key; _hoverMPC=null;
-    tt.style.left=x+'px';tt.style.top=y+'px';tt.classList.add('show');
-    const pos=orbitPos(bestPlanet,state.simTime);
-    const r_AU=Math.sqrt(pos.x*pos.x+pos.y*pos.y);
-    const T_yr=Math.pow(bestPlanet.a,1.5);
-    const spd=visVivaKms(bestPlanet.a, r_AU);
-    document.getElementById('tt-name').textContent=bestPlanet.name;
-    document.getElementById('tt-desig').textContent=`T = ${T_yr.toFixed(2)} yr`;
-    document.getElementById('tt-d').textContent=`${r_AU.toFixed(3)} AU`;
-    document.getElementById('tt-v').textContent=`${spd} km/s`;
+    ttAt(x, y);
+    ttBody('planet', bestPlanet);
     cv.style.cursor='pointer';
   } else if(moonHit){
     state.hoverId=null; state.hoverPlanet=null; _hoverMPC=null; state.hoverMoon=moonHit.id;
-    tt.style.left=x+'px';tt.style.top=y+'px';tt.classList.add('show');
-    const mw=_moonWorldPos(moonHit.id,state.simTime);
-    const epm=orbitPos(PLANETS[2],state.simTime);
-    const dAUm=Math.hypot(mw.x-epm.x,mw.y-epm.y,mw.z-epm.z);
-    document.getElementById('tt-name').textContent=moonHit.name;
-    document.getElementById('tt-desig').textContent='MOON OF '+moonHit.parent.toUpperCase()+' · P = '+Math.abs(moonHit.T).toFixed(2)+' D';
-    document.getElementById('tt-d').textContent=Math.round(dAUm*1.496e8).toLocaleString('en-US')+' km · '+(dAUm/0.00257).toFixed(2)+' LD';
-    document.getElementById('tt-v').textContent=_moonOrbSpeedKms(moonHit).toFixed(2)+' km/s';
+    ttAt(x, y);
+    ttBody('moon', moonHit);
     cv.style.cursor='pointer';
   } else if(dwarfHit>=0){
     state.hoverId=null; state.hoverPlanet=null; _hoverMPC=null; state.hoverDwarf=dwarfHit;
-    const dd=DWARF_PLANETS[dwarfHit];
-    const dp=orbitPos(DWARF_ELEMS[dwarfHit],state.simTime);
-    const rAUd=Math.hypot(dp.x,dp.y,dp.z||0);
-    tt.style.left=x+'px';tt.style.top=y+'px';tt.classList.add('show');
-    document.getElementById('tt-name').textContent=dd.name;
-    document.getElementById('tt-desig').textContent='DWARF PLANET · T = '+Math.pow(dd.a,1.5).toFixed(1)+' yr';
-    document.getElementById('tt-d').textContent=rAUd.toFixed(3)+' AU';
-    document.getElementById('tt-v').textContent=visVivaKms(dd.a,rAUd)+' km/s';
+    ttAt(x, y);
+    ttBody('dwarf', dwarfHit);
     cv.style.cursor='pointer';
   } else if(cometHit>=0){
     state.hoverId=null; state.hoverPlanet=null; _hoverMPC=null; state.hoverComet=cometHit;
-    const cc=COMETS[cometHit];
-    const cp=orbitPos(COMET_ELEMS[cometHit],state.simTime);
-    const rAUc=Math.hypot(cp.x,cp.y,cp.z||0);
-    tt.style.left=x+'px';tt.style.top=y+'px';tt.classList.add('show');
-    document.getElementById('tt-name').textContent=cc.name;
-    document.getElementById('tt-desig').textContent='COMET · T = '+Math.pow(cc.a,1.5).toFixed(1)+' yr · q = '+(cc.a*(1-cc.e)).toFixed(2)+' AU';
-    document.getElementById('tt-d').textContent=rAUc.toFixed(3)+' AU';
-    document.getElementById('tt-v').textContent=visVivaKms(cc.a,rAUc)+' km/s';
+    ttAt(x, y);
+    ttBody('comet', cometHit);
     cv.style.cursor='pointer';
   } else if(state.showMPC && _mpcLoaded) {
     // ── MPC asteroid hover via O(1) spatial hash ──────────────────────────
     const hit = _mpcHit(x, y);
     if(hit){
       state.hoverId=null; state.hoverPlanet=null; _hoverMPC=hit;
-      const ast=hit.ast;
-      const currentJD = _SIM_EPOCH_JD + state.simTime;
-      const astPos = getMPCPosition(ast, currentJD);
-      const earthPos = orbitPos(PLANETS[2], state.simTime);
-      const dist_AU = Math.hypot(astPos.x - earthPos.x, astPos.y - earthPos.y, astPos.z - earthPos.z);
-      const dist_LD = (dist_AU / 0.00257).toFixed(2);
-      const q = ast.a * (1 - ast.e);
-      const type = ast.a < 1 ? 'Aten' : q < 1.017 ? 'Apollo' : q < 1.3 ? 'Amor' : 'MBA';
-      tt.style.left=x+'px'; tt.style.top=y+'px'; tt.classList.add('show');
-      document.getElementById('tt-name').textContent = ast.name || ast.designation;
-      document.getElementById('tt-desig').textContent = ast.designation + ' · ' + type + ' · H=' + (ast.H||'?');
-      document.getElementById('tt-d').textContent = dist_LD + ' LD · ' + dist_AU.toFixed(4) + ' AU';
-      document.getElementById('tt-v').textContent = 'click for N-body dossier';
+      ttAt(x, y);
+      ttBody('mpc', hit.ast);
       cv.style.cursor='pointer';
     } else {
       state.hoverId=null; state.hoverPlanet=null; _hoverMPC=null;
@@ -4534,6 +3065,7 @@ cv.addEventListener('mouseleave',()=>{
 });
 cv.addEventListener('click',e=>{
   if (_pilot.active) { _pilotClick(e, false); return; }
+  if (state.hudOff) return;                    // interface hidden: a click only brings the button back
   // A click that travelled more than 5px from the mousedown was a camera
   // drag, not a selection — the browser still fires click on drag-release.
   // (mouseup only resets the drag state; selection is processed here.)
@@ -4556,8 +3088,9 @@ cv.addEventListener('click',e=>{
     // Close dossier when clicking a tracked NEO
     closeMPCDossier();
     state.selectedId=state.hoverId; renderList(); renderSelected();
-  } else if(_hoverMPC) {
-    // Promote MPC asteroid to N-body and open dossier
+  } else if(_hoverMPC && e.pointerType !== 'touch' && !document.getElementById('tooltip').classList.contains('mobile-tap')) {
+    // Promote MPC asteroid to N-body and open dossier. With a finger the dots
+    // are too close together for that: the tap names one, its label opens it
     openMPCDossier(_hoverMPC);
   }
 });
@@ -4598,7 +3131,7 @@ cv.addEventListener('wheel',e=>{
   _lastInteractT = performance.now();
 },{passive:false});
 document.addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT')return;
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
   if(_pilotKeyDown(e))return;
   if(e.key==='Escape'&&_area.arm){areaArm(false);return;}
   if((e.key==='z'||e.key==='Z')&&!e.ctrlKey&&!e.metaKey&&!state.focusTarget){areaArm(!_area.arm);return;}
@@ -4618,154 +3151,19 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(e.key==='/'){e.preventDefault();document.getElementById('search-input').focus();}
-  if(e.key===' '){e.preventDefault();document.getElementById('btn-play').click();}
+  if(e.key===' '&&!/^(BUTTON|A|SUMMARY)$/.test(e.target.tagName)){e.preventDefault();tmPlay();}
 });
-
-// ─── Return to Live button ─────────────────────────────────────────────────
-// J2000.0 = 2000-Jan-01 12:00:00 UTC
-const _J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
-// Sim epoch offset: simTime=0 corresponds to 2026-05-27 12:00 (9643 days from J2000)
-const _T_SIM_MS = _J2000_MS + 9643 * 86400000;
-
-function _nowSimDays() {
-  // Current real time expressed as days from T_SIM (the sim epoch)
-  return (Date.now() - _T_SIM_MS) / 86400000;
-}
-
-// Threshold: within 1 real minute of "now" = 1/(24*60) days
-const _LIVE_THRESH_DAYS = 1 / (24 * 60);
-
-function _updateLiveBtn() {
-  // is-live class (cobalt + pulsing dot) fires when simulating —
-  // it signals "you've left live mode, click to return".
-  const isSimulating = state.playing;
-
-  ['btn-live', 'fab-live'].forEach(function (id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.classList.toggle('is-live', isSimulating);
-    const label = el.querySelector('#live-label, .fab-label');
-    if (label) label.textContent = isSimulating ? '● LIVE' : 'SIMULATE';
-    const dot = el.querySelector('#live-dot, .fab-dot');
-    if (dot) dot.style.animationPlayState = isSimulating ? 'running' : 'paused';
-  });
-}
-
-function _handleLive() {
-  if (state.playing) {
-    // Simulate → Live: stop accumulation, pin immediately to Date.now()
-    state.playing  = false;
-    state.simTime  = (Date.now() - _T_SIM_RAF) / 86400000;
-    playIc.innerHTML = '<path d="M8 5v14l11-7z"/>';  // play icon
-  } else {
-    // Live → Simulate: start accumulating from current real time
-    state.playing = true;
-    playIc.innerHTML = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';  // pause icon
-  }
-  _updateLiveBtn();
-}
-// Both LIVE buttons (desktop topbar + mobile FAB) share the exact same handler
-[document.getElementById('btn-live'), document.getElementById('fab-live')]
-  .filter(Boolean)
-  .forEach(function (btn) {
-    btn.addEventListener('click', _handleLive);
-    btn.addEventListener('touchend', function (e) {
-      e.preventDefault(); // suppress ghost click after touchend
-      _handleLive();
-    });
-  });
-
-// Poll every second: update button state + optionally sync clock display
-setInterval(() => { _updateLiveBtn(); }, 1000);
-_updateLiveBtn();
-
-// ─── Bottom-sheet (mobile) ────────────────────────────────────
-const _sidebar     = document.getElementById('radar-sidebar');
-const _sheetHandle = document.getElementById('sheet-handle');
-
-if (_sheetHandle && _sidebar) {
-  var _dragStartY  = null;
-  var _dragDeltaY  = 0;
-  var CLOSE_THRESH = 80; // px of downward drag required to close
-
-  _sheetHandle.addEventListener('touchstart', function (e) {
-    _dragStartY = e.touches[0].clientY;
-    _dragDeltaY = 0;
-    // Remove CSS transition so the sheet tracks the finger in real time
-    _sidebar.style.transition = 'none';
-  }, { passive: true });
-
-  _sheetHandle.addEventListener('touchmove', function (e) {
-    if (_dragStartY === null) return;
-    _dragDeltaY = e.touches[0].clientY - _dragStartY;
-    // Only translate downward, and only when the sheet is currently open
-    if (_dragDeltaY > 0 && _sidebar.classList.contains('sheet-open')) {
-      _sidebar.style.transform = 'translateY(' + _dragDeltaY + 'px)';
-      e.preventDefault();
-    }
-  }, { passive: false });
-
-  _sheetHandle.addEventListener('touchend', function (e) {
-    e.preventDefault(); // suppress ghost click
-    // Re-enable smooth CSS transition for the snap animation
-    _sidebar.style.transition = '';
-    _sidebar.style.transform  = ''; // hand control back to CSS class
-
-    if (_sidebar.classList.contains('sheet-open')) {
-      // Drag down past threshold OR simple tap → close
-      if (_dragDeltaY > CLOSE_THRESH || Math.abs(_dragDeltaY) < 10) {
-        _sidebar.classList.remove('sheet-open');
-      }
-      // else: partial drag — spring back to open (CSS transition handles it)
-    } else {
-      // Sheet is collapsed: tap → open
-      if (Math.abs(_dragDeltaY) < 10) {
-        _sidebar.classList.add('sheet-open');
-      }
-    }
-
-    _dragStartY = null;
-    _dragDeltaY = 0;
-  }, { passive: false });
-
-  // Desktop fallback: mouse click toggles the sheet
-  _sheetHandle.addEventListener('click', function () {
-    _sidebar.classList.toggle('sheet-open');
-  });
-}
-// Update the collapsed summary whenever selection changes
-function _updateSheetSummary(n) {
-  const nameEl = document.getElementById('sheet-name');
-  const riskEl = document.getElementById('sheet-risk');
-  if (nameEl) nameEl.textContent = n.name;
-  if (riskEl) { riskEl.className = 'risk ' + n.risk; riskEl.textContent = n.label; }
-  // Mobile bottom bar mirrors the same selection
-  const mbName = document.getElementById('mb-name');
-  const mbDot  = document.getElementById('mb-dot');
-  if (mbName) mbName.textContent = n.name;
-  if (mbDot)  mbDot.className = 'mb-dot r-' + n.risk;
-}
-
-// ─── Mobile bottom bar — FOCUS on the selected NEO + sheet trigger ──
-(function () {
-  const mbFocus = document.getElementById('mb-focus');
-  const mbSheet = document.getElementById('mb-sheet');
-  if (mbFocus) mbFocus.addEventListener('click', function () {
-    var idx = NEOS.findIndex(function (n) { return n.id === state.selectedId; });
-    if (idx >= 0) enterFocus({ type: 'neo', idx: idx });
-  });
-  if (mbSheet && _sidebar) mbSheet.addEventListener('click', function () {
-    _sidebar.classList.add('sheet-open');
-  });
-})();
 
 // ─── Mobile tap tooltip ───────────────────────────────────────
 // Touch has no hover: a single tap runs the same hit tests as the mouse
 // hover and shows the tooltip bottom-centre (clear of the finger), auto-
-// hidden after 2 s or on the next tap anywhere. It also seeds the hover
-// state, so the synthetic click that follows a tap selects NEOs / opens
-// the MPC dossier exactly like the desktop hover→click flow.
-var _ttHideTimer = null;
+// hidden after a few seconds or on the next tap anywhere. It also seeds the
+// hover state, so the synthetic click that follows a tap selects a tracked
+// asteroid like the desktop hover→click flow.
+var _ttHideTimer = null, _tapMPC = null;
+// touchend, not click: the mouse events a browser makes up after a tap would
+// close the label first and land on whatever is under it
+document.getElementById('tooltip').addEventListener('touchend', function (e) { e.preventDefault(); var m = _tapMPC; _hideTapTooltip(); if (m) openMPCDossier(m); });
 function _hideTapTooltip() {
   if (_ttHideTimer) { clearTimeout(_ttHideTimer); _ttHideTimer = null; }
   var tt = document.getElementById('tooltip');
@@ -4773,6 +3171,7 @@ function _hideTapTooltip() {
   tt.classList.remove('mobile-tap');
 }
 function _mobileTap(x, y) {
+  if (state.hudOff) return;
   if (state.focusTarget) {
     // Focus mode: a single tap on another object swaps the focus — same rule
     // as the desktop click
@@ -4834,59 +3233,24 @@ function _mobileTap(x, y) {
   var hit = true;
   if (best) {
     state.hoverId = best.id;
-    document.getElementById('tt-name').textContent = best.name;
-    document.getElementById('tt-desig').textContent = best.desig;
-    document.getElementById('tt-d').textContent = best.nextLD + ' LD · ' + best.nextKm + ' km';
-    document.getElementById('tt-v').textContent = best.vel + ' km/s';
+    ttBody('neo', best);
   } else if (bestPlanet) {
     state.hoverPlanet = bestPlanet.key;
-    var pos2 = orbitPos(bestPlanet, t);
-    var rAU = Math.hypot(pos2.x, pos2.y);
-    document.getElementById('tt-name').textContent = bestPlanet.name;
-    document.getElementById('tt-desig').textContent = 'T = ' + Math.pow(bestPlanet.a, 1.5).toFixed(2) + ' yr';
-    document.getElementById('tt-d').textContent = rAU.toFixed(3) + ' AU';
-    document.getElementById('tt-v').textContent = visVivaKms(bestPlanet.a, rAU) + ' km/s';
+    ttBody('planet', bestPlanet);
   } else if (moonTap) {
     state.hoverMoon = moonTap.id;
-    var mwT = _moonWorldPos(moonTap.id, t);
-    var epT2 = orbitPos(PLANETS[2], t);
-    var dAUt = Math.hypot(mwT.x - epT2.x, mwT.y - epT2.y, mwT.z - epT2.z);
-    document.getElementById('tt-name').textContent = moonTap.name;
-    document.getElementById('tt-desig').textContent = 'MOON OF ' + moonTap.parent.toUpperCase() + ' · P = ' + Math.abs(moonTap.T).toFixed(2) + ' D';
-    document.getElementById('tt-d').textContent = Math.round(dAUt * 1.496e8).toLocaleString('en-US') + ' km · ' + (dAUt / 0.00257).toFixed(2) + ' LD';
-    document.getElementById('tt-v').textContent = _moonOrbSpeedKms(moonTap).toFixed(2) + ' km/s';
+    ttBody('moon', moonTap);
   } else if (dwarfTap >= 0) {
     state.hoverDwarf = dwarfTap;
-    var ddT = DWARF_PLANETS[dwarfTap];
-    var dpT = orbitPos(DWARF_ELEMS[dwarfTap], t);
-    var rT = Math.hypot(dpT.x, dpT.y, dpT.z || 0);
-    document.getElementById('tt-name').textContent = ddT.name;
-    document.getElementById('tt-desig').textContent = 'DWARF PLANET · T = ' + Math.pow(ddT.a, 1.5).toFixed(1) + ' yr';
-    document.getElementById('tt-d').textContent = rT.toFixed(3) + ' AU';
-    document.getElementById('tt-v').textContent = visVivaKms(ddT.a, rT) + ' km/s';
+    ttBody('dwarf', dwarfTap);
   } else if (cometTap >= 0) {
     state.hoverComet = cometTap;
-    var ccT = COMETS[cometTap];
-    var cpT = orbitPos(COMET_ELEMS[cometTap], t);
-    var rT2 = Math.hypot(cpT.x, cpT.y, cpT.z || 0);
-    document.getElementById('tt-name').textContent = ccT.name;
-    document.getElementById('tt-desig').textContent = 'COMET · T = ' + Math.pow(ccT.a, 1.5).toFixed(1) + ' yr';
-    document.getElementById('tt-d').textContent = rT2.toFixed(3) + ' AU';
-    document.getElementById('tt-v').textContent = visVivaKms(ccT.a, rT2) + ' km/s';
+    ttBody('comet', cometTap);
   } else {
     var mHit = state.showMPC && _mpcLoaded ? _mpcHit(x, y) : null;
     if (mHit) {
       _hoverMPC = mHit;
-      var ast = mHit.ast;
-      var apos = getMPCPosition(ast, _SIM_EPOCH_JD + t);
-      var ep = orbitPos(PLANETS[2], t);
-      var dAU = Math.hypot(apos.x - ep.x, apos.y - ep.y, apos.z - ep.z);
-      var q = ast.a * (1 - ast.e);
-      var type = ast.a < 1 ? 'Aten' : q < 1.017 ? 'Apollo' : q < 1.3 ? 'Amor' : 'MBA';
-      document.getElementById('tt-name').textContent = ast.name || ast.designation;
-      document.getElementById('tt-desig').textContent = ast.designation + ' · ' + type + ' · H=' + (ast.H || '?');
-      document.getElementById('tt-d').textContent = (dAU / 0.00257).toFixed(2) + ' LD · ' + dAU.toFixed(4) + ' AU';
-      document.getElementById('tt-v').textContent = 'double-tap to focus';
+      ttBody('mpc', mHit.ast);
     } else {
       hit = false;
     }
@@ -4896,7 +3260,8 @@ function _mobileTap(x, y) {
     tt.classList.add('show');
     tt.classList.add('mobile-tap');
     if (_ttHideTimer) clearTimeout(_ttHideTimer);
-    _ttHideTimer = setTimeout(_hideTapTooltip, 2000);   // auto-hide after 2 s
+    _tapMPC = _hoverMPC;
+    _ttHideTimer = setTimeout(_hideTapTooltip, 6000);
   } else {
     _hideTapTooltip();                                  // tap on empty space
   }
@@ -5027,96 +3392,7 @@ function _mobileTap(x, y) {
   });
 })();
 
-// ─── Controls hint — mobile wording + fade-out 8 s after first interaction ───
-(function () {
-  var hint = document.getElementById('controls-hint');
-  if (!hint) return;
-  if (window.innerWidth < 768 || 'ontouchstart' in window) {
-    hint.innerHTML = '1 FINGER · orbit<br>2 FINGERS · pan &amp; zoom';
-  }
-  var armed = false;
-  function _hintArm() {
-    if (armed) return;
-    armed = true;
-    setTimeout(function () { hint.style.opacity = '0'; }, 8000);
-  }
-  cv.addEventListener('mousedown', _hintArm);
-  cv.addEventListener('touchstart', _hintArm, { passive: true });
-}());
-
-// Wrap renderSelected so mobile sheet summary stays in sync
-renderSelected = (function (orig) {
-  return function () {
-    orig();
-    var n = NEOS.find(function (x) { return x.id === state.selectedId; });
-    if (n) _updateSheetSummary(n);
-  };
-}(renderSelected));
-
-renderList(); renderSelected(); renderAlignments(); updateScaleBar();
-
-// Custom timezone dropdowns — desktop + mobile stay in sync
-(function () {
-  var TZLABELS = {
-    'UTC':                 'UTC',
-    'America/Sao_Paulo':   'BRT (Brasília)',
-    'America/New_York':    'EST (New York)',
-    'America/Los_Angeles': 'PST (Los Angeles)',
-    'Europe/London':       'GMT (London)',
-    'Europe/Paris':        'CET (Paris)',
-    'Asia/Tokyo':          'JST (Tokyo)',
-    'Asia/Shanghai':       'CST (Shanghai)',
-    'Australia/Sydney':    'AEST (Sydney)',
-  };
-
-  // Collect both dropdown instances (desktop + mobile)
-  var instances = [
-    { trigger: document.getElementById('tz-trigger'),
-      menu:    document.getElementById('tz-menu'),
-      current: document.getElementById('tz-current') },
-    { trigger: document.getElementById('tz-trigger-mobile'),
-      menu:    document.getElementById('tz-menu-mobile'),
-      current: document.getElementById('tz-current-mobile') },
-  ].filter(function (d) { return d.trigger && d.menu && d.current; });
-
-  function closeAll() {
-    instances.forEach(function (d) { d.menu.classList.remove('open'); });
-  }
-
-  function applyTz(tz) {
-    _selectedTz = tz;
-    instances.forEach(function (d) {
-      d.current.textContent = TZLABELS[tz] || tz;
-      d.menu.querySelectorAll('li').forEach(function (li) {
-        li.classList.toggle('active', li.dataset.tz === tz);
-      });
-    });
-    updateClock();
-  }
-
-  instances.forEach(function (d) {
-    // Toggle open/close on trigger click
-    d.trigger.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var wasOpen = d.menu.classList.contains('open');
-      closeAll();
-      if (!wasOpen) d.menu.classList.add('open');
-    });
-    // Select timezone on option click
-    d.menu.querySelectorAll('li').forEach(function (li) {
-      li.addEventListener('click', function () {
-        applyTz(li.dataset.tz);
-        closeAll();
-      });
-    });
-  });
-
-  // Close on any outside click
-  document.addEventListener('click', closeAll);
-
-  // Initialize both to detected timezone
-  applyTz(_selectedTz);
-}());
+hudStart();
 </script>
 
 <%- include('partials/scripts') %>

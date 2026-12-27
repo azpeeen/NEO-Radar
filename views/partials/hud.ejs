@@ -1,0 +1,245 @@
+<%# The radar's interface. Everything sits over the sky; public/js/hudpage.js runs
+    the time ruler, the places, the search panel and the hide button, and the other
+    page scripts fill their own parts by id. Styles: public/css/hud.css. %>
+<%
+  const icon = (d, s) => `<svg width="${s || 20}" height="${s || 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const I = {
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>', layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
+    ship: '<path d="M12 2.5 15 13l6 5-6.5-.8L12 21.5l-2.5-4.3L3 18l6-5Z"/>', menu: '<path d="M4 7h16M4 12h16M4 17h10"/>', down: '<path d="m6 9 6 6 6-6"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/><path d="m4 20 16-16"/>', area: '<path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.500"/>', keys: '<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6 10h.01M9.500 10h.01M13 10h.01M16.500 10h.01M6 14h.01M18 14h.01M9 14h6"/>', cal: '<path d="M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4"/>',
+  };
+  const sw = (id, name, note, on) => `<button type="button" class="sw${on ? ' on' : ''}" id="${id}" role="switch" aria-checked="${!!on}"><span>${name}${note ? `<small>${note}</small>` : ''}</span><i aria-hidden="true"></i></button>`;
+  const places = [['sun', 'Sun'], ['earth', 'Earth'], ['moon', 'Moon'], ['mars', 'Mars'], ['jupiter', 'Jupiter'], ['saturn', 'Saturn'], ['station', 'Space Station']];
+%>
+<main class="canvas-area" id="stage">
+  <section id="sky"><canvas id="radar-canvas"></canvas></section>
+
+  <header id="top">
+    <a class="brand" href="/" aria-label="NEO Radar, home page">
+      <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true"><g transform="translate(32 32) rotate(-18)"><ellipse rx="26" ry="9" stroke="currentColor" stroke-width="2.4"/><circle cx="18" cy="-5.4" r="2.2" fill="currentColor"/><circle cx="-15" cy="5.6" r="2.2" fill="currentColor"/></g><path d="M32 6 L34.6 30 L48 32 L34.6 34 L32 58 L29.4 34 L16 32 L29.4 30 Z" fill="currentColor"/></svg>
+      <span>NEO Radar</span>
+    </a>
+    <nav id="crumbs" aria-label="Where you are"></nav>
+    <section class="top-r">
+      <label id="search"><%- icon(I.search, 18) %><input id="search-input" type="text" placeholder="Search the sky" aria-label="Search the sky" autocomplete="off" spellcheck="false" enterkeyhint="go"><kbd>/</kbd></label>
+      <button type="button" class="ib" id="search-open" aria-label="Search the sky"><%- icon(I.search) %></button>
+      <button type="button" class="ib" id="layers-btn" aria-label="What to show" data-tip="What to show" aria-expanded="false" aria-controls="layers"><%- icon(I.layers) %></button>
+      <button type="button" class="ib" id="pilot-btn" aria-label="Fly a ship" data-tip="Fly a ship (P)"><%- icon(I.ship) %></button>
+      <button type="button" class="ib" id="hide-btn" aria-label="Hide the interface" data-tip="Hide everything (H)"><%- icon(I.eye) %></button>
+      <button type="button" class="ib mouse" id="keys-btn" aria-label="Shortcuts" data-tip="Shortcuts (?)"><%- icon(I.keys) %></button>
+      <button type="button" class="ib" id="menu-btn" aria-label="Menu" data-tip="Menu" aria-expanded="false" aria-controls="menu"><%- icon(I.menu) %></button>
+    </section>
+  </header>
+
+  <!-- Search: results while typing, worlds and tracked asteroids before that -->
+  <section id="find" class="pop" aria-label="Search results" hidden>
+    <section id="find-worlds" class="chips" aria-label="More worlds"></section>
+    <header><h2 id="find-h">Asteroids on watch</h2><span id="result-count"><%= neos.length %></span></header>
+    <section class="chips" id="filter-chips" aria-label="Filter by risk">
+      <button type="button" class="active" data-risk="all">All</button>
+      <button type="button" data-risk="hazard" style="--dot:var(--r-hazard)">Hazardous</button>
+      <button type="button" data-risk="caution" style="--dot:var(--r-caution)">Caution</button>
+      <button type="button" data-risk="monitor" style="--dot:var(--r-monitor)">Monitor</button>
+      <button type="button" data-risk="safe" style="--dot:var(--r-safe)">Safe</button>
+    </section>
+    <section id="neo-list"></section>
+    <button type="button" class="line-btn" id="area-btn"><%- icon(I.area, 18) %><span>Pick from an area of the map</span><kbd>Z</kbd></button>
+  </section>
+
+  <section id="layers" class="pop" aria-label="What to show" hidden>
+    <h2>On the map</h2>
+    <%- sw('tg-names', 'Names', '', true) %>
+    <%- sw('tg-planets', 'Planets', '', true) %>
+    <%- sw('tg-orbits', 'Orbits of the planets', '', true) %>
+    <%- sw('tg-neo', 'Orbits of all tracked asteroids', 'Off: only the selected one', false) %>
+    <%- sw('tg-mpc', 'Every known near-Earth asteroid', 'About 41,000 dots', true) %>
+    <details><summary>Planets, one by one</summary>
+      <section class="grid2"><% ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'].forEach(function (n) { %><label><input type="checkbox" id="ptg-<%= n.toLowerCase() %>" checked><%= n %></label><% }) %></section>
+    </details>
+    <h2>About the selected asteroid</h2>
+    <%- sw('tg-jup', 'Pull of Jupiter', 'An arrow with its direction', false) %>
+    <%- sw('tg-unc', 'Uncertainty of the path', 'Widens where small errors grow', true) %>
+  </section>
+
+  <section id="menu" class="pop" aria-label="Menu" hidden>
+    <nav><a href="/">Overview</a><a href="/asteroid/99942">Catalog</a><a href="/methodology">Methodology</a><a href="/updates">Updates</a></nav>
+    <label class="field"><span>Time zone</span><select id="tz-select"></select></label>
+    <button type="button" class="line-btn" id="menu-hide"><%- icon(I.eye, 18) %><span>Hide the interface</span><kbd>H</kbd></button>
+    <button type="button" class="line-btn" id="menu-keys"><%- icon(I.keys, 18) %><span><span class="mouse">Shortcuts</span><span class="touch">Gestures</span></span><kbd>?</kbd></button>
+    <details><summary>What this map is made of</summary>
+      <dl class="facts"><dt>Frame</dt><dd>Centered on the Sun, ecliptic J2000</dd><dt>Tracked</dt><dd><span id="hud-count"><%= neos.length %></span> objects, integrated with the pull of the Sun, 8 planets, the Moon and Pluto (Bulirsch-Stoer, JPL DE421)</dd><dt class="cat" hidden>Catalog</dt><dd class="cat" hidden><span id="hud-catalog-count"></span> objects from the Minor Planet Center</dd><dt>Scale</dt><dd id="scale-val"></dd></dl>
+    </details>
+  </section>
+
+  <nav id="places" aria-label="Places">
+    <% places.forEach(function (p) { %><button type="button" data-place="<%= p[0] %>"><img src="<%= asset('/assets/places/' + p[0] + '.jpg') %>" alt="" width="40" height="40"><span><%= p[1] %></span></button><% }) %>
+  </nav>
+
+  <!-- The selected asteroid: open text on the map, tied to the dot by a line -->
+  <section id="card" class="ann" aria-live="polite">
+    <header><h1 id="sel-name"></h1><button type="button" class="ib" id="card-close" aria-label="Close"><%- icon(I.close) %></button></header>
+    <p class="sub" id="sel-desig"></p>
+    <section class="c-body">
+      <p class="say" id="sel-sub"></p>
+      <section id="sel-strip"></section>
+      <section class="acts"><button type="button" class="solid" id="focus-btn">Fly there</button><a class="ghost" id="dossier-btn" href="/asteroid/99942">Dossier</a></section>
+      <details id="sel-more"><summary>Orbit and numbers</summary>
+        <section class="kvs">
+          <section class="fh-kv"><span class="k">Risk list</span><span class="v" id="sel-risk"></span></section>
+          <section class="fh-kv"><span class="k">Speed as it passes</span><span class="v" id="sel-vel"></span></section>
+          <section class="fh-kv"><span class="k">One orbit</span><span class="v" id="el-p"></span></section>
+          <section class="fh-kv"><span class="k">Semi-major axis</span><span class="v" id="el-a"></span></section>
+          <section class="fh-kv"><span class="k">Eccentricity</span><span class="v" id="el-e"></span></section>
+          <section class="fh-kv"><span class="k">Inclination</span><span class="v" id="el-i"></span></section>
+          <section class="fh-kv"><span class="k">Node, perihelion</span><span class="v" id="el-o"></span></section>
+        </section>
+      </details>
+    </section>
+  </section>
+
+  <!-- What the camera is on: planet, moon, satellite, asteroid -->
+  <section id="focus-hud" class="ann" aria-hidden="true">
+    <header><h1 class="fh-name" id="fh-name"></h1><button type="button" class="ib c-more" id="fh-open" aria-label="Show more" aria-expanded="false"><%- icon(I.down) %></button><button type="button" class="ib" id="focus-exit-btn" aria-label="Back to the map"><%- icon(I.close) %></button></header>
+    <p class="sub" id="fh-desig"></p>
+    <section class="c-body">
+      <section class="kvs" id="fh-main">
+        <section class="fh-kv"><span class="k" id="fh-vel-k">Speed</span><span class="v" id="fh-vel"></span></section>
+        <section class="fh-kv"><span class="k" id="fh-sun-k">From the Sun</span><span class="v" id="fh-sun"></span></section>
+        <section class="fh-kv"><span class="k" id="fh-earth-k">From the Earth</span><span class="v" id="fh-earth"></span></section>
+      </section>
+      <!-- The live Earth and its satellites (public/js/earthpage.js) -->
+      <section class="fh-part" id="fh-live" hidden>
+        <section class="kvs" id="fh-live-rows"></section>
+        <section id="fh-live-earth">
+          <button type="button" class="text-btn" id="fh-live-more">More numbers</button>
+          <h2>Map</h2>
+          <section class="chips" id="fh-live-layers" aria-label="Map layer"></section>
+          <section id="fh-live-scale" hidden></section>
+          <h2>Show on the globe</h2>
+          <section class="chips" id="fh-live-show"></section>
+          <section class="chips dots" id="fh-live-kinds" aria-label="Satellite groups" hidden></section>
+          <p class="fh-note"><span class="mouse">Click the globe for the weather there. Double-click a satellite to ride along.</span><span class="touch">Tap the globe for the weather there. Double-tap a satellite to ride along.</span></p>
+        </section>
+        <button class="ghost wide" id="fh-iss-btn" type="button">Ride with the Space Station<kbd>I</kbd></button>
+      </section>
+      <!-- The Moon up close (public/js/moonpage.js) -->
+      <section class="fh-part" id="fh-moon" hidden>
+        <section class="kvs" id="fh-moon-rows"></section>
+        <button type="button" class="solid wide" data-go="rise">Watch the Earth rise</button>
+        <h2>Apollo landings</h2>
+        <section class="chips" aria-label="Apollo landing sites"><button type="button" data-go="11">11</button><button type="button" data-go="12">12</button><button type="button" data-go="14">14</button><button type="button" data-go="15">15</button><button type="button" data-go="16">16</button><button type="button" data-go="17">17</button></section>
+        <h2>Places</h2>
+        <section class="chips" aria-label="Places on the Moon"><button type="button" data-go="tycho">Tycho</button><button type="button" data-go="copernicus">Copernicus</button><button type="button" data-go="clavius">Clavius</button><button type="button" data-go="hadley">Apennines</button><button type="button" data-go="alps">Alpine Valley</button><button type="button" data-go="straight">Straight Wall</button></section>
+        <h2>Lens</h2>
+        <section class="chips" aria-label="Lens and names"><button type="button" data-lens="1" class="on">1×</button><button type="button" data-lens="3.2">3×</button><button type="button" data-lens="8">8×</button><button type="button" id="fh-moon-names" class="on" aria-pressed="true">Names</button></section>
+        <p class="fh-note"><span class="mouse">Click the ground for its name. Double-click to go down there.</span><span class="touch">Tap the ground for its name. Double-tap to go down there.</span></p>
+      </section>
+      <!-- Saturn's rings (public/js/ringdive.js) -->
+      <section class="fh-part" id="fh-ring" hidden>
+        <button class="solid wide" id="fh-ring-btn" type="button"><span id="fh-ring-sw">Fly into the rings</span></button>
+        <section class="chips" id="fh-ring-chips" aria-label="Parts of the rings"></section>
+        <section id="fh-ring-info" hidden>
+          <section class="kvs" id="fh-ring-rows"></section>
+          <p class="fh-note">Opacity measured by Cassini in 2008, km by km. Sizes and numbers follow its occultations: from grains of millimeters to blocks of about 10 m, over 95% water ice.</p>
+        </section>
+      </section>
+      <!-- Magnetic field, planets and moons -->
+      <section class="fh-part" id="fh-mag" hidden>
+        <button class="sw" id="fh-mag-btn" type="button" role="switch" aria-pressed="false"><span>Magnetic field</span><kbd>M</kbd><span id="fh-mag-sw" hidden></span><i aria-hidden="true"></i></button>
+        <section id="fh-mag-info" hidden>
+          <section class="kvs" id="fh-mag-rows"></section>
+          <p class="fh-note" id="fh-mag-note"></p>
+          <p class="fh-note" id="fh-mag-tail"></p>
+          <section class="fh-legend" id="fh-mag-legend">
+            <span><i style="background:#5cd4ff"></i>Closed field</span><span><i style="background:#cc8fff"></i>Open field</span>
+            <span id="fh-mag-lg-ft"><i style="background:#9dff7a"></i>Moon flux tube</span><span id="fh-mag-lg-mp"><i style="background:#8c9bff"></i>Magnetopause</span>
+            <span id="fh-mag-lg-bs"><i style="background:#ffb37a"></i>Bow shock</span><span><i style="background:#ffc857"></i>Magnetic axis</span><span><i style="background:#e6ecff;opacity:.55"></i>Spin axis</span>
+          </section>
+        </section>
+      </section>
+      <button type="button" class="ghost wide" id="fh-exit" hidden></button>
+    </section>
+  </section>
+
+  <!-- The event on stage (public/js/eventspage.js); its clock is the ruler -->
+  <section id="ev-bar" class="ann" aria-label="Event on screen" hidden>
+    <header><h1 id="ev-bar-t"></h1><button type="button" class="ib" id="ev-stop" aria-label="Leave the event"><%- icon(I.close) %></button></header>
+    <p class="sub" id="ev-bar-c"></p>
+    <section class="c-body">
+      <p class="say" id="ev-bar-l"></p>
+      <section class="acts"><button type="button" class="solid" id="ev-peak">Go to the peak</button><button type="button" class="ghost" id="ev-link">Copy link</button></section>
+      <button type="button" class="ghost wide" id="ev-me">What will I see from here?</button>
+    </section>
+  </section>
+
+  <aside id="ev-panel" class="pop" aria-label="Live events" hidden>
+    <header><h2>Live events</h2><button type="button" class="ib" id="ev-close" aria-label="Close"><%- icon(I.close) %></button></header>
+    <section class="chips" id="ev-chips" aria-label="Show"></section>
+    <section id="ev-list"></section>
+    <details id="ev-align"><summary>Planets lined up around the Sun</summary><section id="alignments-list"></section></details>
+  </aside>
+
+  <aside id="earth-pin" class="pin" aria-live="polite" hidden></aside>
+  <aside id="moon-pin" class="pin" aria-live="polite" hidden></aside>
+
+  <section id="area-box"></section>
+  <p id="area-hint" hidden>Drag a box over the asteroids you want</p>
+  <section id="area-panel" class="ann" aria-label="Asteroids in the selected area" hidden>
+    <header><h1 id="area-count"></h1><button type="button" class="ib" id="area-close" aria-label="Clear the selection"><%- icon(I.close) %></button></header>
+    <section id="area-list"></section>
+    <p class="fh-note" id="area-foot"></p>
+  </section>
+
+  <!-- On board the ship -->
+  <section id="pilot-hud" aria-hidden="true">
+    <p class="ph-speed"><span id="ph-speed">0</span> <small id="ph-speed-u">km/s</small></p>
+    <p class="sub"><span id="ph-mode"></span><span id="ph-c">at rest</span></p>
+    <section class="kvs">
+      <section class="fh-kv"><span class="k">Nearest</span><span class="v" id="ph-near"></span></section>
+      <section class="fh-kv"><span class="k">Sun</span><span class="v" id="ph-sun"></span></section>
+      <section class="fh-kv"><span class="k">Going to</span><span class="v" id="ph-target"></span></section>
+      <section class="fh-kv"><span class="k">Light takes</span><span class="v" id="ph-light"></span></section>
+      <section class="fh-kv"><span class="k">Engine limit</span><span class="v" id="ph-limit">×1.0</span></section>
+    </section>
+    <h2>Fly to</h2>
+    <section class="chips" id="ph-dest"></section>
+    <p class="fh-note">Space Shuttle orbiter with the payload bay open, as it flew in orbit. Model: NASA 3D Resources.</p>
+  </section>
+  <section id="pilot-keys"><span><kbd>W</kbd><kbd>S</kbd> engine</span><span><kbd>A</kbd><kbd>D</kbd> turn</span><span><kbd>↑</kbd><kbd>↓</kbd> nose</span><span><kbd>Q</kbd><kbd>E</kbd> roll</span><span>Drag to steer</span><span><kbd>Shift</kbd> boost</span><span>Scroll: engine limit</span><span><kbd>X</kbd> stop</span><span>Click a target</span><span><kbd>G</kbd> autopilot</span><span><kbd>T</kbd> target ahead</span></section>
+  <button type="button" class="solid" id="pilot-exit-btn">Leave the ship<kbd>Esc</kbd></button>
+
+  <section class="obj-tooltip" id="tooltip"><strong id="tt-name"></strong><span id="tt-desig"></span><span id="tt-d"></span><span id="tt-v"></span></section>
+  <p id="repr-notice" style="display:none"></p>
+  <p id="view-w" aria-live="off"></p>
+
+  <%- include('dossier') %>
+
+  <!-- Time: drag to travel. The needle never moves, the days do -->
+  <section id="time" aria-label="Time">
+    <canvas id="tm-cv" aria-hidden="true"></canvas>
+    <section id="tm-grab" role="slider" tabindex="0" aria-label="Date. Drag, or use the arrow keys, to travel in time" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-valuetext=""></section>
+    <section id="tm-marks"></section>
+    <button type="button" id="tm-clock" aria-expanded="false" aria-controls="tm-go" data-tip="Go to a date"><span id="sim-clock-val"></span></button>
+    <section class="tm-l"><button type="button" id="btn-play" aria-label="Stop the clock"><svg id="play-ic" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"></svg></button><button type="button" id="tm-speed" aria-expanded="false" aria-controls="tm-speeds"><span id="speed-val">Real time</span><%- icon(I.down, 15) %></button></section>
+    <section class="tm-r"><button type="button" class="ghost" id="ev-btn" aria-expanded="false" aria-controls="ev-panel">All events</button><button type="button" class="solid sun" id="btn-live" hidden>Back to live</button></section>
+  </section>
+  <section id="tm-speeds" class="pop" aria-label="Speed of the clock" hidden></section>
+  <form id="tm-go" class="pop" aria-label="Go to a date" hidden><label class="field"><span>Go to</span><input type="datetime-local" id="tm-date" min="1600-01-01T00:00" max="2199-12-31T23:59"></label><button type="submit" class="solid wide">Go</button></form>
+
+  <!-- Every shortcut, one key away (?) -->
+  <dialog id="keys" aria-labelledby="keys-h">
+    <header><h2 id="keys-h" tabindex="-1" autofocus><span class="mouse">Shortcuts</span><span class="touch">Gestures</span></h2><button type="button" class="ib" id="keys-close" aria-label="Close"><%- icon(I.close) %></button></header>
+    <section class="keys-cols mouse">
+      <% [
+        ['Look around', [['Drag', 'Turn the view'], ['Shift+drag', 'Move sideways'], ['Scroll', 'Zoom to the cursor'], ['Double-click', 'Fly to an object'], ['[F]', 'Fly to what is under the cursor'], ['[Esc]', 'Go back one step']]],
+        ['Time', [['[Space]', 'Stop or run the clock'], ['[←] [→]', 'One day back or ahead'], ['[Shift] [←] [→]', 'One month'], ['[N]', 'Back to live'], ['[E]', 'All events'], ['Scroll on the ruler', 'More or fewer days on it']]],
+        ['Show', [['[H]', 'Hide the interface'], ['[L]', 'What to show'], ['[M]', 'Magnetic field of a planet or moon'], ['[?]', 'This list']]],
+        ['Go to', [['[/]', 'Search'], ['[I]', 'Space Station'], ['[R]', 'Into the rings, at Saturn'], ['[Z]', 'Pick an area of the map'], ['[P]', 'Fly a ship']]],
+        ['On board the ship', [['[W] [S]', 'Engine'], ['[A] [D]', 'Turn'], ['[↑] [↓]', 'Nose up or down'], ['[Q] [E]', 'Roll'], ['[Shift]', 'Boost'], ['[X]', 'Stop'], ['[T]', 'Target ahead'], ['[G]', 'Autopilot'], ['Scroll', 'Engine limit']]],
+      ].forEach(function (g) { %><section><h3><%= g[0] %></h3><dl><% g[1].forEach(function (k) { %><dt><%- k[0].replace(/\[([^\]]+)\]/g, '<b class="key">$1</b>').replace('Shift+drag', '<b class="key">Shift</b> drag') %></dt><dd><%= k[1] %></dd><% }) %></dl></section><% }) %>
+    </section>
+    <section class="keys-cols touch"><section><dl><dt>One finger</dt><dd>Turn the view</dd><dt>Two fingers</dt><dd>Zoom and move sideways</dd><dt>Tap</dt><dd>See what something is. On the Earth, the weather there</dd><dt>Double tap</dt><dd>Fly to an object, or down to the ground of the Moon</dd><dt>Slide the ruler</dt><dd>Travel in time</dd><dt>Pinch the ruler</dt><dd>More or fewer days on it</dd><dt>Tap the date</dt><dd>Go to any day</dd></dl></section></section>
+  </dialog>
+
+  <button type="button" id="show-btn">Show the interface<kbd>H</kbd></button>
+</main>

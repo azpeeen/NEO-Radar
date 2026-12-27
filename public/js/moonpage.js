@@ -9,20 +9,20 @@
 
 var LU_AU = 149597870.7, LU_R = 1737.4, LU_DOWN = 70;           // under this height (km) the camera comes down on a place
 var LU_SITES = [
-  { key: '11', txt: 'APOLLO 11', name: 'Apollo 11', sub: 'Sea of Tranquility · 20 July 1969', lat: 0.673302, lon: 23.473333, n: 11, dist: 0.42, az: 205, el: 24 },
-  { key: '12', txt: '12', name: 'Apollo 12', sub: 'Ocean of Storms · 19 November 1969', lat: -3.009217, lon: -23.421149, n: 12, dist: 0.8, az: 200, el: 40 },
-  { key: '14', txt: '14', name: 'Apollo 14', sub: 'Fra Mauro · 5 February 1971', lat: -3.645203, lon: -17.471339, n: 14, dist: 0.8, az: 200, el: 40 },
-  { key: '15', txt: '15', name: 'Apollo 15', sub: 'Hadley Rille · 30 July 1971', lat: 26.132669, lon: 3.63345, n: 15, dist: 7, az: 40, el: 16 },
-  { key: '16', txt: '16', name: 'Apollo 16', sub: 'Descartes highlands · 21 April 1972', lat: -8.971619, lon: 15.501315, n: 16, dist: 0.8, az: 200, el: 40 },
-  { key: '17', txt: '17', name: 'Apollo 17', sub: 'Taurus-Littrow valley · 11 December 1972', lat: 20.191143, lon: 30.772193, n: 17, dist: 9, az: 100, el: 14 },
+  { key: '11', txt: 'Apollo 11', name: 'Apollo 11', sub: 'Sea of Tranquility, 20 July 1969', lat: 0.673302, lon: 23.473333, n: 11, dist: 0.42, az: 205, el: 24 },
+  { key: '12', txt: '12', name: 'Apollo 12', sub: 'Ocean of Storms, 19 November 1969', lat: -3.009217, lon: -23.421149, n: 12, dist: 0.8, az: 200, el: 40 },
+  { key: '14', txt: '14', name: 'Apollo 14', sub: 'Fra Mauro, 5 February 1971', lat: -3.645203, lon: -17.471339, n: 14, dist: 0.8, az: 200, el: 40 },
+  { key: '15', txt: '15', name: 'Apollo 15', sub: 'Hadley Rille, 30 July 1971', lat: 26.132669, lon: 3.63345, n: 15, dist: 7, az: 40, el: 16 },
+  { key: '16', txt: '16', name: 'Apollo 16', sub: 'Descartes highlands, 21 April 1972', lat: -8.971619, lon: 15.501315, n: 16, dist: 0.8, az: 200, el: 40 },
+  { key: '17', txt: '17', name: 'Apollo 17', sub: 'Taurus-Littrow valley, 11 December 1972', lat: 20.191143, lon: 30.772193, n: 17, dist: 9, az: 100, el: 14 },
 ];
 var LU_PLACES = [
-  { key: 'tycho', txt: 'TYCHO', lat: -43.30, lon: -11.22, dist: 95, az: 160, el: 24 },
-  { key: 'copernicus', txt: 'COPERNICUS', lat: 9.62, lon: -20.08, dist: 110, az: 170, el: 26 },
-  { key: 'hadley', txt: 'APENNINES', lat: 25.2, lon: 2.6, dist: 90, az: 230, el: 15 },
-  { key: 'alps', txt: 'ALPINE VALLEY', lat: 48.9, lon: 2.6, dist: 150, az: 200, el: 28 },
-  { key: 'straight', txt: 'STRAIGHT WALL', lat: -21.7, lon: -7.8, dist: 85, az: 110, el: 20 },
-  { key: 'clavius', txt: 'CLAVIUS', lat: -58.4, lon: -14.4, dist: 290, az: 0, el: 30 },
+  { key: 'tycho', txt: 'Tycho', name: 'Tycho', sub: 'A crater 85 km wide, dug by an impact about 108 million years ago.', lat: -43.30, lon: -11.22, dist: 95, az: 160, el: 24 },
+  { key: 'copernicus', txt: 'Copernicus', name: 'Copernicus', sub: 'A crater 96 km wide with walls in steps, like a giant staircase.', lat: 9.62, lon: -20.08, dist: 110, az: 170, el: 26 },
+  { key: 'hadley', txt: 'Apennine mountains', name: 'Apennine mountains', sub: 'Mountains over 4 km high, next to the valley where Apollo 15 landed.', lat: 25.2, lon: 2.6, dist: 90, az: 230, el: 15 },
+  { key: 'alps', txt: 'Alpine Valley', name: 'Alpine Valley', sub: 'A straight trench 166 km long, cut through the Alps of the Moon.', lat: 48.9, lon: 2.6, dist: 150, az: 200, el: 28 },
+  { key: 'straight', txt: 'Straight Wall', name: 'Straight Wall', sub: 'A crack in the ground 110 km long, with one side about 300 m higher.', lat: -21.7, lon: -7.8, dist: 85, az: 110, el: 20 },
+  { key: 'clavius', txt: 'Clavius', name: 'Clavius', sub: 'A crater 231 km wide, big enough to hold a curved chain of others.', lat: -58.4, lon: -14.4, dist: 290, az: 0, el: 30 },
 ];
 
 var _lu = {
@@ -173,19 +173,19 @@ function _moonLabels(g) {
   if (!_luActive() || !_renderer._moonView.on || _exitAnim || !_focusFollow) { _luPinHide(); return; }
   var C = _luC = _luCam(), D = _luLen(C), f = H / 2 / Math.tan(FOV_RAD / 2) * _lu.lensNow, used = [];
   g.save(); g.textAlign = 'center';
-  var free = function (x, y, w) { for (var i = 0; i < used.length; i++) if (Math.abs(used[i][0] - x) < (used[i][2] + w) / 2 + 10 && Math.abs(used[i][1] - y) < 18) return false; used.push([x, y, w]); return true; };
+  var free = function (x, y, w) { if (hudOver(x - w / 2, y, w)) return false; for (var i = 0; i < used.length; i++) if (Math.abs(used[i][0] - x) < (used[i][2] + w) / 2 + 10 && Math.abs(used[i][1] - y) < 18) return false; used.push([x, y, w]); return true; };
   LU_SITES.forEach(function (s) {
     var p = MoonPhysics.point(s.lat, s.lon), r = LU_R + _renderer._moonView.height(s.lat, s.lon); p = p.map(function (v) { return v * r; }); if (_luHides(p)) return; var q = _luScreen(p); if (!q || q.x < 0 || q.x > W || q.y < 0 || q.y > H) return;
     var close = q.z < 12; if (!close && !_lu.show) return; if (_lu.orb) return; g.strokeStyle = 'rgba(120,214,255,0.95)'; g.lineWidth = 1.2;
-    if (close) { var R = Math.max(9, 0.006 * f / q.z); if (R > 46) return; g.beginPath(); g.arc(q.x, q.y, R, 0, 6.2832); g.stroke(); g.textAlign = 'left'; _epTag(g, q.x + R + 7, q.y + 3, 'LUNAR MODULE, DESCENT STAGE', 'rgba(170,230,255,0.98)', true); g.textAlign = 'center'; used.push([q.x + 90, q.y, 200]); }
-    else { g.beginPath(); g.moveTo(q.x, q.y - 4); g.lineTo(q.x + 4, q.y); g.lineTo(q.x, q.y + 4); g.lineTo(q.x - 4, q.y); g.closePath(); g.stroke(); if (free(q.x, q.y - 12, 56)) { g.font = '500 9.5px "JetBrains Mono", monospace'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,14,0.7)'; g.strokeText(s.name, q.x, q.y - 10); g.fillStyle = 'rgba(150,224,255,0.98)'; g.fillText(s.name, q.x, q.y - 10); } }
+    if (close) { var R = Math.max(9, 0.006 * f / q.z); if (R > 46) return; g.beginPath(); g.arc(q.x, q.y, R, 0, 6.2832); g.stroke(); g.textAlign = 'left'; _epTag(g, q.x + R + 7, q.y + 3, 'Lunar module, descent stage', 'rgba(170,230,255,0.98)', true); g.textAlign = 'center'; used.push([q.x + 90, q.y, 200]); }
+    else { g.beginPath(); g.moveTo(q.x, q.y - 4); g.lineTo(q.x + 4, q.y); g.lineTo(q.x, q.y + 4); g.lineTo(q.x - 4, q.y); g.closePath(); g.stroke(); if (free(q.x, q.y - 12, 56)) { g.font = '550 12.5px "Archivo", sans-serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(4,7,14,0.7)'; g.strokeText(s.name, q.x, q.y - 10); g.fillStyle = 'rgba(150,224,255,0.98)'; g.fillText(s.name, q.x, q.y - 10); } }
   });
   if (_lu.show && _lu.names && !_lu.orb) {
     var n = 0; for (var i = 0; i < _lu.names.length && n < 26; i++) {
       var c = _lu.names[i]; if (MoonPhysics.dot(c.v, C) < LU_R * 0.93 * (D > LU_R * 1.2 ? 1 : 0.9) && D > LU_R * 1.05) continue;
       var r2 = LU_R + _renderer._moonView.height(c.lat, c.lon), p2 = c.v.map(function (v) { return v * r2; }), q2 = _luScreen(p2); if (!q2 || q2.x < 20 || q2.x > W - 20 || q2.y < 16 || q2.y > H - 8) continue;
       var px = c.d * f / q2.z; if (px < 34 || px > H * 1.7 || _luHides(p2)) continue;
-      g.font = (c.k === 'ME' || c.k === 'OC' ? 'italic ' : '') + Math.min(12.5, 8.5 + px / 60) + 'px "JetBrains Mono", monospace'; var w = g.measureText(c.n).width; if (!free(q2.x, q2.y, w)) continue; n++;
+      g.font = (c.k === 'ME' || c.k === 'OC' ? 'italic ' : '') + Math.min(15, 11.5 + px / 60) + 'px "Archivo", sans-serif'; var w = g.measureText(c.n).width; if (!free(q2.x, q2.y, w)) continue; n++;
       g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(4,7,14,0.62)'; g.strokeText(c.n, q2.x, q2.y + 1.5); g.fillStyle = 'rgba(240,244,255,0.94)'; g.fillText(c.n, q2.x, q2.y + 1.5);
     }
   }
@@ -201,22 +201,22 @@ function _luClick(mx, my, dbl) {
   if (!near && _lu.names) { best = 1e9; for (i = 0; i < _lu.names.length; i++) { c = _lu.names[i]; r = MoonPhysics.range(c.v, u); if (r < best) { best = r; near = { c: c, r: r, out: true }; } } }
   LU_SITES.forEach(function (s) { var r = MoonPhysics.range(MoonPhysics.point(s.lat, s.lon), u); if (r < 4) near = { site: s, r: r }; });
   _lu.pin = { u: u, lat: p.lat, lon: p.lon }; var box = document.getElementById('moon-pin'), alt = MoonPhysics.sunAlt(u, _lu.sb), hh = _renderer._moonView.height(p.lat, p.lon) * 1000, ea = MoonPhysics.sunAlt(u, _lu.eb), C1 = near && near.c;
-  var pos = Math.abs(p.lat).toFixed(2) + '° ' + (p.lat >= 0 ? 'N' : 'S') + ' · ' + Math.abs(p.lon).toFixed(2) + '° ' + (p.lon >= 0 ? 'E' : 'W'), esc = function (s) { return String(s).replace(/[&<>]/g, ''); };
-  box.innerHTML = '<header>' + pos + '</header><p class="ep-big mp-name">' + (near ? near.site ? near.site.name : (near.out ? '<small>near</small> ' : '') + esc(C1.n) : 'Moon') + '</p>' + (near && near.site ? '<p class="ep-src">' + near.site.sub + '</p>' : C1 ? _magRow('TYPE', (LU_KIND[C1.k] || 'Feature') + ', ' + (C1.d < 10 ? C1.d.toFixed(1) : Math.round(C1.d)) + ' km') : '') +
-    _magRow('HEIGHT', (hh >= 0 ? '+' : '−') + Math.abs(Math.round(hh)).toLocaleString('en-US') + ' m') + _magRow('SUN', alt > 0 ? Math.round(alt) + '° up' : alt > -1.5 ? 'at the horizon' : 'set, ' + Math.round(-alt) + '° below') + _magRow('EARTH', ea > 1 ? Math.round(ea) + '° up' : ea > -8 ? 'at the horizon' : 'never rises here') +
+  var pos = Math.abs(p.lat).toFixed(2) + '° ' + (p.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(p.lon).toFixed(2) + '° ' + (p.lon >= 0 ? 'E' : 'W'), esc = function (s) { return String(s).replace(/[&<>]/g, ''); };
+  box.innerHTML = '<header>' + pos + '</header><p class="ep-big mp-name">' + (near ? near.site ? near.site.name : (near.out ? '<small>near</small> ' : '') + esc(C1.n) : 'Moon') + '</p>' + (near && near.site ? '<p class="ep-src">' + near.site.sub + '</p>' : C1 ? _magRow(LU_KIND[C1.k] || 'Feature', (C1.d < 10 ? C1.d.toFixed(1) : Math.round(C1.d)) + ' km wide') : '') +
+    _magRow('Height', (hh >= 0 ? '+' : '−') + Math.abs(Math.round(hh)).toLocaleString('en-US') + ' m') + _magRow('Sun', alt > 0 ? Math.round(alt) + '° up' : alt > -1.5 ? 'at the horizon' : 'set, ' + Math.round(-alt) + '° below') + _magRow('Earth', ea > 1 ? Math.round(ea) + '° up' : ea > -8 ? 'at the horizon' : 'never rises here') +
     (C1 && C1.o ? '<p class="ep-src">' + esc(C1.o) + '</p>' : '');
   box.hidden = false; return true;
 }
 function _luPinPlace(g) {
   var b = document.getElementById('moon-pin'); if (!_lu.pin || _lu.fly || _lu.orb) { if (!b.hidden) b.hidden = true; return; } var r = LU_R + _renderer._moonView.height(_lu.pin.lat, _lu.pin.lon), p = _lu.pin.u.map(function (v) { return v * r; }), s = _luHides(p) ? null : _luScreen(p); b.style.visibility = s ? '' : 'hidden'; if (!s) return;
   g.save(); g.strokeStyle = '#fff'; g.fillStyle = 'rgba(88,208,255,0.95)'; g.lineWidth = 1.4; g.beginPath(); g.arc(s.x, s.y, 4, 0, 6.2832); g.fill(); g.stroke(); g.restore();
-  var w = b.offsetWidth, h = b.offsetHeight, x = s.x + 16 + w > W - 8 ? s.x - w - 16 : s.x + 16, low = W < 768 ? document.getElementById('focus-hud').offsetTop : H; b.style.transform = 'translate(' + Math.round(Math.max(6, x)) + 'px,' + Math.round(Math.max(8, Math.min(low - h - 8, s.y - 24))) + 'px)';
+  var w = b.offsetWidth, h = b.offsetHeight, x = s.x + 16 + w > W - 8 ? s.x - w - 16 : s.x + 16, low = H; b.style.transform = 'translate(' + Math.round(Math.max(6, x)) + 'px,' + Math.round(Math.max(8, Math.min(low - h - 8, s.y - 24))) + 'px)';
 }
 function _luPinHide(drop) { if (drop) _lu.pin = null; var b = document.getElementById('moon-pin'); if (b && !b.hidden) b.hidden = true; }
 
 /* ── Panel ───────────────────────────────────────────────────────────────── */
 
-function _luNotice() { var v = _renderer._moonView; if (!v || v.state < 1) return 'LOADING THE RELIEF OF THE MOON'; return _lu.on && state.cam.dist * LU_AU < 3 ? 'REAL PHOTOGRAPHS AND RELIEF · CRATERS UNDER 10 M ARE DRAWN' : 'REAL RELIEF · LRO AND KAGUYA'; }
+function _luNotice() { var v = _renderer._moonView; if (!v || v.state < 1) return 'Loading the relief of the Moon'; return _lu.on && state.cam.dist * LU_AU < 3 ? 'Real photographs and relief. Craters under 10 m are drawn' : 'Relief measured by the LRO and Kaguya probes'; }
 function _luPhase() {
   var E = _lu.earth, a = MoonPhysics.unit(E), k = (1 + MoonPhysics.dot(a, _lu.sun)) / 2, t = Astronomy.MoonPhase(Astronomy.AstroTime.FromTerrestrialTime(SIM_EPOCH_D_TT + state.simTime)), i = Math.round(t / 45) % 8, near = Math.min(t % 90, 90 - t % 90) < 6;
   return { k: k, txt: near ? ['New Moon', 'First quarter', 'Full Moon', 'Last quarter'][Math.round(t / 90) % 4] : t < 90 ? 'Waxing crescent' : t < 180 ? 'Waxing gibbous' : t < 270 ? 'Waning gibbous' : 'Waning crescent' };
@@ -225,10 +225,10 @@ function _luHud(force) {
   var box = document.getElementById('fh-moon'); if (!box) return; var on = _luActive(), now = performance.now();
   if (box.hidden === on) { box.hidden = !on; force = true; _container.classList.toggle('moon-on', on); }
   if (!on || (!force && now - _lu.hud < 400)) return; _lu.hud = now; if (!_lu.F) return;
-  var P = _luPhase(), rows = _magRow('PHASE', P.txt + ', ' + Math.round(P.k * 100) + '%'), L = MoonPhysics.light(_lu.sunK, _lu.earth);
-  if (L.sep < L.re + L.rs + 0.0046) { var im = _luEclipseNow(); if (im) rows = _magRow('ECLIPSE', im); }
-  if (_lu.on && _lu.u) { var a = MoonPhysics.sunAlt(_lu.u, _lu.sb); rows += _magRow('SUN THERE', a > 0 ? a.toFixed(1) + '° over the horizon' : 'below the horizon'); }
-  document.getElementById('fh-moon-rows').innerHTML = rows; document.getElementById('fh-exit').lastChild.nodeValue = _lu.on || _lu.orb ? 'BACK TO THE MOON' : 'EXIT FOCUS'; _refreshReprNotice();
+  var P = _luPhase(), rows = _magRow('Phase', P.txt + ', ' + Math.round(P.k * 100) + '%'), L = MoonPhysics.light(_lu.sunK, _lu.earth);
+  if (L.sep < L.re + L.rs + 0.0046) { var im = _luEclipseNow(); if (im) rows = _magRow('Eclipse', im); }
+  if (_lu.on && _lu.u) { var a = MoonPhysics.sunAlt(_lu.u, _lu.sb); var nx = tmNextSun(_epMs(state.simTime)); rows += _magRow('Sun', (a > 0 ? Math.max(1, Math.round(a)) + '° up' : 'set') + (nx ? ', ' + (nx.up ? 'rises ' : 'sets ') + _tmDM(nx.t) : '')); }
+  document.getElementById('fh-moon-rows').innerHTML = rows; hudBack(_lu.on || _lu.orb ? 'Back to the whole Moon' : ''); _refreshReprNotice();
   document.querySelectorAll('#fh-moon [data-go]').forEach(function (b) { b.classList.toggle('on', _lu.orb ? b.dataset.go === 'rise' : !!_lu.place && b.dataset.go === _lu.place.key); });
   document.querySelectorAll('#fh-moon [data-lens]').forEach(function (b) { b.classList.toggle('on', Math.abs(+b.dataset.lens - _lu.lens) < 0.3); });
 }
@@ -239,8 +239,8 @@ function _luEclipseNow() {
 }
 function _luFocusHud(t) {
   _luAxes(t); var C = _luCam(), D = _luLen(C), g = _luGround(MoonPhysics.unit(C)), a = D - LU_R - g;
-  _fhVelK.textContent = 'VELOCITY'; _fhVel.textContent = _speedKms(function (tt) { return moonLocalPos(MOONS_BY_ID.moon, tt); }, t).toFixed(2) + ' km/s'; _fhSunK.textContent = 'DIST EARTH'; _fhSun.textContent = Math.round(_luLen(_lu.earth)).toLocaleString('en-US') + ' km';
-  _fhEarthK.textContent = 'ALTITUDE'; _fhEarth.textContent = a < 1 ? Math.round(a * 1000) + ' m' : a < 100 ? a.toFixed(1) + ' km' : Math.round(a).toLocaleString('en-US') + ' km';
+  _fhVelK.textContent = 'Speed'; _fhVel.textContent = _speedKms(function (tt) { return moonLocalPos(MOONS_BY_ID.moon, tt); }, t).toFixed(2) + ' km/s'; _fhSunK.textContent = 'From the Earth'; _fhSun.textContent = Math.round(_luLen(_lu.earth)).toLocaleString('en-US') + ' km';
+  _fhEarthK.textContent = 'Altitude'; _fhEarth.textContent = a < 1 ? Math.round(a * 1000) + ' m' : a < 100 ? a.toFixed(1) + ' km' : Math.round(a).toLocaleString('en-US') + ' km';
 }
 /** A place by key: apollo 11 to 17, tycho…, rise. Works from anywhere on the radar */
 function moonGo(key) {

@@ -10,9 +10,53 @@
  *   popup    only the newest entry's is shown, once per browser. Leave it out for
  *            small fixes: nobody gets interrupted and the page still lists them
  *   go       button that opens the radar there: earth, iss, sun, saturn, moon,
- *            earthrise, apollo11, apollo17 or events (the panel)
+ *            earthrise, apollo11, apollo17, events (the panel), apophis (its pass of
+ *            2029) or keys (the list of shortcuts)
  */
 const RELEASES = [
+  {
+    id: '4.3',
+    version: '4.3',
+    date: '2026-12-27',
+    title: 'A new radar, with time in your hands',
+    summary: 'The sky now fills the screen and the menus got out of the way. At the bottom there is a ruler of days: drag it and the whole Solar System goes with you.',
+    image: { src: '/assets/updates/4-3-map.jpg', alt: 'The new radar: the sky across the whole screen, places on the left and a ruler of days at the bottom' },
+    popup: {
+      points: [
+        ['Drag time', 'Pull the ruler at the bottom to go to any day. Eclipses, meteor showers and close passes are marked on it.'],
+        ['Places in one click', 'The Sun, the Earth, the Moon, Saturn or the Space Station, on the left.'],
+        ['Only the sky', 'Press H to hide everything. Press ? for all the shortcuts.'],
+      ],
+      cta: 'Go to 13 April 2029',
+      go: 'apophis',
+    },
+    groups: [
+      {
+        title: 'Time',
+        go: 'apophis', goLabel: 'Go to the day Apophis passes',
+        image: { src: '/assets/updates/4-3-eclipse.jpg', alt: 'During an eclipse the ruler shows how much of the Sun is covered, hour by hour' },
+        items: [
+          'Drag the ruler, scroll on it to see more or fewer days, or click the date to go to any day.',
+          'During an eclipse it opens into hours and draws how much of the Sun is covered where you are.',
+          'Standing on the Moon, it shows when the Sun rises and sets on that spot.',
+          'The clock runs from real time up to a year per second.',
+        ],
+      },
+      {
+        title: 'The screen',
+        go: 'keys', goLabel: 'See the shortcuts',
+        image: { src: '/assets/updates/4-3-phone.jpg', alt: 'The new radar on a phone: the map, the Moon and an eclipse' },
+        items: [
+          'The map lights up only the orbit of the asteroid you picked. The other 46 come back in What to show.',
+          'Names on the map no longer cover each other.',
+          'Texts are written in sentences, and distances come in kilometers and compared with the Moon.',
+          'Search opens with one key and finds planets, moons, asteroids, comets and satellites.',
+          'H hides the whole interface for clean pictures and videos.',
+          'On the phone everything is within reach of your thumb.',
+        ],
+      },
+    ],
+  },
   {
     id: '4.2',
     version: '4.2',

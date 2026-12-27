@@ -10,7 +10,7 @@
 
 var EP_AU = 149597870.7, EP_R = 6378.137, EP_FLOOR = 1.05;      // closest approach: 320 km up
 var EP_LAG = 105e3;                                             // lightning is replayed this many ms late, in its real order
-var EP_LAYERS = [['planet', 'PLANET'], ['temp', 'TEMPERATURE'], ['rain', 'RAIN'], ['wind', 'WIND']];
+var EP_LAYERS = [['planet', 'As it is'], ['temp', 'Temperature'], ['rain', 'Rain'], ['wind', 'Wind']];
 var EP_STARS = { 25544: 'ISS', 48274: 'Tiangong', 20580: 'Hubble' };
 
 var _ep = {
@@ -121,7 +121,7 @@ function _satTarget(i) {
   var S = _ep.cat, id = S.id[i], o = EarthPhysics.orbitOf(S.n[i], S.e[i]), k = _ep.kind[i], nm = S.name[i];
   var model = id === 25544 ? 'iss' : id === 48274 ? 'css' : id === 20580 ? 'hst' : k === 1 ? 'starlink' : k === 2 ? 'net' : k === 3 ? 'nav' : k === 4 ? 'geo' : /^(FLOCK|LEMUR|SPACEBEE|\d{4}-)|CUBE/.test(nm) ? 'cube' : 'eye';
   return { type: 'sat', idx: i, id: id, model: model, name: id === 25544 ? 'International Space Station' : id === 48274 ? 'Tiangong Space Station' : id === 20580 ? 'Hubble Space Telescope' : nm,
-    desig: 'NORAD ' + id + ' · LAUNCHED ' + S.cospar[i].slice(0, 4) + ' · ' + o.period.toFixed(0) + ' MIN ORBIT', a: 1, orbit: o, size: { iss: 60, css: 50, geo: 18, starlink: 15, nav: 10, hst: 10, cube: 0.8, net: 5 }[model] || 7 };
+    desig: 'Satellite ' + id + ', launched in ' + S.cospar[i].slice(0, 4) + '. It goes around the Earth ' + (o.period < 1000 ? 'every ' + o.period.toFixed(0) + ' minutes.' : 'every ' + (o.period / 60).toFixed(1) + ' hours.'), a: 1, orbit: o, size: { iss: 60, css: 50, geo: 18, starlink: 15, nav: 10, hst: 10, cube: 0.8, net: 5 }[model] || 7 };
 }
 function _satFocusId(id) {
   if (!_ep.cat) { _ep.want = id; if (_ep.live) _epLoad(); else { _ep.at = 0; _earthFetch(); } return false; }        // still loading: fly there as soon as it arrives
@@ -133,7 +133,7 @@ function _satSearch(q) {
   if (q.length < 2) return [];
   var out = [], S = _ep.cat, num = /^\d{3,6}$/.test(q) ? +q : 0;
   for (var i = 0; i < S.id.length && out.length < 40; i++) if (_ep.kind[i] >= 0 && (S.name[i].toLowerCase().indexOf(q) >= 0 || S.id[i] === num)) out.push(i);
-  return out.map(function (i) { return { name: S.name[i], sub: 'Satellite · NORAD ' + S.id[i], kind: 'SAT', onPick: function () { _focusFromSearch(_satTarget(i)); } }; });
+  return out.map(function (i) { return { name: S.name[i], sub: 'Satellite ' + S.id[i], kind: 'SAT', onPick: function () { _focusFromSearch(_satTarget(i)); } }; });
 }
 
 /* ── Camera ──────────────────────────────────────────────────────────────── */
@@ -267,8 +267,8 @@ function _epFlashes() {
 
 function _epMarks() {
   var L = _ep.live, D = Math.PI / 180, out = [], add = function (k, o, e) { var c = Math.cos(o.lat * D); out.push(Object.assign({ k: k, v: [c * Math.cos(o.lon * D), c * Math.sin(o.lon * D), Math.sin(o.lat * D)], lat: o.lat, lon: o.lon, t: o.t }, e)); };
-  if (L.quakes) L.quakes.list.forEach(function (q) { if (q.mag >= 4) add('quake', q, { mag: q.mag, txt: 'M' + q.mag.toFixed(1), sub: q.place + ' · ' + q.km + ' km deep' }); });
-  if (L.events) { L.events.storms.forEach(function (s) { add('storm', s, { txt: s.name.replace(/^Tropical Cyclone /, ''), sub: 'Cyclone · winds of ' + s.kmh + ' km/h' }); }); L.events.volcanoes.forEach(function (v) { add('volcano', v, { txt: v.name.split(',')[0], sub: 'Active volcano · ' + v.name }); }); }
+  if (L.quakes) L.quakes.list.forEach(function (q) { if (q.mag >= 4) add('quake', q, { mag: q.mag, txt: 'M' + q.mag.toFixed(1), sub: q.place + ', ' + q.km + ' km deep' }); });
+  if (L.events) { L.events.storms.forEach(function (s) { add('storm', s, { txt: s.name.replace(/^Tropical Cyclone /, ''), sub: 'Cyclone, winds of ' + s.kmh + ' km/h' }); }); L.events.volcanoes.forEach(function (v) { add('volcano', v, { txt: v.name.split(',')[0], sub: 'Active volcano · ' + v.name }); }); }
   _ep.marks = out;
 }
 // Point of the globe (Earth-fixed unit vector) → screen, or null when hidden
@@ -315,7 +315,7 @@ function _epHit(mx, my, dbl) {
 }
 
 function _epTag(g, x, y, txt, col, strong) {
-  g.font = (strong ? '500 10.5px' : '9.5px') + ' "JetBrains Mono", monospace'; var w = g.measureText(txt).width;
+  g.font = (strong ? '550 13px' : '12px') + ' "Archivo", sans-serif'; var w = g.measureText(txt).width;
   g.fillStyle = 'rgba(4,7,14,0.62)'; g.fillRect(x - 3, y - 9, w + 6, 13); g.fillStyle = col; g.fillText(txt, x, y + 1);
 }
 function _earthLabels(g) {
@@ -339,7 +339,7 @@ function _earthLabels(g) {
       var i = _ep.star[id]; if (tg && tg.idx === i && state.cam.dist * EP_AU < 200) return; var s = _epSeen(i); if (!s) return;
       g.strokeStyle = 'rgba(255,255,255,0.9)'; g.strokeRect(s.x - 5, s.y - 5, 10, 10); _epTag(g, s.x + 10, s.y + 3, EP_STARS[id], '#ffffff', true);
     });
-    if (now - _ep.hovT > 90) { _ep.hovT = now; var h = _satPick(_mouseX, _mouseY, 9); _ep.hover = h >= 0 && !EP_STARS[_ep.cat.id[h]] ? h : null; }
+    if (now - _ep.hovT > 90 && matchMedia('(hover: hover)').matches) { _ep.hovT = now; var h = _satPick(_mouseX, _mouseY, 9); _ep.hover = h >= 0 && !EP_STARS[_ep.cat.id[h]] ? h : null; }
     if (_ep.hover != null) { var q = _epSeen(_ep.hover); if (q) { g.strokeStyle = 'rgba(140,215,255,0.95)'; g.beginPath(); g.arc(q.x, q.y, 6, 0, 6.2832); g.stroke(); _epTag(g, q.x + 11, q.y + 3, _ep.cat.name[_ep.hover], 'rgba(190,232,255,0.98)', true); } }
   }
   if (hot) { _epTag(g, hot.s.x + 12, hot.s.y + 16, hot.m.sub, 'rgba(235,240,255,0.95)'); }
@@ -359,7 +359,7 @@ function _epPin(mx, my) {
   if (!_epEarth()) return false; var p = _epPick(mx, my); if (!p) { _epPinHide(true); return false; }
   var D = Math.PI / 180, c = Math.cos(p.lat * D), box = document.getElementById('earth-pin');
   _ep.pin = { lat: p.lat, lon: p.lon, v: [c * Math.cos(p.lon * D), c * Math.sin(p.lon * D), Math.sin(p.lat * D)] };
-  var pos = Math.abs(p.lat).toFixed(2) + '° ' + (p.lat >= 0 ? 'N' : 'S') + ' · ' + Math.abs(p.lon).toFixed(2) + '° ' + (p.lon >= 0 ? 'E' : 'W');
+  var pos = Math.abs(p.lat).toFixed(2) + '° ' + (p.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(p.lon).toFixed(2) + '° ' + (p.lon >= 0 ? 'E' : 'W');
   box.innerHTML = '<header>' + pos + '</header><p class="ep-load">Reading the weather…</p>'; box.hidden = false;
   var me = _ep.pin;
   fetch('/api/earth/at?lat=' + p.lat.toFixed(3) + '&lon=' + p.lon.toFixed(3)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (w) {
@@ -367,9 +367,9 @@ function _epPin(mx, my) {
     var T = w.t2m - 273.15, kmh = Math.hypot(w.u10, w.v10) * 3.6, dir = (Math.atan2(-w.u10, -w.v10) / D + 360) % 360, names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], cloud = 100 * (1 - (1 - w.low / 100) * (1 - w.mid / 100) * (1 - w.high / 100)), fl = EarthPhysics.feelsLike(T, w.rh, kmh);
     var local = new Date(Date.now() + p.lon / 15 * 3600e3).toISOString().slice(11, 16), wet = w.rain >= 0.1;
     box.innerHTML = '<header>' + pos + '</header><p class="ep-big">' + T.toFixed(0) + '°C<small>feels ' + fl.toFixed(0) + '°</small></p>' +
-      _magRow('SKY', wet ? (w.snowing > 0.5 ? 'snow, ' : 'rain, ') + w.rain.toFixed(1) + ' mm/h' : cloud > 85 ? 'overcast' : cloud > 45 ? 'cloudy' : cloud > 12 ? 'few clouds' : 'clear') +
-      _magRow('WIND', kmh.toFixed(0) + ' km/h from ' + names[Math.round(dir / 45) % 8]) + _magRow('HUMIDITY', w.rh.toFixed(0) + '%') + _magRow('PRESSURE', w.mslp.toFixed(0) + ' hPa') +
-      (w.snow > 0.01 ? _magRow('SNOW', (w.snow * 100).toFixed(0) + ' cm') : '') + (w.ice > 0.05 ? _magRow('SEA ICE', (w.ice * 100).toFixed(0) + '%') : '') + _magRow('SOLAR TIME', local) + '<p class="ep-src">GFS model, valid ' + new Date(w.t).toISOString().slice(11, 16) + ' UTC</p>';
+      _magRow('Sky', wet ? (w.snowing > 0.5 ? 'snow, ' : 'rain, ') + w.rain.toFixed(1) + ' mm/h' : cloud > 85 ? 'overcast' : cloud > 45 ? 'cloudy' : cloud > 12 ? 'few clouds' : 'clear') +
+      _magRow('Wind', kmh.toFixed(0) + ' km/h from ' + names[Math.round(dir / 45) % 8]) + _magRow('Humidity', w.rh.toFixed(0) + '%') + _magRow('Pressure', w.mslp.toFixed(0) + ' hPa') +
+      (w.snow > 0.01 ? _magRow('Snow on the ground', (w.snow * 100).toFixed(0) + ' cm') : '') + (w.ice > 0.05 ? _magRow('Sea ice', (w.ice * 100).toFixed(0) + '%') : '') + _magRow('Solar time', local) + '<p class="ep-src">GFS model, valid ' + new Date(w.t).toISOString().slice(11, 16) + ' UTC</p>';
   }).catch(function () { if (_ep.pin === me) box.innerHTML = '<header>' + pos + '</header><p class="ep-load">Weather is still loading on the server. Try again in a few seconds.</p>'; });
   return true;
 }
@@ -377,7 +377,7 @@ function _epPinPlace() {
   var b = document.getElementById('earth-pin'); if (!_ep.pin || !_epEarth()) { if (!b.hidden) b.hidden = true; return; }
   var s = _epScreen(_ep.pin.v); b.style.visibility = s ? '' : 'hidden'; if (!s) return;
   var g = _renderer.octx; g.save(); g.strokeStyle = '#fff'; g.fillStyle = 'rgba(88,208,255,0.95)'; g.lineWidth = 1.4; g.beginPath(); g.arc(s.x, s.y, 4, 0, 6.2832); g.fill(); g.stroke(); g.restore();
-  var w = b.offsetWidth, h = b.offsetHeight, x = s.x + 16 + w > W - 8 ? s.x - w - 16 : s.x + 16, low = W < 768 ? document.getElementById('focus-hud').offsetTop : H, y = Math.max(8, Math.min(low - h - 8, s.y - 24)); b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  var w = b.offsetWidth, h = b.offsetHeight, x = s.x + 16 + w > W - 8 ? s.x - w - 16 : s.x + 16, low = H, y = Math.max(8, Math.min(low - h - 8, s.y - 24)); b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
 }
 function _epPinHide(drop) { if (drop) _ep.pin = null; var b = document.getElementById('earth-pin'); if (b && !b.hidden) b.hidden = true; }
 
@@ -387,9 +387,9 @@ function _epAgo(t) { var m = Math.round((Date.now() - t) / 60e3); return m < 1 ?
 function _epUtc(t) { return new Date(t).toISOString().slice(11, 16) + ' UTC'; }
 function _epNotice() {
   var tg = _epSat();
-  if (tg) return tg.id === 25544 ? (_issUseNasa(state.simTime) ? 'NASA TRAJECTORY · NASA 3D MODEL' : 'TRACKING DATA ' + _epAgo(_ep.cat.epoch[tg.idx]).toUpperCase() + ' · NASA 3D MODEL') : 'REAL ORBIT · GENERIC SHAPE';
-  if (!_epNow()) return '⚠ NOT LIVE · CLOUDS AND WEATHER ARE THE LATEST KNOWN';
-  var L = _ep.live; return L && L.clouds ? 'LIVE · SATELLITE CLOUDS OF ' + _epUtc(L.clouds.t) : null;
+  if (tg) return tg.id === 25544 ? (_issUseNasa(state.simTime) ? 'Trajectory and 3D model from NASA' : 'Tracking data from ' + _epAgo(_ep.cat.epoch[tg.idx]) + ', 3D model from NASA') : 'The orbit is real, the shape is generic';
+  if (!_epNow()) return 'Clouds and weather are the latest known, not from this date';
+  var L = _ep.live; return L && L.clouds ? 'Clouds seen by satellites at ' + _epUtc(L.clouds.t) : null;
 }
 function _epHud(force) {
   var box = document.getElementById('fh-live'); if (!box) return; var on = _epActive(), now = performance.now();
@@ -399,16 +399,17 @@ function _epHud(force) {
   _container.classList.toggle('sat-on', !!tg);
   document.getElementById('fh-live-earth').hidden = !!tg; document.getElementById('fh-iss-btn').hidden = !!(tg && tg.id === 25544);
   if (tg) {
-    if (tg.id === 25544 && tg.J) rows += _magRow('ARRAY JOINTS', 'α ' + Math.round(((tg.J.alpha * 57.2958) % 360 + 360) % 360) + '° · β ' + Math.round(((tg.J.beta * 57.2958) % 360 + 360) % 360) + '°');
-    var e = tg.lit == null ? 0 : _epNextEdge(tg); if (e) rows += _magRow(tg.lit > 0.5 ? 'SUNSET IN' : 'SUNRISE IN', e < 90 ? Math.round(e) + ' s' : Math.round(e / 60) + ' min');
-    if (tg.orbit) rows += _magRow('ORBIT', Math.round(tg.orbit.peri).toLocaleString('en-US') + ' × ' + Math.round(tg.orbit.apo).toLocaleString('en-US') + ' km');
+    if (tg.id === 25544 && tg.J) rows += _magRow('Solar panels', 'α ' + Math.round(((tg.J.alpha * 57.2958) % 360 + 360) % 360) + '°, β ' + Math.round(((tg.J.beta * 57.2958) % 360 + 360) % 360) + '°');
+    var e = tg.lit == null ? 0 : _epNextEdge(tg); if (e) rows += _magRow(tg.lit > 0.5 ? 'Sunset in' : 'Sunrise in', e < 90 ? Math.round(e) + ' s' : Math.round(e / 60) + ' min');
+    if (tg.orbit) rows += _magRow('Orbit', Math.round(tg.orbit.peri).toLocaleString('en-US') + ' to ' + Math.round(tg.orbit.apo).toLocaleString('en-US') + ' km');
   } else {
-    rows += _magRow('CLOUDS', !L.clouds ? 'loading…' : live ? _epAgo(L.clouds.t) + ', moved to now' : 'picture of ' + _epUtc(L.clouds.t)); rows += _magRow('WEATHER', L.weather ? 'GFS, ' + _epUtc(L.weather.t) : 'loading…');
-    rows += _magRow('LIGHTNING', !live ? '—' : _ep.flRate ? _ep.flRate.toLocaleString('en-US') + ' / min' : _ep.fl.length || !_ep.flLast ? 'loading…' : '0 / min');
-    if (L.aurora) rows += _magRow('AURORA', L.aurora.peak < 10 ? 'quiet' : 'up to ' + L.aurora.peak + '%');
-    if (L.quakes) { var q = L.quakes.list.filter(function (x) { return x.mag >= 4; }), M = q.reduce(function (a, x) { return Math.max(a, x.mag); }, 0); rows += _magRow('QUAKES 24 H', q.length + (M ? ' · max M' + M.toFixed(1) : '')); }
-    if (L.meteors) rows += _magRow('METEORS', L.meteors.count.toLocaleString('en-US') + ' in 24 h');
-    rows += _magRow('SATELLITES', _ep.cat ? _ep.cat.id.length.toLocaleString('en-US') + ' active' : 'loading…');
+    rows += _magRow('Clouds', !L.clouds ? 'loading…' : live ? _epAgo(L.clouds.t) + ', moved to now' : 'picture of ' + _epUtc(L.clouds.t)); 
+    rows += _magRow('Lightning', !live ? '—' : _ep.flRate ? _ep.flRate.toLocaleString('en-US') + ' a minute' : _ep.fl.length || !_ep.flLast ? 'loading…' : 'none');
+    if (L.quakes) { var q = L.quakes.list.filter(function (x) { return x.mag >= 4; }), M = q.reduce(function (a, x) { return Math.max(a, x.mag); }, 0); rows += _magRow('Earthquakes, 24 h', q.length + (M ? ', up to M' + M.toFixed(1) : '')); }
+    rows += _magRow('Satellites', _ep.cat ? _ep.cat.id.length.toLocaleString('en-US') + ' active' : 'loading…');
+    if (L.aurora) rows += _magRow('Aurora', L.aurora.peak < 10 ? 'quiet' : 'up to ' + L.aurora.peak + '%');
+    if (L.meteors) rows += _magRow('Shooting stars', L.meteors.count.toLocaleString('en-US') + ' in 24 h');
+    rows += _magRow('Weather model', L.weather ? 'GFS, ' + _epUtc(L.weather.t) : 'loading…');
   }
   document.getElementById('fh-live-rows').innerHTML = rows; _refreshReprNotice();
 }
@@ -421,13 +422,13 @@ function _epNextEdge(tg) {
 }
 function _epFocusHud(t) {                                         // the three rows at the top of the panel
   var tg = _epSat();
-  if (!tg) { _fhVelK.textContent = 'VELOCITY'; _fhVel.textContent = _speedKms(_focusTargetPos, t).toFixed(1) + ' km/s'; _fhSunK.textContent = 'DIST SUN'; var p = orbitPos(PLANETS[2], t); _fhSun.textContent = Math.hypot(p.x, p.y, p.z || 0).toFixed(3) + ' AU'; _fhEarthK.textContent = 'ALTITUDE'; _fhEarth.textContent = Math.round((state.cam.dist - REAL_RADIUS_AU.earth) * EP_AU).toLocaleString('en-US') + ' km'; return; }
+  if (!tg) { _fhVelK.textContent = 'Speed'; _fhVel.textContent = _speedKms(_focusTargetPos, t).toFixed(1) + ' km/s'; _fhSunK.textContent = 'From the Sun'; var p = orbitPos(PLANETS[2], t); _fhSun.textContent = Math.hypot(p.x, p.y, p.z || 0).toFixed(3) + ' AU'; _fhEarthK.textContent = 'Altitude'; _fhEarth.textContent = Math.round((state.cam.dist - REAL_RADIUS_AU.earth) * EP_AU).toLocaleString('en-US') + ' km'; return; }
   var s = _satState(tg.idx, t); if (!s) { _fhVel.textContent = _fhSun.textContent = _fhEarth.textContent = 'no data for this date'; return; }
   var W = iauSpin('earth', SIM_EPOCH_D_TT + t), F = _ep.F || (_ep.F = iauPoleFrame('earth', SIM_EPOCH_D_TT)), dot = function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }, x = dot(s.r, F.node), y = dot(s.r, F.east), z = dot(s.r, F.pole);
   var g = EarthPhysics.geodetic(x * Math.cos(W) + y * Math.sin(W), -x * Math.sin(W) + y * Math.cos(W), z);
-  _fhVelK.textContent = 'SPEED'; _fhVel.textContent = Math.hypot(s.v[0], s.v[1], s.v[2]).toFixed(2) + ' km/s · ' + (tg.lit > 0.98 ? 'sunlit' : tg.lit > 0.02 ? 'at the edge' : 'in shadow');
-  _fhSunK.textContent = 'ALTITUDE'; _fhSun.textContent = g.h.toFixed(1) + ' km';
-  _fhEarthK.textContent = 'ABOVE'; _fhEarth.textContent = Math.abs(g.lat).toFixed(2) + '° ' + (g.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(g.lon).toFixed(2) + '° ' + (g.lon >= 0 ? 'E' : 'W');
+  _fhVelK.textContent = 'Speed'; _fhVel.textContent = Math.hypot(s.v[0], s.v[1], s.v[2]).toFixed(2) + ' km/s, ' + (tg.lit > 0.98 ? 'sunlit' : tg.lit > 0.02 ? 'at the edge' : 'in shadow');
+  _fhSunK.textContent = 'Altitude'; _fhSun.textContent = g.h.toFixed(1) + ' km';
+  _fhEarthK.textContent = 'Over'; _fhEarth.textContent = Math.abs(g.lat).toFixed(2) + '° ' + (g.lat >= 0 ? 'N' : 'S') + ', ' + Math.abs(g.lon).toFixed(2) + '° ' + (g.lon >= 0 ? 'E' : 'W');
 }
 function _epLayer(n) {
   _ep.layer = n; _renderer._earthView.setLayer(n); var K = [null, 'temp', 'rain', 'wind'][n], box = document.getElementById('fh-live-scale'); box.hidden = !K;
@@ -446,11 +447,11 @@ document.addEventListener('DOMContentLoaded', function () {
   var chip = function (box, txt, on, fn, title) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; if (title) b.title = title; b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', !!on); b.addEventListener('click', function () { fn(b); b.blur(); }); box.appendChild(b); return b; };
   var flip = function (b, v) { b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); };
   EP_LAYERS.forEach(function (l, i) { chip(row, l[1], i === 0, function () { _epLayer(i); }); });
-  chip(tog, 'SATELLITES', true, function (b) { _ep.sats = !_ep.sats; flip(b, _ep.sats); });
-  chip(tog, '▾', false, function (b) { var k = document.getElementById('fh-live-kinds'); k.hidden = !k.hidden; flip(b, !k.hidden); }, 'Choose satellite groups');
-  chip(tog, 'EVENTS', true, function (b) { _ep.events = !_ep.events; flip(b, _ep.events); }, 'Earthquakes, cyclones and volcanoes');
-  chip(tog, 'METEORS', true, function (b) { _ev.showMet = !_ev.showMet; flip(b, _ev.showMet); }, 'Shooting stars recorded by cameras in the last 24 hours');
-  chip(tog, 'FIRES', false, function (b) { _ep.fires = !_ep.fires; flip(b, _ep.fires); _ep.fireFile = null; _epFires(); }, 'Fires seen from space in the last 24 hours');
+  chip(tog, 'Satellites', true, function (b) { _ep.sats = !_ep.sats; flip(b, _ep.sats); });
+  chip(tog, 'Which ones', false, function (b) { var k = document.getElementById('fh-live-kinds'); k.hidden = !k.hidden; flip(b, !k.hidden); }, 'Choose satellite groups');
+  chip(tog, 'Quakes and storms', true, function (b) { _ep.events = !_ep.events; flip(b, _ep.events); }, 'Earthquakes, cyclones and volcanoes');
+  chip(tog, 'Shooting stars', true, function (b) { _ev.showMet = !_ev.showMet; flip(b, _ev.showMet); }, 'Shooting stars recorded by cameras in the last 24 hours');
+  chip(tog, 'Fires', false, function (b) { _ep.fires = !_ep.fires; flip(b, _ep.fires); _ep.fireFile = null; _epFires(); }, 'Fires seen from space in the last 24 hours');
   var kinds = document.getElementById('fh-live-kinds');
   SAT_KINDS.forEach(function (k, i) { var b = chip(kinds, k.name, true, function () { _ep.on[i] = _ep.on[i] ? 0 : 1; flip(b, !!_ep.on[i]); }); b.style.setProperty('--dot', k.col); });
   document.getElementById('fh-iss-btn').addEventListener('click', function () { this.blur(); _satFocusId(25544); });

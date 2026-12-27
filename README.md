@@ -313,6 +313,17 @@ Server starts at `http://localhost:3000`.
 
 The short version for visitors is at [`/updates`](https://neoradar.space/updates). It reads `src/data/releases.js`, and so do the pop-up and the version in the header: to announce an update, add an entry at the top of that file and deploy. The pop-up opens once per browser and never again after it is dismissed (`public/js/whatsnew.js`).
 
+### v4.3 *(2026-12-27)*: a new radar, with time in your hands
+- The interface of the radar was rebuilt: `views/partials/hud.ejs` (markup), `public/css/hud.css`, `public/js/hudpage.js`. The sky fills the window; the sidebar, the corner readouts and the legend are gone. The 700 lines of styles inside `radar.ejs` went with them
+- Time ruler: drag, flick, pinch, wheel or arrow keys. Ticks from 10 minutes to decades in the chosen time zone, events from `/api/events` marked on it, close passes of the selected asteroid, a date field, speeds from real time to a year per second
+- During an event the ruler turns into its clock: share of the Sun covered at your location, share of the Moon in the shadow. Standing on the Moon it shows day and night of that spot
+- The selected asteroid is open text tied to its dot by a line, with its pass on a scale against TV satellites and the Moon. Only its orbit is lit; the other 46 are a switch away
+- Names on the map never overlap and stay out from under the interface
+- `H` hides everything but the sky (also `/radar?hud=off`), `?` lists every shortcut. New keys: arrows, `N`, `E`, `L`
+- On touch screens a tap on one of the 41,000 dots names it instead of covering the screen with its dossier
+- Fixed: the dossier link of the selected asteroid always opened Apophis. The "Orbit Trails" switch did nothing and was removed
+- Archivo (SIL OFL) self hosted. `tests/hud.test.js`
+
 ### v4.2 *(2026-12-27)*: the real Moon, and everything about to happen in the sky
 - The Moon as one displaced mesh from the full disc to a few meters over the ground (`src/renderer/moon.js`). Relief: SLDEM2015 and LOLA, 8 samples per degree for the globe and tiles of 64 to 512 per degree (59 m) around the camera. `GET /api/moon/relief/:ppd/:y/:x` cuts them on demand out of the files at imbrium.mit.edu with one multi-range request each, and keeps them in `.cache/moon` (at most 2,500 tiles, about 200 MB). `public/js/moonworker.js` unpacks them off the main thread
 - Shadows by marching each pixel through the relief toward the Sun, with the penumbra of its real size. Lunar-Lambert photometry, earthshine that follows the Earth's phase, lunar eclipses computed per pixel, exposure that adapts
@@ -379,7 +390,7 @@ The short version for visitors is at [`/updates`](https://neoradar.space/updates
 ### v2.0 *(2026-06-03)*
 - Added Uranus and Neptune to N-body physics (JPL DE430 elements)
 - Full planetary orbit visualization for all 8 planets with individual toggles
-- Planetary conjunction / alignment detector — upcoming events listed in sidebar
+- Planetary conjunction / alignment detector — upcoming events listed in the radar
 - Active conjunctions drawn on canvas with dashed lines and glow effects
 - Free-pan mouse drag (click-drag to pan, double-click to reset)
 - Planet hover tooltips with heliocentric distance, period, and vis-viva speed

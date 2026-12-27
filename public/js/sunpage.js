@@ -67,16 +67,16 @@ function _orbitK() {
 }
 
 function _sunNotice() {
-  if (_sun.src === 'noaa') return 'REAL SUNSPOTS · NOAA ' + new Date((_sun.last - 2440587.5) * 864e5 - 1).toISOString().slice(0, 10);
-  return '⚠ MODELLED SUNSPOTS · SOLAR CYCLE';
+  if (_sun.src === 'noaa') return 'Real sunspots, from NOAA, ' + new Date((_sun.last - 2440587.5) * 864e5 - 1).toISOString().slice(0, 10);
+  return 'Sunspots modelled from the solar cycle, not observed';
 }
 function _sunHud(t) {
   var ep = orbitPos(PLANETS[2], t), d = Math.hypot(ep.x, ep.y, ep.z || 0), n = 0, spots = 0;
   _sun.regions.forEach(function (r) { if (r.area > 0) { n++; spots += r.spots; } });
-  _fhVel.textContent    = (360 / SunPhysics.spin(0)).toFixed(1) + ' d eq · ' + (360 / SunPhysics.spin(75)).toFixed(0) + ' d poles';
-  _fhVelK.textContent   = 'ROTATION';
-  _fhSunK.textContent   = 'SUNSPOTS';
+  _fhVel.textContent    = (360 / SunPhysics.spin(0)).toFixed(1) + ' days, poles ' + (360 / SunPhysics.spin(75)).toFixed(0);
+  _fhVelK.textContent   = 'One turn';
+  _fhSunK.textContent   = 'Sunspots';
   _fhSun.textContent    = spots ? spots + ' in ' + n + (n === 1 ? ' region' : ' regions') : 'none';
-  _fhEarthK.textContent = 'DIST EARTH';
-  _fhEarth.textContent  = d.toFixed(3) + ' AU · ' + (d * 499.005 / 60).toFixed(1) + ' light-min';
+  _fhEarthK.textContent = 'From the Earth';
+  _fhEarth.textContent  = d.toFixed(3) + ' AU, light takes ' + (d * 499.005 / 60).toFixed(1) + ' min';
 }

@@ -1,0 +1,105 @@
+<!-- Dossier of an asteroid of the cloud: slides in from the right -->
+    <section id="mpc-dossier" class="mpc-dossier" role="dialog" aria-label="Asteroid Dossier">
+      <section class="mpc-dos-header">
+        <section class="mpc-dos-top">
+          <section>
+            <section class="mpc-dos-name" id="dos-name">—</section>
+            <section class="mpc-dos-desig" id="dos-desig">—</section>
+          </section>
+          <section class="dos-badges">
+            <span class="dos-type-badge" id="dos-type">—</span>
+            <span class="dos-pha-badge" id="dos-pha" style="display:none">Potentially hazardous</span>
+            <button class="dos-close" id="dos-close" aria-label="Close the dossier">✕</button>
+          </section>
+        </section>
+      </section>
+
+      <section class="mpc-dos-section">
+        <section class="mpc-dos-sh">Orbit</section>
+        <section class="dos-grid">
+          <section class="dos-cell"><section class="k">Semi-major axis</section><section class="v" id="dos-a">—</section></section>
+          <section class="dos-cell"><section class="k">Eccentricity</section><section class="v" id="dos-e">—</section></section>
+          <section class="dos-cell"><section class="k">Inclination</section><section class="v" id="dos-i">—</section></section>
+          <section class="dos-cell"><section class="k">Node, perihelion</section><section class="v" id="dos-angles">—</section></section>
+          <section class="dos-cell"><section class="k">Mean anomaly</section><section class="v" id="dos-M">—</section></section>
+          <section class="dos-cell"><section class="k">Brightness (H)</section><section class="v" id="dos-H">—</section></section>
+        </section>
+      </section>
+
+      <section class="mpc-dos-section">
+        <section class="mpc-dos-sh">Along the way</section>
+        <section class="dos-grid">
+          <section class="dos-cell"><section class="k">Closest to the Sun</section><section class="v" id="dos-q">—</section></section>
+          <section class="dos-cell"><section class="k">Farthest from the Sun</section><section class="v" id="dos-Q">—</section></section>
+          <section class="dos-cell"><section class="k">One orbit</section><section class="v" id="dos-P">—</section></section>
+          <section class="dos-cell"><section class="k">Motion per day</section><section class="v" id="dos-n">—</section></section>
+          <section class="dos-cell"><section class="k">Speed closest to the Sun</section><section class="v" id="dos-vperi">—</section></section>
+          <section class="dos-cell"><section class="k">Gap to the Earth’s orbit</section><section class="v" id="dos-moid">—</section></section>
+        </section>
+        <section class="dos-small">
+          Tisserand parameter (Jupiter): <span id="dos-tj">—</span>
+          <span id="dos-tj-note"></span>
+        </section>
+      </section>
+
+      <section class="mpc-dos-section">
+        <section class="mpc-dos-sh">Size, estimated from its brightness</section>
+        <section class="dos-grid">
+          <section class="dos-cell dos-cell-full"><section class="k">Diameter</section><section class="v" id="dos-diam">—</section></section>
+          <section class="dos-cell"><section class="k">Mass</section><section class="v" id="dos-mass">—</section></section>
+          <section class="dos-cell"><section class="k">Escape velocity</section><section class="v" id="dos-vesc">—</section></section>
+        </section>
+        <section class="dos-impact-box">
+          <section class="dos-ca-lbl">Energy if it ever hit, at its top speed</section>
+          <section id="dos-impact">—</section>
+          <section class="dos-small" id="dos-impact-cmp">—</section>
+        </section>
+      </section>
+
+      <section class="mpc-dos-section">
+        <section class="mpc-dos-sh" id="dos-ca-head">Closest pass</section>
+        <section class="dos-small" id="dos-ca-idle">
+          Loading trajectory…
+        </section>
+        <section id="dos-ca-spinner" class="dos-spinner-wrap" style="display:none">
+          <section class="dos-spinner"></section>
+          <span>Computing the trajectory…</span>
+        </section>
+        <section id="dos-ca-error" style="display:none"></section>
+        <section id="dos-ca-content" style="display:none">
+          <section class="dos-warn" id="dos-ca-approx" style="display:none">
+            Approximate: computed from the catalog’s elements, not checked against JPL.
+          </section>
+          <section class="dos-ca-box">
+            <section class="dos-ca-lbl">Smallest distance, from 2 years ago to 5 ahead</section>
+            <section class="dos-ca-fig" id="dos-ca-dist">—</section>
+            <section class="dos-ca-sub" id="dos-ca-sub">—</section>
+          </section>
+          <section class="dos-small" id="dos-sigma-row">
+            Uncertainty (3σ): <span id="dos-sigma">—</span>
+          </section>
+          <section class="dos-small" id="dos-ca-src" style="display:none">
+            Source: <span>integrated trajectory</span>
+          </section>
+        </section>
+      </section>
+
+      <section class="mpc-dos-section">
+        <section class="mpc-dos-sh">Discovery and surface, from JPL</section>
+        <section class="dos-grid">
+          <section class="dos-cell"><section class="k">Found on</section><section class="v" id="dos-disc-date">—</section></section>
+          <section class="dos-cell"><section class="k">Found by</section><section class="v" id="dos-disc-who">—</section></section>
+          <section class="dos-cell"><section class="k">Albedo</section><section class="v" id="dos-albedo">—</section></section>
+          <section class="dos-cell"><section class="k">Rotation</section><section class="v" id="dos-rot">—</section></section>
+          <section class="dos-cell"><section class="k">Spectral type</section><section class="v" id="dos-spec">—</section></section>
+          <section class="dos-cell"><section class="k">Observed for</section><section class="v" id="dos-arc">—</section></section>
+        </section>
+      </section>
+
+      <section class="mpc-dos-section">
+        <a id="dos-jpl-btn" class="dos-jpl-btn" href="#" target="_blank" rel="noopener noreferrer">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          Open in the JPL database
+        </a>
+      </section>
+    </section>

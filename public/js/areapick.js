@@ -165,14 +165,14 @@ function _areaPos(r) {
 function _areaPanel() {
   var L = _area.list, box = document.getElementById('area-panel'), ul = document.getElementById('area-list');
   box.hidden = false;
-  document.getElementById('area-count').textContent = L.length.toLocaleString('en-US') + (L.length === 1 ? ' ASTEROID' : ' ASTEROIDS');
+  document.getElementById('area-count').textContent = L.length.toLocaleString('en-US') + (L.length === 1 ? ' asteroid' : ' asteroids');
   ul.textContent = '';
   var MAX = 150;
   L.slice(0, MAX).forEach(function (r, k) {
     var b = document.createElement('button'), n = document.createElement('span'), m = document.createElement('span');
     b.type = 'button'; b.dataset.k = k;
     n.className = 'n'; n.textContent = r.name;
-    m.className = 'm'; m.textContent = r.type + (r.d ? ' · ' + (r.d >= 1 ? r.d.toFixed(1) + ' km' : Math.round(r.d * 1000) + ' m') : '') + ' · ' + Math.round(r.ld).toLocaleString('en-US') + ' LD';
+    m.className = 'm'; m.textContent = (r.d ? _hudKm(r.d) + ' wide, ' : '') + hudKmWords(r.ld * 384400) + ' from the Earth';
     b.appendChild(n); b.appendChild(m); ul.appendChild(b);
   });
   document.getElementById('area-foot').textContent = !L.length ? 'Nothing here. Try a denser spot, or a bigger box.'
@@ -203,7 +203,7 @@ function areaTick(dt) {
 function areaLabels(g) {
   var L = _area.list; if (!L || (state.focusTarget && _area.hot < 0)) return;
   var used = [], n = 0;
-  g.save(); g.font = '10px "JetBrains Mono", monospace';
+  g.save(); g.font = '12.5px "Archivo", sans-serif';
   var put = function (r, hot) {
     var p = _areaPos(r), s = p && ws(p.x, p.y, p.z || 0);
     if (!s || s.x < 4 || s.x > W - 60 || s.y < 12 || s.y > H - 8) return;

@@ -1019,12 +1019,13 @@ class SaturnRings {
     }
   }
 
-  drawLabels(g) {
+  drawLabels(g, keepOut) {
     if (!this.near || !this.labels.length) return;
     g.save();
-    g.font = '10px "JetBrains Mono", monospace'; g.lineWidth = 1;
+    g.font = '12.5px "Archivo", sans-serif'; g.lineWidth = 1;
     this.labels.forEach(function (l) {
       var x = l.x + l.r * 0.72 + 4, y = l.y - l.r * 0.72 - 4;
+      if ((keepOut || []).some(function (b) { return x < b[2] && x + 70 > b[0] && y < b[3] && y > b[1] - 8; })) return;
       g.strokeStyle = 'rgba(190,215,255,0.55)';
       g.beginPath(); g.moveTo(l.x + l.r * 0.55, l.y - l.r * 0.55); g.lineTo(x, y); g.lineTo(x + 12, y); g.stroke();
       var txt = l.m >= 1 ? l.m.toFixed(1) + ' m' : Math.round(l.m * 100) + ' cm', tw = g.measureText(txt).width;

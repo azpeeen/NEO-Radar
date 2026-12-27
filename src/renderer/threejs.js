@@ -35,25 +35,12 @@ var RISK_COLOR = {
   hazard:  '#ff3b50',
 };
 
-// Per-planet overlay label colors — each tinted to the body, brighter than the
-// old flat gray so the names read at a glance in the radar view.
-var PLANET_LABEL_COLOR = {
-  mercury: 'rgba(180, 170, 160, 0.90)',  // gray-beige
-  venus:   'rgba(230, 200, 140, 0.90)',  // gold
-  earth:   'rgba(100, 180, 255, 0.90)',  // blue
-  mars:    'rgba(220, 100,  60, 0.90)',  // red-orange
-  jupiter: 'rgba(210, 170, 120, 0.90)',  // orange-beige
-  saturn:  'rgba(210, 190, 130, 0.90)',  // pale gold
-  uranus:  'rgba(130, 210, 210, 0.90)',  // light cyan
-  neptune: 'rgba( 80, 120, 220, 0.90)',  // deep blue
-};
-
 // Orbit-line colors + opacities carried over from the Canvas 2D drawNEO()
 var ORBIT_STYLE = {
-  hazard:  { color: '#ff6b2b', base: 0.35, sel: 0.70 },
-  caution: { color: '#ffb450', base: 0.30, sel: 0.60 },
-  monitor: { color: '#6fb4ff', base: 0.25, sel: 0.55 },
-  safe:    { color: '#aab4d2', base: 0.18, sel: 0.45 },
+  hazard:  { color: '#ff6b2b', base: 0.35, sel: 0.92 },
+  caution: { color: '#ffb450', base: 0.30, sel: 0.92 },
+  monitor: { color: '#6fb4ff', base: 0.25, sel: 0.92 },
+  safe:    { color: '#aab4d2', base: 0.18, sel: 0.92 },
 };
 
 // Real body radii in AU — physical truth, applied as a floor of minPx on screen
@@ -782,17 +769,17 @@ var MODEL_MAP = {
 
 // #repr-notice text when a real NASA shape model is on screen
 var MODEL_NOTICE = {
-  apophis:  'NASA SHAPE MODEL · RADAR OBSERVATION DATA',
-  bennu:    'NASA SHAPE MODEL · OSIRIS-REX DATA · 2019',
-  eros:     'NASA SHAPE MODEL · NEAR SHOEMAKER DATA · 2000',
-  itokawa:  'NASA SHAPE MODEL · HAYABUSA DATA · 2005',
-  ryugu:    'NASA SHAPE MODEL · HAYABUSA2 DATA · 2018',
-  didymos:  'NASA SHAPE MODEL · DART / RADAR DATA · 2022',
-  toutatis: 'NASA SHAPE MODEL · RADAR OBSERVATION DATA',
+  apophis:  'Shape from NASA, measured by radar',
+  bennu:    'Shape from NASA, seen by OSIRIS-REx in 2019',
+  eros:     'Shape from NASA, seen by NEAR Shoemaker in 2000',
+  itokawa:  'Shape from NASA, seen by Hayabusa in 2005',
+  ryugu:    'Shape from NASA, seen by Hayabusa2 in 2018',
+  didymos:  'Shape from NASA, seen by DART and radar in 2022',
+  toutatis: 'Shape from NASA, measured by radar',
 };
 
 // Fallback notice for manifest models without a curated credit line
-var MODEL_NOTICE_DEFAULT = 'SHAPE MODEL · RADAR / LIGHTCURVE INVERSION DATA';
+var MODEL_NOTICE_DEFAULT = 'Shape measured by radar or from its changing brightness';
 
 function _modelKeyFor(designation, name) {
   var d = String(designation || '').trim();
@@ -2158,7 +2145,7 @@ class ThreeJSRenderer {
       var orbit = new THREE.LineLoop(ogeo, new THREE.LineBasicMaterial({
         color: 0x888888,
         transparent: true,
-        opacity: 0.15,
+        opacity: 0.12,
       }));
       orbit.frustumCulled = false;
       orbit.visible = false;
@@ -2239,7 +2226,7 @@ class ThreeJSRenderer {
       ogeo.setAttribute('position', new THREE.BufferAttribute(cd.orbitPts, 3));
       var orbit = new THREE.LineLoop(ogeo, new THREE.LineDashedMaterial({
         color: self._col('#2a7f8a'),
-        transparent: true, opacity: 0.32, dashSize: 0.18, gapSize: 0.12,
+        transparent: true, opacity: 0.12, dashSize: 0.18, gapSize: 0.12,
       }));
       orbit.computeLineDistances();
       orbit.frustumCulled = false;
@@ -3163,7 +3150,8 @@ class ThreeJSRenderer {
       var f = frame.neos[i];
       var isSel = i === frame.selIdx;
       n.group.visible = i !== focusNeo && !this._clean(frame);
-      n.orbit.visible = !this._clean(frame);
+      // Only the selected (or pointed at) orbit, unless every one was asked for
+      n.orbit.visible = !this._clean(frame) && (isSel || i === frame.hovIdx || !!state.showNeo);
       if (n.group.visible) {
         n.group.position.set(f.x, f.y, f.z);
         // Catalog NEOs carry no reliable physical radius (1e-9 AU stand-in):
@@ -3326,19 +3314,19 @@ class ThreeJSRenderer {
     var ml = this._magLabel;
     if (!ml || ml.view.opacity < 0.05) return;
     var d = ml.view.data.meshes, p = ml.pos, R = ml.radius, self = this;
-    var items = [['MAGNETOPAUSE', d.mpNose, 'rgba(170, 182, 255, 1)'],
-                 ['BOW SHOCK', d.bsNose, 'rgba(255, 196, 150, 1)'],
-                 ['MAGNETOTAIL', d.tailPt, 'rgba(170, 182, 255, 1)']];
+    var items = [['Magnetopause', d.mpNose, 'rgba(170, 182, 255, 1)'],
+                 ['Bow shock', d.bsNose, 'rgba(255, 196, 150, 1)'],
+                 ['Magnetotail', d.tailPt, 'rgba(170, 182, 255, 1)']];
     g.save();
-    g.font = '9px "JetBrains Mono", monospace';
+    g.font = '12px "Archivo", sans-serif';
     g.globalAlpha = Math.min(1, ml.view.opacity) * 0.85;
     items.forEach(function (it) {
       var q = it[1], s = self._ws(p.x + q[0] * R, p.y + q[1] * R, p.z + q[2] * R);
       if (!s || s.x < 0 || s.x > self.W || s.y < 0 || s.y > self.H) return;
       g.fillStyle = it[2];
       // the two noses can sit a few pixels apart: magnetopause above, shock below
-      g.fillText(it[0], s.x + 8, it[0] === 'BOW SHOCK' ? s.y + 13 : s.y - 6);
-      if (it[0] !== 'MAGNETOTAIL') { g.beginPath(); g.arc(s.x, s.y, 2, 0, Math.PI * 2); g.fill(); }
+      g.fillText(it[0], s.x + 8, it[0] === 'Bow shock' ? s.y + 13 : s.y - 6);
+      if (it[0] !== 'Magnetotail') { g.beginPath(); g.arc(s.x, s.y, 2, 0, Math.PI * 2); g.fill(); }
     });
     g.restore();
   }
@@ -3620,7 +3608,7 @@ class ThreeJSRenderer {
       g.strokeStyle = col + pulse + ')';
       g.fillStyle = col + '0.95)';
       g.lineWidth = 1.4;
-      g.font = '10px "JetBrains Mono", monospace';
+      g.font = '500 13px "Archivo", sans-serif';
       var onScreen = p.front && p.x > 24 && p.x < W - 24 && p.y > 24 && p.y < H - 24;
       var rpx = p.front && p.depth > 0 ? p.f * s.tr / p.depth : 0;
       if (onScreen && rpx + 8 > Math.min(W, H) * 0.40) {
@@ -3668,6 +3656,8 @@ class ThreeJSRenderer {
     var g = this.octx;
     g.setTransform(this.DPR, 0, 0, this.DPR, 0, 0);
     g.clearRect(0, 0, this.W, this.H);
+    if (state.hudOff) return;                    // interface hidden: only the sky
+    var names = this._names = state.showNames !== false; this._skipName = state.focusMode && state.focusTarget ? String(state.focusTarget.name).replace(/^1P\//, '') : ''; this._keepN = state.keepN || 0; this._nameBox = (state.keepOut || []).slice();   // the page's own text keeps its ground
     // Beside the Sun, names of what is behind it stay behind it
     var V = this._sunView, ss = V && V.U.uFar.value < 0.5 ? this._ws(0, 0, 0) : null, D = this._camPos.length();
     g.save();
@@ -3689,25 +3679,20 @@ class ThreeJSRenderer {
 
     // Planet labels — _ws() returns null behind the camera: skip those
     if (state.showPlanets) {
-      g.font = '10px "JetBrains Mono", monospace';
       for (var i = 0; i < this.planets.length; i++) {
         var f = frame.planets[i];
         if (!f.visible || this._clean(frame)) continue;
         var p = this.planets[i];
         var sp = this._ws(f.x, f.y, f.z || 0);
-        if (!sp) continue;
-        g.fillStyle = PLANET_LABEL_COLOR[p.def.key] || 'rgba(200,215,255,0.9)';
-        g.fillText(p.def.name, sp.x + p.def.r + 6, sp.y + 3);
+        if (sp) this._name(g, p.def.name, sp.x + p.def.r + 7, sp.y, '#E4E8F0', 14, true);
       }
       // Moon labels — while the camera is inside a parent system and each
       // moon is clear of the parent's disc (labelOn from _drawMoons)
       g.save();
-      g.font = '9px "JetBrains Mono", monospace';
-      g.fillStyle = 'rgba(200,210,230,0.6)';
       for (var mid in this._moons) {
         var mm = this._moons[mid];
         if (!mm.group.visible || !mm.labelOn || !mm.screen || (mid === 'moon' && frame.moonb && frame.moonb.near)) continue;
-        g.fillText(mm.data.name, mm.screen.x + mm.screen.r + 5, mm.screen.y + 3);
+        this._name(g, mm.data.name, mm.screen.x + mm.screen.r + 7, mm.screen.y, '#B4BBC8', 13);
       }
       g.restore();
     }
@@ -3715,27 +3700,22 @@ class ThreeJSRenderer {
     // Dwarf planet + comet labels (screen positions cached by their draws)
     if ((this._dwarfs || this._comets) && !this._clean(frame)) {
       g.save();
-      g.font = '10px "JetBrains Mono", monospace';
       var dl = this._dwarfs || [];
-      g.fillStyle = 'rgba(196, 206, 182, 0.85)';     // cinza-esverdeado
       for (var di = 0; di < dl.length; di++) {
         var dd = dl[di];
-        if (!dd.group.visible || !dd.screen) continue;
-        g.fillText(dd.def.name, dd.screen.x + dd.screen.r + 5, dd.screen.y + 3);
+        if (dd.group.visible && dd.screen) this._name(g, dd.def.name, dd.screen.x + dd.screen.r + 7, dd.screen.y, '#B9C2AE', 13);
       }
       var cl = this._comets || [];
-      g.fillStyle = 'rgba(140, 214, 224, 0.85)';     // ciano
       for (var ci = 0; ci < cl.length; ci++) {
         var cc = cl[ci];
-        if (!cc.group.visible || !cc.screen) continue;
-        g.fillText(cc.def.short || cc.def.name, cc.screen.x + cc.screen.r + 5, cc.screen.y + 3);
+        if (cc.group.visible && cc.screen) this._name(g, (cc.def.short || cc.def.name).replace(/^1P\//, ''), cc.screen.x + cc.screen.r + 7, cc.screen.y, '#9ED6DE', 13);
       }
       g.restore();
     }
 
     if (!this._clean(frame)) this._drawConjunctions(state, frame, g);
     this._drawMagLabels(g);
-    if (this._rings) this._rings.drawLabels(g);
+    if (this._rings) this._rings.drawLabels(g, state.keepOut);
 
     // Jupiter Δv vector
     var jv = frame.jup;
@@ -3751,52 +3731,35 @@ class ThreeJSRenderer {
         g.moveTo(b.x, b.y); g.lineTo(b.x - 6 * Math.cos(ang + 0.4), b.y - 6 * Math.sin(ang + 0.4));
         g.stroke();
         g.fillStyle = 'rgba(255,107,43,0.9)';
-        g.font = '10px "JetBrains Mono", monospace';
-        g.fillText('+Δv', b.x + 4, b.y - 4);
+        g.font = '500 13px "Archivo", sans-serif';
+        g.fillText('Pull of Jupiter', b.x + 8, b.y - 4);
       }
     }
 
-    // Labels dos 47 NEOs — só no modo radar, não no focus. É um guard INLINE
-    // (não um `return`): sair do método aqui também mataria os labels de
-    // planeta/lua e os demais elementos do overlay no modo radar.
-    // Pilot mode has no camera-target distance: label only the NEOs within
-    // 2 AU of the ship instead (47 names at once would bury the view).
+    // The selected and the pointed-at asteroid first, then the other tracked
+    // ones wherever a name still fits. The page writes the selected one's name
+    // itself (state.lineSel). Pilot mode has no camera-target distance: only
+    // those within 2 AU of the ship.
+    if (!this._clean(frame)) {
+      var labelIdx = [frame.selIdx, frame.hovIdx];
+      for (var li = 0; li < labelIdx.length; li++) {
+        var idx = labelIdx[li];
+        if (idx < 0 || (li === 1 && idx === frame.selIdx) || (li === 0 && state.lineSel)) continue;
+        var nf = frame.neos[idx], np = this._ws(nf.x, nf.y, nf.z);
+        if (np) this._name(g, this.neos[idx].def.name, np.x + 11, np.y, '#FFC76B', 15, true);
+      }
+    }
     var pilotLabels = !!(frame.ship && frame.ship.active);
     if (!frame.focusMode && frame.neos && (pilotLabels || frame.cam.dist < 15)) {
-      g.save();
       for (var ni = 0; ni < this.neos.length; ni++) {
-        // O selecionado/hover ganham label maior logo abaixo; o focado é
-        // nomeado pelo HUD de foco — pular para não duplicar.
         if (ni === frame.selIdx || ni === frame.hovIdx || ni === frame.focusNeoIdx) continue;
         var nn = frame.neos[ni];
         if (pilotLabels && this._camDist(nn.x, nn.y, nn.z || 0) > 2) continue;
         var nsp = this._ws(nn.x, nn.y, nn.z || 0);
-        if (!nsp) continue;
-        if (nsp.x < 0 || nsp.x > this.W || nsp.y < 0 || nsp.y > this.H) continue;
-        // Closer = bigger: 12px on top of the NEO, easing to 9px across the map
-        var ndist = this._camDist(nn.x, nn.y, nn.z || 0);
-        var fontSize = Math.max(9, Math.min(12, 12 - ndist * 1.2));
-        g.font = fontSize + 'px "JetBrains Mono", monospace';
-        g.fillStyle = 'rgba(200, 215, 255, 0.75)';
-        g.globalAlpha = 0.75;
-        g.fillText(this.neos[ni].def.name, nsp.x + 8, nsp.y - 6);
-        g.globalAlpha = 1.0;
+        if (nsp) this._name(g, this.neos[ni].def.name, nsp.x + 9, nsp.y, '#A3ABBA', 13);
       }
-      g.restore();
     }
-
-    // Selected / hovered NEO labels
-    g.fillStyle = 'rgba(240,244,255,0.85)';
-    g.font = '11px "Space Grotesk", sans-serif';
-    var labelIdx = [frame.selIdx, frame.hovIdx];
-    for (var li = 0; li < labelIdx.length; li++) {
-      var idx = labelIdx[li];
-      if (idx < 0 || (li === 1 && idx === frame.selIdx) || this._clean(frame)) continue;
-      var nf = frame.neos[idx];
-      var np = this._ws(nf.x, nf.y, nf.z);
-      if (!np) continue;
-      g.fillText(this.neos[idx].def.name, np.x + 8, np.y - 6);
-    }
+    if (!names) this._nameA = {};
 
     // Promoted asteroid: dashed Earth line + LD label + pulsing ring
     var pr = frame.promoted;
@@ -3809,9 +3772,9 @@ class ThreeJSRenderer {
         g.lineWidth = 0.9;
         g.beginPath(); g.moveTo(sa.x, sa.y); g.lineTo(se.x, se.y); g.stroke();
         g.setLineDash([]);
-        g.fillStyle = 'rgba(26,108,246,0.9)';
-        g.font = '9px "JetBrains Mono", monospace';
-        g.fillText(pr.distLD + ' LD', (sa.x + se.x) / 2 + 4, (sa.y + se.y) / 2 - 3);
+        g.fillStyle = '#8DB8FF';
+        g.font = '12px "Archivo", sans-serif';
+        g.fillText(pr.distText, (sa.x + se.x) / 2 + 6, (sa.y + se.y) / 2 - 4);
 
         var pulse = 5 + Math.sin(state.simTime * 3) * 2;
         g.beginPath();
@@ -3832,6 +3795,23 @@ class ThreeJSRenderer {
       g.fill();
     }
     g.restore();
+  }
+
+  /**
+   * A name beside a dot. Names never cover each other: whoever comes first in
+   * the frame keeps the spot, the others wait, fading in and out so a crowded
+   * map stays calm while time runs. force: always shown
+   */
+  _name(g, text, x, y, color, size, force) {
+    if (this._names === false || text === this._skipName) return;     // what fills the view is named by the page
+    if (x < -120 || x > this.W || y < 0 || y > this.H) return;
+    var F = this._nameA || (this._nameA = {}), L = this._nameBox || (this._nameBox = []), w = text.length * size * 0.56, a = F[text] || 0, ok = force || x + w < this.W - 4;
+    for (var i = 0; i < (force ? this._keepN : L.length); i++) { var b = L[i], mx = force ? 0 : 34, my = force ? 0 : 20; if (x < b[2] + mx && x + w > b[0] - mx && y - size < b[3] + my && y + size * 0.4 > b[1] - my) { ok = false; break; } }
+    if (ok) L.push([x, y - size * 0.7, x + w, y + size * 0.4]);
+    a = F[text] = Math.max(0, Math.min(1, a + (ok ? 0.09 : -0.09)));
+    if (a <= 0) return;
+    g.save(); g.globalAlpha = a; g.font = (force ? '550 ' : '450 ') + size + 'px "Archivo", sans-serif'; g.lineJoin = 'round';
+    g.lineWidth = 3; g.strokeStyle = 'rgba(3,4,8,0.75)'; g.strokeText(text, x, y + size * 0.34); g.fillStyle = color; g.fillText(text, x, y + size * 0.34); g.restore();
   }
 
   _drawConjunctions(state, frame, g) {
@@ -3859,11 +3839,7 @@ class ThreeJSRenderer {
       var mx = 0, my = 0;
       for (var m = 0; m < sp.length; m++) { mx += sp[m].x; my += sp[m].y; }
       mx /= sp.length; my /= sp.length;
-      g.fillStyle = 'rgba(255,255,255,0.55)';
-      g.font = '9px "JetBrains Mono", monospace';
-      g.textAlign = 'center';
-      g.fillText('CONJUNCTION', mx, my - 8);
-      g.textAlign = 'left';
+      this._name(g, 'Lined up', mx - 24, my - 12, '#8D95A5', 12);
     }
     g.restore();
   }
@@ -3888,7 +3864,7 @@ class ThreeJSRenderer {
    *   conjs    [{pts:[{x,y},…]}]
    *   mpcDirty boolean — MPC positions array was refreshed this frame
    *   hoverMPC {sx,sy} | null
-   *   promoted {active, focused, x,y,z, ex,ey, distLD, radius} — focused:
+   *   promoted {active, focused, x,y,z, ex,ey, distText, radius} — focused:
    *            the mesh is the current focus target (full min-px floor)
    *
    * Focus mode is pure camera state on the page side — this file renders the
