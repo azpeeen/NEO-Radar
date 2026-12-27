@@ -1851,6 +1851,7 @@ class ThreeJSRenderer {
     this._buildSun();
     this._buildPlanets();
     this._buildMoons();
+    this._moonView = new MoonView(this);              // src/renderer/moon.js
     this._buildDwarfPlanets();
     this._buildComets();
     this._buildNEOs();
@@ -2896,10 +2897,12 @@ class ThreeJSRenderer {
       this._fillLight.position.copy(this.camera.position);
       this._fillLight.target.position.set(cam.tx, cam.ty, cam.tz);
     }
+    var lens = piloting ? 1 : cam.zoom || 1;                   // telephoto (the Moon's horizon)
+    if (this.camera.zoom !== lens) { this.camera.zoom = this.starCamera.zoom = lens; this.camera.updateProjectionMatrix(); this.starCamera.updateProjectionMatrix(); }
     this._vpMat.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
     this._vpArray.set(this._vpMat.elements);
     // AU per pixel at distance 1 — multiply by a body's camera distance
-    this._wpp1 = 2 * Math.tan(FOV_DEG * Math.PI / 360) / this.H;
+    this._wpp1 = 2 * Math.tan(FOV_DEG * Math.PI / 360) / this.H / lens;
   }
 
   /** The shared VP matrix (Float32Array 16, column-major). Same array object
@@ -2936,7 +2939,7 @@ class ThreeJSRenderer {
 
   // Inside Saturn's rings or near the Earth, the map of the solar system (orbit
   // lines, names, asteroid dots) would only cover what the camera came to see
-  _clean(frame) { return !!((frame.ring && frame.ring.close) || (frame.earth && frame.earth.near)); }
+  _clean(frame) { return !!((frame.ring && frame.ring.close) || (frame.earth && frame.earth.near) || (frame.moonb && frame.moonb.near)); }
 
   _drawPlanets(state, frame, dt) {
     var showOrbits = state.showPlanets && state.showOrbits && !this._clean(frame);
@@ -2951,7 +2954,8 @@ class ThreeJSRenderer {
       // perspective size up close (ring + halo are children — they inherit)
       var wpp = this._wpp1 * this._camDist(f.x, f.y, f.z || 0);
       var realR = REAL_RADIUS_AU[p.def.key] || 2e-5;
-      var minPx = MIN_PX[p.def.key] || 3;
+      var sky = !!(frame.moonb && frame.moonb.near);          // seen from the Moon: points of light, not map markers
+      var minPx = sky ? 1.2 : MIN_PX[p.def.key] || 3;
       var r = Math.max(realR, minPx * wpp);
       p.group.scale.setScalar(r);
       // Rotation: the IAU prime meridian at this instant, set absolutely from
@@ -2967,7 +2971,7 @@ class ThreeJSRenderer {
       // The additive glow sprite would wash out the textured close-up, so it
       // fades out once the true size beats the min-px floor
       var closeUp = realR > minPx * wpp;
-      p.glow.visible = (!!p.def.glow || conj) && !closeUp;
+      p.glow.visible = (!!p.def.glow || conj) && !closeUp && !sky;
       p.glow.scale.setScalar(conj ? 10 : 6);
       p.glow.material.opacity = conj ? 0.5 : 0.4;
     }
@@ -3679,6 +3683,10 @@ class ThreeJSRenderer {
       if (ep > 24) { g.beginPath(); g.rect(0, 0, this.W, this.H); g.arc(es.x, es.y, ep, 0, 6.2832); g.clip('evenodd'); }
     }
 
+    // And around the Moon's, when it fills the view
+    var mv = this._moonView, ms = mv && mv.on && this._moons.moon.group.position, mq = ms && this._ws(ms.x, ms.y, ms.z);
+    if (mq) { var mp = 1.161e-5 / Math.sqrt(Math.max(1e-16, Math.pow(this._camDist(ms.x, ms.y, ms.z), 2) - 1.348e-10)) / this._wpp1; if (mp > 24) { g.beginPath(); g.rect(0, 0, this.W, this.H); g.arc(mq.x, mq.y, mp, 0, 6.2832); g.clip('evenodd'); } }
+
     // Planet labels — _ws() returns null behind the camera: skip those
     if (state.showPlanets) {
       g.font = '10px "JetBrains Mono", monospace';
@@ -3698,7 +3706,7 @@ class ThreeJSRenderer {
       g.fillStyle = 'rgba(200,210,230,0.6)';
       for (var mid in this._moons) {
         var mm = this._moons[mid];
-        if (!mm.group.visible || !mm.labelOn || !mm.screen) continue;
+        if (!mm.group.visible || !mm.labelOn || !mm.screen || (mid === 'moon' && frame.moonb && frame.moonb.near)) continue;
         g.fillText(mm.data.name, mm.screen.x + mm.screen.r + 5, mm.screen.y + 3);
       }
       g.restore();
@@ -3895,6 +3903,7 @@ class ThreeJSRenderer {
     this._updateCamera(frame.cam, frame.ship);
     this._drawPlanets(state, frame, dt);
     this._drawMoons(state, frame);
+    this._moonView.update(frame.moonb, dt);
     this._drawDwarfPlanets(state, frame, dt);
     this._drawComets(state, frame, dt);
     this._drawNEOs(state, frame);
@@ -3915,6 +3924,8 @@ class ThreeJSRenderer {
     // Saturn's rings up close: a second pass in metres from the camera
     if (this._rings && !piloting) { this._rings.render(this.renderer); this._rings.pace(dt); }
     this._earthView.pace(dt);
+    this._moonView.pace(dt);
+    this._moonView.render(this.renderer);        // near the Moon: its own pass, in km
 
     // The satellite in focus: a pass of its own, in metres
 

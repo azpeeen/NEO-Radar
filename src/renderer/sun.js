@@ -312,6 +312,7 @@ class SunView {
       vis *= 1 - Math.max(0, Math.min(1, (R + sr - sep) / (2 * sr))) * Math.min(1, (R * R) / (sr * sr));
       // How much of the light around the Sun the body hides (what makes shafts)
       var s = 0.55 * R, c = Math.max(0, Math.min(1, (R + s - sep) / (2 * s)));
+      if (key === 'moon' && H._moonView && H._moonView.near) return;          // on the Moon itself there is no air to draw them in
       if (R > 0.012 && c > 0 && (!best || c * R > best.c * best.R)) best = { c: c, R: R, key: key, sep: sep };
     };
     // Every body group is scaled to its radius in AU

@@ -504,7 +504,9 @@
     <a href="#rings"><span class="num">09</span>Saturn's rings</a>
     <a href="#sun"><span class="num">10</span>The Sun</a>
     <a href="#earth"><span class="num">11</span>The live Earth</a>
-    <a href="#limits"><span class="num">12</span>Known limitations</a>
+    <a href="#moon"><span class="num">12</span>The Moon</a>
+    <a href="#events"><span class="num">13</span>Live events</a>
+    <a href="#limits"><span class="num">14</span>Known limitations</a>
   </nav>
 
   <!-- ARTICLE -->
@@ -1092,8 +1094,84 @@ sea slope  σ² = 0.003 + 0.00512 U<sub>10</sub></pre>
       </p>
     </section>
 
+    <section class="chapter" id="moon">
+      <div class="num">12 · The Moon</div>
+      <h2>Real relief, and shadows computed ray by ray.</h2>
+      <p>
+        The heights are laser measurements: SLDEM2015 (LRO's LOLA altimeter with Kaguya's
+        stereo pictures) between 60° N and 60° S, and LOLA alone toward the poles. The
+        globe loads at 8 samples per degree, and tiles of 64 to 512 per degree, one height
+        every 59 m, follow the camera. The mesh is a fan of rings around the point below
+        you, equally spaced as the eye sees them, so the same surface works from the full
+        disc down to a few meters over the ground.
+      </p>
+      <p>
+        For every pixel a ray climbs through that relief toward the Sun. If a hill gets in
+        the way, the pixel is in shadow, and the edge is as soft as a Sun 0.53° wide makes
+        it. Dust on the Moon shines back toward the light, so brightness follows the
+        Lunar-Lambert law (McEwen 1991) with a surge near full phase. Where the Earth
+        covers the Sun, the ground gets the red light that the Earth's air bends into its
+        shadow: that is a lunar eclipse. On the night side the only light is the Earth's.
+      </p>
+      <p>
+        Color is the LROC mosaic with its lighting removed. Below 1 km per pixel,
+        Kaguya's photographs add detail, down to 20 m, and at the six Apollo sites LRO's
+        reach 65 cm. The axes follow the IAU rotation model, wobble included. Against JPL Horizons, on 19
+        dates from 2026 to 2029, the point facing the Earth is off by 0.006° at most: 200 m
+        of ground.
+      </p>
+      <div class="codeblock">
+        <div class="head"><span>src/physics/moon.js · src/renderer/moon.js</span><span>axes, eclipse, light</span></div>
+        <pre>
+brightness  I = A [ 2L μ<sub>0</sub> / (μ<sub>0</sub> + μ) + (1 − L) μ<sub>0</sub> ]
+shadow ray  z(s) = z<sub>0</sub> + s tan h<sub>☉</sub> + s² / 2R
+umbra       θ<sub>Earth-Sun</sub> &lt; ρ<sub>Earth</sub> − ρ<sub>Sun</sub></pre>
+      </div>
+      <p>
+        What it is not: craters smaller than about 10 m are drawn, not observed, except in
+        the photographs of the Apollo sites. The photographs carry the shadows of the day
+        they were taken, softened here to a hint. Earthshine and the red of an eclipse are
+        shown as a long exposure would. The lunar module is a model built from its published
+        dimensions, at its real position. Near the poles, where maps in latitude and
+        longitude get narrow, the relief is coarser.
+      </p>
+    </section>
+
+    <section class="chapter" id="events">
+      <div class="num">13 · Live events</div>
+      <h2>Eclipses within 20 seconds of NASA, meteors where cameras saw them.</h2>
+      <p>
+        Eclipses, phases, conjunctions, oppositions and seasons are computed once a day
+        from the positions of the Sun, the Moon and the planets. The path of a solar eclipse
+        is where the axis of the Moon's shadow meets the ellipsoid of the Earth, minute by
+        minute. The shadow you see on the globe is computed apart from it, pixel by pixel,
+        from the same two bodies. Greatest eclipse matches NASA's catalog to 20 seconds
+        for the six solar eclipses from 2027 to mid 2029.
+      </p>
+      <p>
+        Meteor showers follow the working list of the International Meteor Organization. A
+        shower peaks when the Earth reaches a fixed solar longitude, so the date comes from
+        the Sun's position, and falls within minutes of the time the IMO calendar gives for
+        the Quadrantids and the Lyrids. On any other day the shooting stars over the Earth are real:
+        the Global Meteor Network measures each one with several cameras, and the page
+        replays the last day it published, every meteor at its own time of day.
+      </p>
+      <p>
+        Asteroids passing by come from the close approach table of NASA JPL, and the path of
+        each one from JPL Horizons, in 20 minute steps. Fireballs are the ones US government
+        sensors report to CNEOS.
+      </p>
+      <p>
+        What it is not: in a shower, the direction and the relative speed of the stream are
+        real, and the number of meteors is an illustration. Clouds during a future eclipse
+        are the latest known, not a forecast. Camera networks cover mostly North America
+        and Europe, so the oceans look empty. If you share your location, it stays in your
+        browser and is never sent to the server.
+      </p>
+    </section>
+
     <section class="chapter limits" id="limits">
-      <div class="num">12 · Known limitations</div>
+      <div class="num">14 · Known limitations</div>
       <h2>What NEO Radar does not yet model.</h2>
       <p>
         Honesty about scope is the only way to earn trust about accuracy.

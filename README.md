@@ -313,6 +313,17 @@ Server starts at `http://localhost:3000`.
 
 The short version for visitors is at [`/updates`](https://neoradar.space/updates). It reads `src/data/releases.js`, and so do the pop-up and the version in the header: to announce an update, add an entry at the top of that file and deploy. The pop-up opens once per browser and never again after it is dismissed (`public/js/whatsnew.js`).
 
+### v4.2 *(2026-12-27)*: the real Moon, and everything about to happen in the sky
+- The Moon as one displaced mesh from the full disc to a few meters over the ground (`src/renderer/moon.js`). Relief: SLDEM2015 and LOLA, 8 samples per degree for the globe and tiles of 64 to 512 per degree (59 m) around the camera. `GET /api/moon/relief/:ppd/:y/:x` cuts them on demand out of the files at imbrium.mit.edu with one multi-range request each, and keeps them in `.cache/moon` (at most 2,500 tiles, about 200 MB). `public/js/moonworker.js` unpacks them off the main thread
+- Shadows by marching each pixel through the relief toward the Sun, with the penumbra of its real size. Lunar-Lambert photometry, earthshine that follows the Earth's phase, lunar eclipses computed per pixel, exposure that adapts
+- LROC color, Kaguya photographs (NASA Moon Trek tiles) down to 20 m, LRO photographs at 65 cm for the six Apollo sites, and a model of the descent stage at its real position with its own shadow
+- Orientation from the IAU rotation model, wobble included: within 0.0064 degrees of JPL Horizons on 19 dates. 2,023 names from the IAU gazetteer. Click for name, height and Sun; double-click to go down; lenses of 1x, 3x and 8x; Earthrise from the height of Apollo 8
+- Live events (`src/data/events.js`, `GET /api/events`): solar and lunar eclipses with their path and contacts, phases, conjunctions, oppositions, seasons, 13 meteor showers (IMO), close approaches (JPL CNEOS) with the exact path from Horizons. Countdown on the radar, time slider, local circumstances from the browser's location, and a link per event (`/radar?event=sun-2027-02-06`)
+- Two new live feeds: every meteor the Global Meteor Network measured in the last day it published, replayed at its own time of day, and CNEOS fireballs
+- Fixed: a cache folder that lost its files but kept its index asked for the missing file forever. Now the feed downloads it again
+- What is not data about the Moon: craters under about 10 m, except in the Apollo photographs. What is not data about the events: how many meteors a shower draws
+- `scripts/buildMoon.mjs` rebuilds the still maps and the names. `tests/moon.test.js` checks orientation against Horizons, light during the 2028 eclipse and the relief; `tests/events.test.js` checks eclipses against the NASA catalog and showers against the IMO calendar
+
 ### v4.1 *(2026-12-26)*: a live Earth, a real Sun, and Saturn's rings down to the ice
 - Saturn's rings drawn from Cassini data: the optical depth measured by UVIS (Beta Centauri occultation, 2008, PDS volume COUVIS_8001), one sample per km from the C ring to the F ring, 66,304 in all. The old ring image had the Encke gap about 3,300 km too close to the planet, which left the moon Pan outside the A ring instead of in its gap
 - Reflected and transmitted light follow from that optical depth (single scattering): lit and unlit faces, the globe's shadow on the rings, the rings' shadow on the globe, the globe seen through the C ring

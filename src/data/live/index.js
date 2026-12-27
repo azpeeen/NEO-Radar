@@ -15,6 +15,8 @@
  *   quakes     USGS              5 min
  *   events     GDACS + NASA EONET  cyclones, volcanoes, large icebergs
  *   fires      NASA FIRMS        VIIRS detections of the last 24 h
+ *   meteors    Global Meteor Network  yesterday's shooting stars, measured by cameras
+ *   fireballs  NASA JPL CNEOS    the big ones, seen by satellites
  *   satellites CelesTrak         every active satellite (their limit: 1 per 2 h)
  *   iss        NASA JSC          the station's official trajectory
  *   photos     NASA GIBS         time of the newest 1 km picture of three satellites
@@ -193,6 +195,34 @@ const FEEDS = {
   },
 };
 
+// Shooting stars recorded by about 1,500 cameras, each with where it began and ended.
+// The network needs hours to match the cameras, so the page replays them a whole
+// number of days later, each at its own time of day
+FEEDS.meteors = {
+  due: (s) => Date.now() > (s.at || 0) + 4 * HOUR, retry: 30 * MIN,
+  async run() {
+    const L = (await get('https://globalmeteornetwork.org/data/traj_summary_data/daily/traj_summary_yesterday.txt', 90000)).toString().split(/\r?\n/);
+    const H = L.find((l) => /LatBeg/.test(l)); if (!H) throw new Error('unexpected meteor columns'); const h = H.replace(/^#/, '').split(';').map((c) => c.trim()), ix = (k) => h.indexOf(k);
+    const C = ['LatBeg', 'LonBeg', 'HtBeg', 'LatEnd', 'LonEnd', 'HtEnd', 'Duration', 'Peak'].map(ix); if (C.some((c) => c < 0)) throw new Error('unexpected meteor columns');
+    const out = [], n = {};
+    for (const l of L) {
+      if (!l || l[0] === '#') continue; const c = l.split(';').map((x) => x.trim()); if (c.length < 40) continue; const t = Date.parse(c[2].replace(' ', 'T') + 'Z'), v = C.map((i) => +c[i]); if (!t || v.slice(0, 7).some((x) => !isFinite(x))) continue;
+      const code = /^[A-Z]{3}$/.test(c[4]) ? c[4] : ''; n[code || 'none'] = (n[code || 'none'] || 0) + 1;
+      out.push([t, +v[0].toFixed(3), +v[1].toFixed(3), +v[2].toFixed(1), +v[3].toFixed(3), +v[4].toFixed(3), +v[5].toFixed(1), +v[6].toFixed(2), isFinite(v[7]) ? +v[7].toFixed(1) : 3, code]);
+    }
+    if (out.length < 20) throw new Error('too few meteors'); out.sort((a, b) => a[0] - b[0]);
+    const name = `meteors-${out[0][0]}.json`; fs.writeFileSync(path.join(DIR, name), JSON.stringify(out)); prune('meteors-', [name]);
+    return { t: out[0][0], to: out[out.length - 1][0], count: out.length, codes: n, file: name };
+  },
+};
+FEEDS.fireballs = {
+  due: (s) => Date.now() > (s.at || 0) + 6 * HOUR, retry: 30 * MIN,
+  async run() {
+    const j = await getJSON('https://ssd-api.jpl.nasa.gov/fireball.api?limit=40&req-loc=true'), f = (k) => j.fields.indexOf(k);
+    return { t: Date.now(), list: j.data.map((r) => ({ t: Date.parse(r[f('date')].replace(' ', 'T') + 'Z'), kt: +r[f('impact-e')], lat: r[f('lat')] * (r[f('lat-dir')] === 'S' ? -1 : 1), lon: r[f('lon')] * (r[f('lon-dir')] === 'W' ? -1 : 1), alt: r[f('alt')] ? +r[f('alt')] : null, v: r[f('vel')] ? +r[f('vel')] : null })) };
+  },
+};
+
 FEEDS.photos = {
   due: (s) => Date.now() > (s.at || 0) + 6 * MIN, retry: 3 * MIN,
   async run() {
@@ -220,7 +250,8 @@ function refresh(name) {
 function touch(names) {
   for (const n of names) {
     const s = state[n] || {}, F = FEEDS[n];
-    if (F.due(s) && Date.now() - (tried[n] || 0) > F.retry) refresh(n);
+    const lost = s.file && !fs.existsSync(path.join(DIR, s.file));        // the cache was wiped, but not its index
+    if ((F.due(s) || lost) && Date.now() - (tried[n] || 0) > F.retry) refresh(n);
   }
 }
 

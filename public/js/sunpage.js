@@ -61,6 +61,7 @@ function _sunDolly(f) {
 // Dragging slows down close to the surface, or the Sun would spin like a top
 function _orbitK() {
   if (_epEarth()) return Math.max(0.03, Math.min(1, (state.cam.dist / REAL_RADIUS_AU.earth - 1) / 1.6));
+  if (_luActive()) return _luOrbitK() / Math.sqrt(_lu.lensNow);
   if (!state.focusTarget || state.focusTarget.type !== 'sun') return 1;
   return Math.max(0.012, Math.min(1, (state.cam.dist / REAL_RADIUS_AU.sun - 1) / 1.6));
 }

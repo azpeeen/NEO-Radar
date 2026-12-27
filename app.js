@@ -27,7 +27,7 @@ app.use(helmet({
       // URLs and reads them via fetch/createImageBitmap; without it every
       // NASA shape model silently falls back to the procedural mesh.
       // gibs: NASA's map tiles, for the ground and clouds of the Earth up close
-      connectSrc: ["'self'", "blob:", "https://gibs.earthdata.nasa.gov"],
+      connectSrc: ["'self'", "blob:", "https://gibs.earthdata.nasa.gov", "https://trek.nasa.gov"],
       imgSrc:     ["'self'", "data:", "blob:", "https://gibs.earthdata.nasa.gov"],
     }
   }
@@ -52,6 +52,8 @@ const ASSET_FILES = {
   '/js/earth.js': path.join(__dirname, 'src', 'renderer', 'earth.js'),
   '/js/satellites.js': path.join(__dirname, 'src', 'renderer', 'satellites.js'),
   '/js/earthphysics.js': path.join(__dirname, 'src', 'physics', 'earth.js'),
+  '/js/moon.js': path.join(__dirname, 'src', 'renderer', 'moon.js'),
+  '/js/moonphysics.js': path.join(__dirname, 'src', 'physics', 'moon.js'),
 };
 const _assetCache = new Map();
 app.locals.asset = function asset(url) {
@@ -163,7 +165,7 @@ Contact: davimartins.2611@gmail.com`
 // deploy (GLB/JPG/PNG/MP4/WOFF2) — safe for a CDN in front of this origin.
 // /api/* responses never pass through here since no static file matches
 // those routes, so they stay uncached by construction.
-const CACHEABLE_EXT = new Set(['.glb', '.jpg', '.jpeg', '.png', '.mp4', '.woff2']);
+const CACHEABLE_EXT = new Set(['.gz', '.glb', '.jpg', '.jpeg', '.png', '.mp4', '.woff2']);
 
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders(res, filePath) {
@@ -210,6 +212,13 @@ app.get('/js/satellites.js', (req, res) => {
 app.get('/js/earthphysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'earth.js'));
 });
+// The Moon: same split
+app.get('/js/moon.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'moon.js'));
+});
+app.get('/js/moonphysics.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'physics', 'moon.js'));
+});
 
 app.use('/',            require('./routes/index'));
 app.use('/radar',       require('./routes/radar'));
@@ -219,6 +228,8 @@ app.use('/about',       require('./routes/about'));
 app.use('/updates',     require('./routes/updates'));
 app.use('/api/updates', require('./routes/updates').api);
 app.use('/api/earth',   require('./routes/earth'));
+app.use('/api/moon',    require('./routes/moon'));
+app.use('/api/events',  require('./routes/events'));
 app.use('/api',         require('./routes/api'));
 
 app.use((req, res) => {

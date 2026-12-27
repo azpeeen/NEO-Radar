@@ -217,7 +217,7 @@ function _earthTick(dt, t) {
   // Worker: a new instant before the last one gets stale; none at all in fast-forward
   var span = Math.max(8000, rate * 500), usable = rate < 4000;
   if (_ep.wk && !_ep.busy && usable && (!_ep.P || Math.abs(ms - _ep.t0) > span)) { _ep.busy = true; _ep.wk.postMessage({ t: ms + (state.playing ? state.daysPerSec * state.speed * 86400 * 250 : 0) }); }
-  var F = _frame.sats = { show: _ep.sats && usable && !_frame.mag.key && !_ep.layer, t: ms, spin: _epSpin(t), sun: sun, on: _ep.on, focus: null };
+  var F = _frame.sats = { show: _ep.sats && usable && !_ev.cur && !_frame.mag.key && !_ep.layer, t: ms, spin: _epSpin(t), sun: sun, on: _ep.on, focus: null };
   if (!tg) { if (_ep.path !== -1) { _ep.path = -1; _renderer._satView.setPath(null); } return; }
   var s = _satState(tg.idx, t); if (!s) return;
   F.show = usable && !_frame.mag.key;
@@ -407,6 +407,7 @@ function _epHud(force) {
     rows += _magRow('LIGHTNING', !live ? '—' : _ep.flRate ? _ep.flRate.toLocaleString('en-US') + ' / min' : _ep.fl.length || !_ep.flLast ? 'loading…' : '0 / min');
     if (L.aurora) rows += _magRow('AURORA', L.aurora.peak < 10 ? 'quiet' : 'up to ' + L.aurora.peak + '%');
     if (L.quakes) { var q = L.quakes.list.filter(function (x) { return x.mag >= 4; }), M = q.reduce(function (a, x) { return Math.max(a, x.mag); }, 0); rows += _magRow('QUAKES 24 H', q.length + (M ? ' · max M' + M.toFixed(1) : '')); }
+    if (L.meteors) rows += _magRow('METEORS', L.meteors.count.toLocaleString('en-US') + ' in 24 h');
     rows += _magRow('SATELLITES', _ep.cat ? _ep.cat.id.length.toLocaleString('en-US') + ' active' : 'loading…');
   }
   document.getElementById('fh-live-rows').innerHTML = rows; _refreshReprNotice();
@@ -448,6 +449,7 @@ document.addEventListener('DOMContentLoaded', function () {
   chip(tog, 'SATELLITES', true, function (b) { _ep.sats = !_ep.sats; flip(b, _ep.sats); });
   chip(tog, '▾', false, function (b) { var k = document.getElementById('fh-live-kinds'); k.hidden = !k.hidden; flip(b, !k.hidden); }, 'Choose satellite groups');
   chip(tog, 'EVENTS', true, function (b) { _ep.events = !_ep.events; flip(b, _ep.events); }, 'Earthquakes, cyclones and volcanoes');
+  chip(tog, 'METEORS', true, function (b) { _ev.showMet = !_ev.showMet; flip(b, _ev.showMet); }, 'Shooting stars recorded by cameras in the last 24 hours');
   chip(tog, 'FIRES', false, function (b) { _ep.fires = !_ep.fires; flip(b, _ep.fires); _ep.fireFile = null; _epFires(); }, 'Fires seen from space in the last 24 hours');
   var kinds = document.getElementById('fh-live-kinds');
   SAT_KINDS.forEach(function (k, i) { var b = chip(kinds, k.name, true, function () { _ep.on[i] = _ep.on[i] ? 0 : 1; flip(b, !!_ep.on[i]); }); b.style.setProperty('--dot', k.col); });

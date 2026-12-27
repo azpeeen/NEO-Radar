@@ -9,9 +9,62 @@
  *   date     YYYY-MM-DD, the day it went live
  *   popup    only the newest entry's is shown, once per browser. Leave it out for
  *            small fixes: nobody gets interrupted and the page still lists them
- *   go       button that opens the radar there: earth, iss, sun or saturn
+ *   go       button that opens the radar there: earth, iss, sun, saturn, moon,
+ *            earthrise, apollo11, apollo17 or events (the panel)
  */
 const RELEASES = [
+  {
+    id: '4.2',
+    version: '4.2',
+    date: '2026-12-27',
+    title: 'The real Moon, and everything about to happen in the sky',
+    summary: "Go down to the Moon and stand next to what Apollo left there. And see the next eclipse, meteor shower or asteroid before it happens, with the clock running.",
+    image: { src: '/assets/updates/4-2-moon.jpg', alt: 'Crater Tycho with its central peak and the shadow of its wall, drawn by NEO Radar' },
+    popup: {
+      points: [
+        ['The Moon, up close', 'Real relief measured by laser. The shadows are where the Sun puts them right now.'],
+        ['Apollo sites', 'The six landing places, with the photographs taken from orbit.'],
+        ['Live events', 'Eclipses, meteor showers, asteroids and planets, with a countdown. Pick one and watch it.'],
+      ],
+      cta: 'See the live events',
+      go: 'events',
+    },
+    groups: [
+      {
+        title: 'Live events',
+        go: 'events', goLabel: 'Open the events',
+        image: { src: '/assets/updates/4-2-eclipse.jpg', alt: "The Moon's shadow over South America during the eclipse of 6 February 2027" },
+        items: [
+          'A button on the radar counts down to the next big event. It opens the list for the coming year.',
+          "Solar eclipses cross the globe with the Moon's shadow in its real place. Turn on your location to see how much of the Sun you lose, and when.",
+          'Lunar eclipses turn the Moon red. The next total one is on 31 December 2028.',
+          'Meteor showers show the stream of dust the Earth is crossing. On any day you can see the shooting stars that cameras recorded in the last 24 hours, each in its real place.',
+          "Asteroids passing close come from NASA's list, each on its exact path.",
+          'Every event has a link you can share.',
+        ],
+      },
+      {
+        title: 'Moon',
+        go: 'moon', goLabel: 'Fly to the Moon',
+        image: { src: '/assets/updates/4-2-earthrise.jpg', alt: 'The live Earth over the horizon of the Moon' },
+        items: [
+          "Mountains and craters come from the laser of NASA's LRO probe, one height every 59 meters.",
+          'Double-click the ground to go down there. Click it once for the name of the place, its height and where the Sun is.',
+          'On the night side, the light you see is the one the Earth reflects.',
+          'Earthrise flies you over the horizon, at the height of Apollo 8, with the live Earth coming up.',
+        ],
+      },
+      {
+        title: 'Apollo',
+        go: 'apollo11', goLabel: 'Go to Apollo 11',
+        image: { src: '/assets/updates/4-2-apollo.jpg', alt: 'The lower half of the Apollo 11 lunar module on the surface' },
+        items: [
+          'The six landing sites use photographs from LRO, so the trails the astronauts left are real.',
+          'The lower half of each lunar module is still there. It is a 3D model on the spot where it stands.',
+        ],
+      },
+    ],
+  },
   {
     id: '4.1',
     version: '4.1',
