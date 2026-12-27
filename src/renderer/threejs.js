@@ -37,10 +37,10 @@ var RISK_COLOR = {
 
 // Orbit-line colors + opacities carried over from the Canvas 2D drawNEO()
 var ORBIT_STYLE = {
-  hazard:  { color: '#ff6b2b', base: 0.35, sel: 0.92 },
-  caution: { color: '#ffb450', base: 0.30, sel: 0.92 },
-  monitor: { color: '#6fb4ff', base: 0.25, sel: 0.92 },
-  safe:    { color: '#aab4d2', base: 0.18, sel: 0.92 },
+  hazard:  { color: '#ff6b2b', base: 0.35 },
+  caution: { color: '#ffb450', base: 0.30 },
+  monitor: { color: '#6fb4ff', base: 0.25 },
+  safe:    { color: '#aab4d2', base: 0.18 },
 };
 
 // Real body radii in AU — physical truth, applied as a floor of minPx on screen
@@ -2271,17 +2271,30 @@ class ThreeJSRenderer {
       return { def: def, group: group, rock: rock, outline: outline, orbit: orbit, style: style };
     });
 
-    // Shared selection highlight: pulsing wireframe + weak point light
-    this._selWire = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ wireframe: true, transparent: true, opacity: 0.5 })
-    );
-    this._selWire.visible = false;
-    this.scene.add(this._selWire);
+    // The selected one's orbit: a white wake, bright at the asteroid and fading
+    // the way it came from, so the line also says where it is going
+    this._wakeN = 258;
+    var wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this._wakeN * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    var wc = new Float32Array(this._wakeN * 3);
+    for (var w = 0; w < this._wakeN; w++) wc[w * 3] = wc[w * 3 + 1] = wc[w * 3 + 2] = 0.07 + 0.75 * Math.pow(1 - w / (this._wakeN - 1), 1.8);
+    wg.setAttribute('color', new THREE.BufferAttribute(wc, 3));
+    this._wake = new THREE.Line(wg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this._wake.frustumCulled = false; this._wake.visible = false;
+    this.scene.add(this._wake);
+  }
 
-    this._selLight = new THREE.PointLight(0xffffff, 0.5, 1.2);
-    this._selLight.visible = false;
-    this.scene.add(this._selLight);
+  /** Lays the wake along the orbit's own points (ordered in time), from p backwards */
+  _drawWake(n, p) {
+    var o = n.orbit.geometry.attributes.position.array, N = o.length / 3, P = this._wake.geometry.attributes.position, a = P.array, k = 0, best = Infinity, i, j;
+    for (i = 0; i < N; i++) { var d = Math.pow(o[i * 3] - p.x, 2) + Math.pow(o[i * 3 + 1] - p.y, 2) + Math.pow(o[i * 3 + 2] - p.z, 2); if (d < best) { best = d; k = i; } }
+    var q = (k + 1) % N, r = (k + N - 1) % N, ahead = 0;
+    for (j = 0; j < 3; j++) ahead += ([p.x, p.y, p.z][j] - o[k * 3 + j]) * (o[q * 3 + j] - o[r * 3 + j]);
+    if (ahead < 0) k = r;
+    var M = this._wakeN;
+    a[0] = a[(M - 1) * 3] = p.x; a[1] = a[(M - 1) * 3 + 1] = p.y; a[2] = a[(M - 1) * 3 + 2] = p.z;
+    for (i = 1; i < M - 1; i++) { var m = ((k - Math.round((i - 1) * (N - 1) / (M - 3))) % N + N) % N; a[i * 3] = o[m * 3]; a[i * 3 + 1] = o[m * 3 + 1]; a[i * 3 + 2] = o[m * 3 + 2]; }
+    P.needsUpdate = true;
   }
 
   _buildCone() {
@@ -3150,8 +3163,9 @@ class ThreeJSRenderer {
       var f = frame.neos[i];
       var isSel = i === frame.selIdx;
       n.group.visible = i !== focusNeo && !this._clean(frame);
-      // Only the selected (or pointed at) orbit, unless every one was asked for
-      n.orbit.visible = !this._clean(frame) && (isSel || i === frame.hovIdx || !!state.showNeo);
+      // Only the one pointed at, unless every orbit was asked for. The selected
+      // one has its wake
+      n.orbit.visible = !this._clean(frame) && !isSel && (i === frame.hovIdx || !!state.showNeo);
       if (n.group.visible) {
         n.group.position.set(f.x, f.y, f.z);
         // Catalog NEOs carry no reliable physical radius (1e-9 AU stand-in):
@@ -3162,22 +3176,11 @@ class ThreeJSRenderer {
         n.group.scale.setScalar(Math.max(1e-9, MAP_NEO_PX * wpp));
         n.group.rotation.y += 0.003;             // slow tumble — life on the map
       }
-      n.orbit.material.opacity = isSel ? n.style.sel : n.style.base;
+      n.orbit.material.opacity = n.style.base;
     }
     var sel = frame.selIdx >= 0 && !this._clean(frame) ? this.neos[frame.selIdx] : null;
-    this._selWire.visible = !!sel;
-    this._selLight.visible = !!sel;
-    if (sel) {
-      var f2 = frame.neos[frame.selIdx];
-      var riskCol = this._col(RISK_COLOR[sel.def.risk] || '#f0f4ff');
-      var pulse = 1.8 + 0.4 * Math.sin(state.simTime * 3);
-      var wpp2 = this._wpp1 * this._camDist(f2.x, f2.y, f2.z);
-      this._selWire.position.set(f2.x, f2.y, f2.z);
-      this._selWire.scale.setScalar(4 * wpp2 * pulse);
-      this._selWire.material.color.copy(riskCol);
-      this._selLight.position.set(f2.x, f2.y, f2.z);
-      this._selLight.color.copy(riskCol);
-    }
+    this._wake.visible = !!sel;
+    if (sel) this._drawWake(sel, frame.neos[frame.selIdx]);
   }
 
   _drawConeMesh(state, frame) {

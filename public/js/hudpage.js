@@ -214,7 +214,7 @@ function hudSize(au) {
 }
 // The line that ties the title to its dot, drawn over the map
 function hudLine(g) {
-  if (_hud.off || !state.lineSel || _frame.selIdx < 0) return; var f = _frame.neos[_frame.selIdx], s = ws(f.x, f.y, f.z), L = _hud.line; if (!s) return; var R = 13; g.save(); g.strokeStyle = 'rgba(243,245,249,0.95)'; g.lineWidth = 1.5; g.beginPath(); g.arc(s.x, s.y, R, 0, 6.2832); g.stroke();
+  if (_hud.off || !state.lineSel || _frame.selIdx < 0) return; var f = _frame.neos[_frame.selIdx], s = ws(f.x, f.y, f.z), L = _hud.line; if (!s) return; var R = 13; g.save(); g.strokeStyle = 'rgba(243,245,249,0.95)'; g.lineWidth = 1.5; g.beginPath(); g.arc(s.x, s.y, R, 0, 6.2832); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(s.x, s.y, 2.4, 0, 6.2832); g.fill();
   if (L && s.x < L.x - 70 && s.x > 0 && s.y > 0 && s.y < H) { var ex = Math.min(L.x - 46, s.x + Math.abs(s.y - L.y) * 0.42 + 10), dx = ex - s.x, dy = L.y - s.y, l = Math.hypot(dx, dy) || 1; g.lineWidth = 1.2; g.strokeStyle = 'rgba(243,245,249,0.75)'; g.beginPath(); if (l > R) { g.moveTo(s.x + dx / l * R, s.y + dy / l * R); g.lineTo(ex, L.y); } else g.moveTo(s.x + R, L.y); g.lineTo(L.x - 14, L.y); g.stroke(); } g.restore();
 }
 

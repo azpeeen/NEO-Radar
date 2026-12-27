@@ -317,7 +317,7 @@ The short version for visitors is at [`/updates`](https://neoradar.space/updates
 - The interface of the radar was rebuilt: `views/partials/hud.ejs` (markup), `public/css/hud.css`, `public/js/hudpage.js`. The sky fills the window; the sidebar, the corner readouts and the legend are gone. The 700 lines of styles inside `radar.ejs` went with them
 - Time ruler: drag, flick, pinch, wheel or arrow keys. Ticks from 10 minutes to decades in the chosen time zone, events from `/api/events` marked on it, close passes of the selected asteroid, a date field, speeds from real time to a year per second
 - During an event the ruler turns into its clock: share of the Sun covered at your location, share of the Moon in the shadow. Standing on the Moon it shows day and night of that spot
-- The selected asteroid is open text tied to its dot by a line, with its pass on a scale against TV satellites and the Moon. Only its orbit is lit; the other 46 are a switch away
+- The selected asteroid is open text tied to its dot by a line, with its pass on a scale against TV satellites and the Moon. Only its orbit is lit, as a white wake that fades the way it came from; the other 46 are a switch away
 - Names on the map never overlap and stay out from under the interface
 - `H` hides everything but the sky (also `/radar?hud=off`), `?` lists every shortcut. New keys: arrows, `N`, `E`, `L`
 - On touch screens a tap on one of the 41,000 dots names it instead of covering the screen with its dossier
