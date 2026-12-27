@@ -25,9 +25,15 @@ function _evOn(e, now) { return e.k === 'shower' ? Math.abs(now - e.t) < 0.75 * 
 
 /* ── The list ────────────────────────────────────────────────────────────── */
 
+// The pass of the decade comes from the radar's own trajectory, not from the server's list
+function _evOwn(L) {
+  var n = NEOS.find(function (x) { return x.id === '99942'; }); if (!n || !n.t || n.t < Date.now() - EV_DAY || L.some(function (e) { return e.id === 'apophis-2029'; })) return L;
+  return L.concat([{ id: 'apophis-2029', k: 'ast', own: true, des: '99942', title: 'Apophis passes the Earth', sub: 'Closer than the TV satellites, and bright enough to see without a telescope', t: n.t, t0: n.t - 3 * 36e5, t1: n.t + 3 * 36e5, km: n.km, v: 7.4, w: 4 }]).sort(function (a, b) { return a.t - b.t; });
+}
+
 function _evFetch() {
   if (Date.now() - _ev.asked < 20e3 || (Date.now() - _ev.at < 30 * 60e3) || document.hidden) return; _ev.asked = Date.now();
-  fetch('/api/events').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j) return; _ev.list = j.list; _ev.at = j.asteroidsAt ? Date.now() : Date.now() - 29.5 * 60e3; _evPill(); _evRender(); var w = _ev.want; if (w) { _ev.want = null; evGo(w); } }).catch(function () {});
+  fetch('/api/events').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (!j) return; _ev.list = _evOwn(j.list); _ev.at = j.asteroidsAt ? Date.now() : Date.now() - 29.5 * 60e3; _evPill(); _evRender(); var w = _ev.want; if (w) { _ev.want = null; evGo(w); } }).catch(function () {});
 }
 function _evHeadline() {
   var now = Date.now(), on = _ev.list.filter(function (e) { return e.w >= 2 && _evOn(e, now); }), next = _ev.list.filter(function (e) { return e.t > now && e.w >= 3 && e.t - now < 45 * EV_DAY; })[0] || _ev.list.filter(function (e) { return e.t > now && e.w >= 2; })[0];
@@ -42,7 +48,7 @@ function _evRender() {
     var act = e.k === 'shower' && now >= e.t0 && now <= e.t1, on = _evOn(e, now);
     return '<button type="button" class="ev-row' + (e.w >= 3 ? ' big' : '') + (_ev.cur && _ev.cur.id === e.id ? ' cur' : '') + '" data-ev="' + e.id.replace(/"/g, '') + '" style="--c:' + (EV_COL[e.k] || '#fff') + '"><i></i><span class="ev-t">' + e.title + '</span><span class="ev-w">' + (on ? 'now' : _evIn(e.t)) + '</span><span class="ev-s">' + _evDate(e.t) + '. ' + e.sub + (act && !on ? '. Active now' : '') + '</span></button>';
   };
-  var on = L.filter(function (e) { return _evOn(e, now); }), soon = L.filter(function (e) { return !_evOn(e, now) && e.t > now; }), lim = g === 'ast' ? 40 : _ev.all ? 200 : 9, big = soon.filter(function (e) { return e.w >= 3; }).slice(0, 5), rest = soon.filter(function (e) { return big.indexOf(e) < 0; }), html = '';
+  var on = L.filter(function (e) { return _evOn(e, now); }), soon = L.filter(function (e) { return !_evOn(e, now) && e.t > now; }), lim = g === 'ast' ? 40 : _ev.all ? 200 : 9, big = soon.filter(function (e) { return e.w >= 3; }).slice(0, 5), rest, html = '', own = soon.find(function (e) { return e.own; }); if (own && big.indexOf(own) < 0) big.push(own); rest = soon.filter(function (e) { return big.indexOf(e) < 0; });
   var last = _ep.live && _ep.live.fireballs && _ep.live.fireballs.list[0], met = _ep.live && _ep.live.meteors, liveRows = '';
   if (!g || g === 'shower') {
     if (met) liveRows += '<button type="button" class="ev-row" data-ev="meteors" style="--c:#8fe3ff"><i></i><span class="ev-t">Shooting stars, last 24 hours</span><span class="ev-w">live</span><span class="ev-s">' + met.count.toLocaleString('en-US') + ' recorded by cameras around the world, each in its real place</span></button>';
@@ -63,26 +69,32 @@ function _evAng(v) { var L = Math.hypot(v[0], v[1], v[2]); return { theta: Math.
 function _evSunDir(t) { var p = orbitPos(PLANETS[2], t); return MoonPhysics.unit([-p.x, -p.y, -(p.z || 0)]); }
 
 /** Puts an event on stage. id: from the list, or "meteors" / "fireball" */
-function evGo(id) {
+function evGo(id, how) {
   if (id === 'meteors' || id === 'fireball') { evStop(true); _evLive(id); return; }
-  var e = _ev.list.find(function (x) { return x.id === id; }); if (!e) { _ev.want = id; _evFetch(); return; }
+  if (id === 'apophis-2029') _ev.list = _evOwn(_ev.list); var e = _ev.list.find(function (x) { return x.id === id; }), same = _ev.cur && _ev.cur === e, at = _epMs(state.simTime); if (!e) { _ev.want = id; _evFetch(); return; }
   if (_pilot.active) return; if (!_ev.keep) _ev.keep = { playing: state.playing, daysPerSec: state.daysPerSec, speed: state.speed };
-  if (state.showMag) setMagField(false); _tm.glide = null; _tm.v = 0; _ev.cur = e; _ev.track = null; _ev.sim = []; _ev.local = null; _ev.hold = 0; var a = e.t, b = e.t, secs = 0;      // range of the clock, and how long it takes to run
-  if (e.k === 'solar') { a = e.t0 + 0.12 * (e.t1 - e.t0); b = e.t1 - 0.12 * (e.t1 - e.t0); if (e.line) { a = e.line[0][0] - 14 * 60e3; b = e.line[e.line.length - 1][0] + 14 * 60e3; } secs = 40; } else if (e.k === 'lunar') { var u = e.umbra || [e.t0, e.t1]; a = u[0] - 12 * 60e3; b = u[1] + 12 * 60e3; secs = 40; } else if (e.k === 'ast') { a = e.t - 1.6 * EV_DAY; b = e.t + 1.6 * EV_DAY; secs = 36; } else if (e.k === 'shower') { a = e.t - 6 * 3600e3; b = e.t + 6 * 3600e3; secs = 120; } else if (e.k === 'conj') { a = e.t - 5 * EV_DAY; b = e.t + 5 * EV_DAY; secs = 26; } else if (e.k === 'season') { a = e.t - 0.5 * EV_DAY; b = e.t + 0.5 * EV_DAY; secs = 40; } else { a = e.t - 3600e3; b = e.t + 3600e3; secs = 7200; }
-  _ev.a = a; _ev.b = b; _ev.rate = (b - a) / secs; state.speed = 1; state.playing = true; state.daysPerSec = _ev.rate / EV_DAY; state.simTime = _evDay(e.k === 'shower' || secs > 5000 ? e.t : a); _ev.play = true; _updateLiveBtn();
+  if (state.showMag) setMagField(false); _tm.glide = null; _tm.v = 0; _ev.cur = e; _ev.ride = !!e.own && how !== 'out'; _ev.track = null; _ev.sim = []; _ev.local = null; _ev.hold = 0; var a = e.t, b = e.t, secs = 0;      // range of the clock, and how long it takes to run
+  if (e.k === 'solar') { a = e.t0 + 0.12 * (e.t1 - e.t0); b = e.t1 - 0.12 * (e.t1 - e.t0); if (e.line) { a = e.line[0][0] - 14 * 60e3; b = e.line[e.line.length - 1][0] + 14 * 60e3; } secs = 40; } else if (e.k === 'lunar') { var u = e.umbra || [e.t0, e.t1]; a = u[0] - 12 * 60e3; b = u[1] + 12 * 60e3; secs = 40; } else if (e.k === 'ast') { a = e.t - (_ev.ride ? 0.36 : 1.6) * EV_DAY; b = e.t + (_ev.ride ? 0.36 : 1.6) * EV_DAY; secs = _ev.ride ? 64 : 36; } else if (e.k === 'shower') { a = e.t - 6 * 3600e3; b = e.t + 6 * 3600e3; secs = 120; } else if (e.k === 'conj') { a = e.t - 5 * EV_DAY; b = e.t + 5 * EV_DAY; secs = 26; } else if (e.k === 'season') { a = e.t - 0.5 * EV_DAY; b = e.t + 0.5 * EV_DAY; secs = 40; } else { a = e.t - 3600e3; b = e.t + 3600e3; secs = 7200; }
+  _ev.a = a; _ev.b = b; _ev.rate = (b - a) / secs; state.speed = 1; state.playing = true; state.daysPerSec = _ev.rate / EV_DAY; state.simTime = _evDay(e.k === 'shower' || secs > 5000 ? e.t : same && at > a && at < b ? at : a); _ev.play = true; _updateLiveBtn();
   _ev.orient = true; var P = { solar: 'earth', shower: 'earth', season: 'earth', conj: 'earth', ast: 'earth', apsis: 'earth', lunar: 'moon', phase: 'moon' }[e.k], tg;
   if (P === 'moon') tg = { type: 'moon', id: 'moon' }; else if (P === 'earth') tg = { type: 'planet', idx: 2 }; else tg = { type: 'planet', idx: PLANETS.findIndex(function (p) { return p.name === e.a; }) };
-  _focusFromSearch(tg);
-  if (e.k === 'ast') { _focusDistTarget = Math.min(0.09, e.km * 2.7 / EV_AU + 0.0012); _focusBaseDist = _focusDistTarget; fetch('/api/events/track?des=' + encodeURIComponent(e.des)).then(function (r) { return r.ok ? r.json() : null; }).then(function (T) { if (_ev.cur === e) _ev.track = T; }).catch(function () {}); }
+  if (_ev.ride) rockRide(); else _focusFromSearch(tg);
+  if (_ev.ride) { /* the camera is on the asteroid */ } else if (e.k === 'ast') { _focusDistTarget = Math.min(0.09, e.km * 2.7 / EV_AU + 0.0012); _focusBaseDist = _focusDistTarget; if (e.own) _ev.track = _evPath(e); else fetch('/api/events/track?des=' + encodeURIComponent(e.des)).then(function (r) { return r.ok ? r.json() : null; }).then(function (T) { if (_ev.cur === e) _ev.track = T; }).catch(function () {}); }
   else if (e.k === 'conj') { _focusDistTarget = REAL_RADIUS_AU.earth * 11; _focusBaseDist = _focusDistTarget; } else if (e.k === 'shower') { _focusDistTarget = REAL_RADIUS_AU.earth * (W < H ? 9.5 : 5.6); _focusBaseDist = _focusDistTarget; }
   if (W < 900) _evOpen(false); _evLocal(); _evBar(true); _evRender();
 }
+// The asteroid from the Earth, km, along the radar's own trajectory; and the straight line it would keep
+function _evPath(e) {
+  var n = NEOS.find(function (x) { return x.id === e.des; }), T = { t: [], p: [], q: [] }, N = 480, at = function (ms) { var d = _evDay(ms), a = orbitPos(n, d), b = orbitPos(PLANETS[2], d); return [(a.x - b.x) * EV_AU, (a.y - b.y) * EV_AU, ((a.z || 0) - (b.z || 0)) * EV_AU]; };
+  for (var i = 0; i <= N; i++) { var s = 2 * i / N - 1, ms = e.t + Math.sign(s) * Math.pow(Math.abs(s), 1.8) * 2.4 * EV_DAY; T.t.push(ms); T.p = T.p.concat(at(ms)); }
+  var m0 = e.t - 2.4 * EV_DAY, p0 = at(m0), p1 = at(m0 + 36e5), v = [0, 1, 2].map(function (k) { return (p1[k] - p0[k]) / 36e5; }); for (i = 0; i <= N; i++) for (var k = 0; k < 3; k++) T.q.push(p0[k] + v[k] * (T.t[i] - m0)); return T;
+}
 function evStop(quiet) {
-  if (!_ev.cur) return; var k = _ev.keep; _ev.cur = null; _ev.orient = false; _ev.track = null; _ev.sim = [];
+  if (!_ev.cur) return; if (_rk.ride) { _rk.ride = false; _rk.basis = 0; _rk.L = [0, 0, 0]; } var k = _ev.keep; _ev.cur = null; _ev.orient = false; _ev.track = null; _ev.sim = [];
   if (k) { state.daysPerSec = k.daysPerSec; state.speed = k.speed; state.playing = false; _ev.keep = null; } state.simTime = (Date.now() - _T_SIM_RAF) / 864e5; _updateLiveBtn(); _evBar(true); _evRender(); if (!quiet && state.focusMode && !_exitAnim) { /* the camera stays: only the clock comes back */ }
 }
 /** Leave the event but stay on its date */
-function evLeave() { if (!_ev.cur) return; _ev.cur = null; _ev.orient = false; _ev.track = null; _ev.sim = []; _ev.keep = null; _evBar(true); _evRender(); }
+function evLeave() { if (!_ev.cur) return; if (_rk.ride) { _rk.ride = false; _rk.basis = 0; _rk.L = [0, 0, 0]; } _ev.cur = null; _ev.orient = false; _ev.track = null; _ev.sim = []; _ev.keep = null; _evBar(true); _evRender(); }
 // Where the camera arrives for the event on stage (null: the body's own first look)
 function _evOrient(t, body) {
   var e = _ev.cur; if (_ev.liveOrient && body === 'earth') return _evAng(_ev.liveOrient(t)); if (!e || !_ev.orient) return null; var s = _evSunDir(t), up = [0, 0, 1], mix = function (a, b, k) { return MoonPhysics.unit([0, 1, 2].map(function (i) { return a[i] + b[i] * k; })); };
@@ -112,22 +124,30 @@ function _evLocal() {
   var up = function (body, t) { var q = A.Equator(body, T(t), O, true, true); return A.Horizon(T(t), O, q.ra, q.dec, 'normal'); };
   if (e.k === 'solar') { var s = A.SearchLocalSolarEclipse(T(e.t0 - EV_DAY), O), pk = s.peak.time.date.getTime(); if (pk < e.t0 || pk > e.t1) _ev.local = 'Not visible from where you are.'; else if (s.peak.altitude < 0 && s.partial_begin.altitude < 0 && s.partial_end.altitude < 0) _ev.local = 'Below your horizon.'; else _ev.local = 'From where you are: ' + (s.kind === 'partial' ? Math.round(s.obscuration * 100) + '% of the Sun covered' : s.kind + '!') + ' at ' + hm(pk) + ', from ' + hm(s.partial_begin.time.date) + ' to ' + hm(s.partial_end.time.date) + '.'; }
   else if (e.k === 'lunar') { var h = up(A.Body.Moon, e.t); _ev.local = h.altitude > 0 ? 'From where you are: ' + Math.round(h.altitude) + '° up in the ' + _evCompass(h.azimuth) + ' at ' + hm(e.t) + '.' : 'The Moon is below your horizon at the best moment.'; }
+  else if (e.own) {
+    var n = NEOS.find(function (x) { return x.id === e.des; }), top = null; for (var y = e.t - 30 * 36e5; y <= e.t + 12 * 36e5; y += 6e5) {
+      if (up(A.Body.Sun, y).altitude > -7) continue; var dd = _evDay(y), q1 = orbitPos(n, dd), q2 = orbitPos(PLANETS[2], dd), g = [q1.x - q2.x, q1.y - q2.y, (q1.z || 0) - (q2.z || 0)], tt = T(y), ob = A.ObserverVector(tt, O, false), w = [g[0] - ob.x, _cOb * g[1] - _sOb * g[2] - ob.y, _sOb * g[1] + _cOb * g[2] - ob.z];
+      var hz = A.RotateVector(A.Rotation_EQJ_HOR(tt, O), new A.Vector(w[0], w[1], w[2], tt)), dl = Math.hypot(w[0], w[1], w[2]), al = Math.asin(hz.z / dl) * 57.29577951, rs = Math.hypot(q1.x, q1.y, q1.z || 0), re = Math.hypot(q2.x, q2.y, q2.z || 0), ph = Math.acos(Math.max(-1, Math.min(1, (rs * rs + dl * dl - re * re) / (2 * rs * dl)))), hf = Math.tan(ph / 2), mg = 19.1 + 5 * Math.log10(rs * dl) - 2.5 * Math.log10(0.76 * Math.exp(-3.33 * Math.pow(hf, 0.63)) + 0.24 * Math.exp(-1.87 * Math.pow(hf, 1.22)));
+      if (al > 8 && (!top || mg < top.m)) top = { m: mg, a: al, z: (Math.atan2(-hz.y, hz.x) * 57.29577951 + 360) % 360, t: y };
+    }
+    _ev.local = !top || top.m > 9 ? 'From where you are it stays too low while the sky is dark.' : 'From where you are: ' + Math.round(top.a) + '° up in the ' + _evCompass(top.z) + ' at ' + hm(top.t) + ', magnitude ' + top.m.toFixed(1) + (top.m < 4.6 ? '. You can see it move without a telescope.' : top.m < 6 ? ', just visible in a dark sky.' : ', for binoculars.');
+  }
   else if (e.k === 'shower') { var best = null; for (var x = e.t - 12 * 36e5; x <= e.t + 12 * 36e5; x += 9e5) { if (up(A.Body.Sun, x).altitude > -12) continue; var r = A.Horizon(T(x), O, e.ra / 15, e.dec, 'normal'); if (!best || r.altitude > best.a) best = { a: r.altitude, z: r.azimuth, t: x }; } _ev.local = !best || best.a < 2 ? 'From where you are the stream stays too low while the sky is dark.' : 'From where you are: best around ' + hm(best.t) + ', coming from the ' + _evCompass(best.z) + ', up to ' + Math.max(1, Math.round(e.zhr * Math.sin(best.a * Math.PI / 180))) + ' an hour in a dark sky.'; }
 }
 
 /* ── Bar at the bottom ───────────────────────────────────────────────────── */
 
 function _evBar(force) {
-  var b = document.getElementById('ev-bar'); if (!b) return; var e = _ev.cur; if (b.hidden === !!e) { b.hidden = !e; _container.classList.toggle('ev-on', !!e); force = true; _evPill(); } if (!e || !force) return;
+  var b = document.getElementById('ev-bar'); if (!b) return; var e = _ev.cur; if (b.hidden === !!e) { b.hidden = !e; _container.classList.toggle('ev-on', !!e); force = true; _evPill(); } _container.classList.toggle('riding', !!(e && _ev.ride)); _container.classList.toggle('ev-own', !!(e && e.own)); if (!e || !force) return;
   var h = document.getElementById('ev-bar-t'); h.textContent = e.title; hudFit(h); document.getElementById('ev-bar-c').textContent = _evDate(e.t) + ', ' + _evIn(e.t);
-  document.getElementById('ev-bar-l').textContent = _ev.local || (e.k === 'shower' ? 'Directions and speeds are real, the number of meteors is not. Moon ' + e.moon + '% lit that night.' : e.k === 'ast' ? 'It passes at ' + e.v + ' km/s, ' + hudKmWords(e.km) + ' from the center of the Earth. Path from JPL Horizons.' : e.sub + '.');
-  var me = document.getElementById('ev-me'); me.hidden = !(e.k === 'solar' || e.k === 'lunar' || e.k === 'shower'); me.classList.toggle('set', !!_ev.me); me.textContent = _ev.me ? 'Forget my location' : 'What will I see from here?'; document.getElementById('ev-peak').hidden = !_tmRanged(e);
+  document.getElementById('ev-bar-l').textContent = _ev.local || (e.own && window.innerWidth < 768 ? (_ev.ride ? 'Shape from radar, the ground is drawn.' : 'The dashed line is where it would go without our gravity.') : e.k === 'shower' ? 'Directions and speeds are real, the number of meteors is not. Moon ' + e.moon + '% lit that night.' : e.own ? 'It passes at ' + e.v + ' km/s, ' + hudKmWords(e.km) + ' from the center of the Earth, closer than the TV satellites.' + (_ev.ride ? ' The ground is an illustration: no probe has been there yet.' : ' The dashed line is where it would go without our gravity.') : e.k === 'ast' ? 'It passes at ' + e.v + ' km/s, ' + hudKmWords(e.km) + ' from the center of the Earth. Path from JPL Horizons.' : e.sub + '.');
+  var me = document.getElementById('ev-me'); me.hidden = !(e.own || e.k === 'solar' || e.k === 'lunar' || e.k === 'shower'); var ri = document.getElementById('ev-ride'); ri.hidden = !e.own; ri.textContent = _ev.ride ? 'See it from outside' : 'Ride on Apophis'; me.classList.toggle('set', !!_ev.me); me.textContent = _ev.me ? 'Forget my location' : 'What will I see from here?'; document.getElementById('ev-peak').hidden = !_tmRanged(e);
 }
 
 /* ── Per frame ───────────────────────────────────────────────────────────── */
 
 function _evTick(dt, t) {
-  if (_ev.at === 0 ? performance.now() > 5000 : true) _evFetch(); var e = _ev.cur;
+  if (_ev.at === 0 ? performance.now() > 5000 : true) _evFetch(); var e = _ev.cur; state.evAst = !!(e && e.k === 'ast');
   if (e) {
     if (!state.playing || (!state.focusTarget && !_exitAnim)) { evStop(true); return; }                       // LIVE pressed, or the focus left
     var ms = _epMs(t); state.daysPerSec = _ev.play && !(_ev.hold > 0) ? _ev.rate / EV_DAY : 1e-9;
@@ -181,10 +201,15 @@ function _evLabels(g) {
     if (e.k === 'conj') { var c0 = _frame.planets[2]; [e.a, e.b].forEach(function (n) { var i = PLANETS.findIndex(function (p) { return p.name === n; }), p = orbitPos(PLANETS[i], state.simTime), q = ws(p.x, p.y, p.z || 0); if (!q) return; g.strokeStyle = 'rgba(201,164,255,0.9)'; g.lineWidth = 1.2; g.beginPath(); g.arc(q.x, q.y, 9, 0, 6.2832); g.stroke(); _epTag(g, q.x + 14, q.y + (n === e.a ? -8 : 14), n.toUpperCase(), 'rgba(225,205,255,0.98)', true); }); }
   }
   if (e && e.k === 'ast' && _ev.track) {
+    if (e.km < 90000) {                                                  // how far TV satellites fly
+      var F0 = _ep.F || (_ep.F = iauPoleFrame('earth', SIM_EPOCH_D_TT)), w9 = _frame.planets[2], best = null; g.strokeStyle = 'rgba(141,184,255,0.6)'; g.lineWidth = 1; g.beginPath();
+      for (var a9 = 0; a9 <= 96; a9++) { var r9 = 42164 / EV_AU, c9 = Math.cos(a9 / 96 * 6.28319) * r9, s9 = Math.sin(a9 / 96 * 6.28319) * r9, z9 = ws(w9.x + F0.node[0] * c9 + F0.east[0] * s9, w9.y + F0.node[1] * c9 + F0.east[1] * s9, (w9.z || 0) + F0.node[2] * c9 + F0.east[2] * s9); if (!z9) continue; if (a9) g.lineTo(z9.x, z9.y); else g.moveTo(z9.x, z9.y); if (!best || z9.y > best.y) best = z9; } g.stroke(); if (best) _epTag(g, best.x - 44, best.y + 14, 'TV satellites', 'rgba(170,205,255,0.95)');
+    }
     var T = _ev.track, w0 = _frame.planets[2], P = function (i) { return ws(w0.x + T.p[i * 3] / EV_AU, w0.y + T.p[i * 3 + 1] / EV_AU, (w0.z || 0) + T.p[i * 3 + 2] / EV_AU); }, n2 = T.t.length, j = 0; while (j < n2 - 2 && T.t[j + 1] < ms) j++;
-    [[0, j + 1, 'rgba(255,143,163,0.95)', []], [j, n2 - 1, 'rgba(255,143,163,0.45)', [4, 5]]].forEach(function (s) { g.strokeStyle = s[2]; g.setLineDash(s[3]); g.lineWidth = 1.3; g.beginPath(); var pen = false; for (var i = s[0]; i <= s[1]; i++) { var q = P(i); if (!q) { pen = false; continue; } if (pen) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); pen = true; } g.stroke(); }); g.setLineDash([]);
+    [[0, j + 1, 'rgba(243,245,249,0.95)', []], [j, n2 - 1, 'rgba(243,245,249,0.45)', T.q ? [] : [4, 5]]].forEach(function (s) { g.strokeStyle = s[2]; g.setLineDash(s[3]); g.lineWidth = 1.3; g.beginPath(); var pen = false; for (var i = s[0]; i <= s[1]; i++) { var q = P(i); if (!q) { pen = false; continue; } if (pen) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); pen = true; } g.stroke(); }); g.setLineDash([]);
+    if (T.q) { var Q = function (i) { return ws(w0.x + T.q[i * 3] / EV_AU, w0.y + T.q[i * 3 + 1] / EV_AU, (w0.z || 0) + T.q[i * 3 + 2] / EV_AU); }, last = null; g.strokeStyle = 'rgba(243,245,249,0.42)'; g.setLineDash([5, 7]); g.beginPath(); var pn = false; for (var i5 = n2 >> 2; i5 < n2; i5 += 2) { var q5 = Q(i5); if (!q5) { pn = false; continue; } if (pn) g.lineTo(q5.x, q5.y); else g.moveTo(q5.x, q5.y); pn = true; if (q5.x > 40 && q5.x < W - 300 && q5.y > 40 && q5.y < H - 60 && T.t[i5] > e.t + 5 * 36e5) last = q5; } g.stroke(); g.setLineDash([]); if (last && !hudOver(last.x + 8, last.y, 150)) _epTag(g, last.x + 8, last.y - 8, 'Without our gravity', 'rgba(222,228,240,0.9)'); }
     var fr = Math.max(0, Math.min(1, (ms - T.t[j]) / (T.t[j + 1] - T.t[j]))), k3 = [0, 1, 2].map(function (k) { return T.p[j * 3 + k] + (T.p[j * 3 + 3 + k] - T.p[j * 3 + k]) * fr; }), h = ws(w0.x + k3[0] / EV_AU, w0.y + k3[1] / EV_AU, (w0.z || 0) + k3[2] / EV_AU);
-    if (h) { var km = Math.hypot(k3[0], k3[1], k3[2]), es = ws(w0.x, w0.y, w0.z || 0); if (es) { g.strokeStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.moveTo(es.x, es.y); g.lineTo(h.x, h.y); g.stroke(); } g.fillStyle = '#ffd7de'; g.beginPath(); g.arc(h.x, h.y, 3.4, 0, 6.2832); g.fill(); _epTag(g, h.x + 10, h.y - 5, e.title.replace('Asteroid ', ''), 'rgba(255,205,214,0.98)', true); _epTag(g, h.x + 10, h.y + 10, Math.round(km).toLocaleString('en-US') + ' km', 'rgba(230,235,250,0.9)'); if (es) _epTag(g, es.x + 10, es.y + 4, 'Earth', 'rgba(170,205,255,0.98)', true); }
+    if (h) { var km = Math.hypot(k3[0], k3[1], k3[2]), es = ws(w0.x, w0.y, w0.z || 0); if (es) { g.strokeStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.moveTo(es.x, es.y); g.lineTo(h.x, h.y); g.stroke(); } g.fillStyle = '#fff'; g.beginPath(); g.arc(h.x, h.y, 3.4, 0, 6.2832); g.fill(); _epTag(g, h.x + 10, h.y - 5, e.own ? 'Apophis' : e.title.replace('Asteroid ', ''), 'rgba(243,245,249,0.98)', true); _epTag(g, h.x + 10, h.y + 10, Math.round(km).toLocaleString('en-US') + ' km', 'rgba(230,235,250,0.9)'); if (es) _epTag(g, es.x + 10, es.y + 4, 'Earth', 'rgba(170,205,255,0.98)', true); }
     var mo = _luAxes(state.simTime).pos, mq = ws(mo[0], mo[1], mo[2]); if (mq) { g.fillStyle = '#dfe6f5'; g.beginPath(); g.arc(mq.x, mq.y, 2, 0, 6.2832); g.fill(); _epTag(g, mq.x + 8, mq.y + 3, 'Moon', 'rgba(223,230,245,0.9)'); }
   }
   g.restore();
@@ -196,5 +221,6 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('ev-list').addEventListener('click', function (e) { if (e.target.closest('.ev-more')) { _ev.all = true; _evRender(); return; } var r = e.target.closest('[data-ev]'); if (r) { r.blur(); evGo(r.dataset.ev); } });
   document.getElementById('ev-close').addEventListener('click', function () { _evOpen(false); }); document.getElementById('ev-stop').addEventListener('click', function () { this.blur(); evStop(); }); document.getElementById('ev-me').addEventListener('click', function () { this.blur(); _evAsk(); });
   document.getElementById('ev-peak').addEventListener('click', function () { this.blur(); if (!_ev.cur) return; state.simTime = _evDay(_ev.meAt || _ev.cur.t); _ev.hold = 0; _ev.play = false; _tm.hud = 0; });
+  document.getElementById('ev-ride').addEventListener('click', function () { this.blur(); if (_ev.cur) evGo(_ev.cur.id, _ev.ride ? 'out' : 'in'); });
   document.getElementById('ev-link').addEventListener('click', function () { var b = this, u = location.origin + '/radar?event=' + encodeURIComponent(_ev.cur ? _ev.cur.id : ''); b.blur(); if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy link'; }, 1600); }).catch(function () {}); });
 });

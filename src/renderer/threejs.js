@@ -83,6 +83,8 @@ var FOCUS_FRAME_DIST = 6e-4;
 // beat it at real size, tiny ones read as actual rocks.
 var FOCUS_BODY_MIN_PX = 48;
 var FOCUS_BODY_FRAME_DIST = 5e-5;
+// Worlds over 180 km in radius are always drawn at their real size (same number in radar.ejs)
+var TRUE_SIZE_R = 1.2e-6;
 
 var FOV_DEG = 45;
 
@@ -247,7 +249,12 @@ var MOONS = [
   { id:'charon',    parent:'pluto',   a:_km(19596),  T:6.3872,   i:0.0,  r:_km(606),                   name:'Charon',  tidal:true },
 ];
 
-// Moon maps are <id>.jpg unless listed in one of the two tables below.
+// Global maps, longitude 0 in the middle, built by scripts/maps/moons.py. The 1024 px
+// copy loads with the page; the 4096 px one only when you go to that moon. (<id>.jpg
+// are photos of the whole disc: wrapped around a ball they leave a hole at each pole.)
+var MOON_MAP = { io: 1, europa: 1, ganymede: 1, callisto: 1, titan: 1, triton: 1, enceladus: 1, iapetus: 1, rhea: 1, dione: 1, tethys: 1, mimas: 1, phobos: 1, deimos: 1, ariel: 0, umbriel: 0, titania: 0, oberon: 0, miranda: 0 };
+var MOON_GAIN = 0.5;                              // the maps keep the real order of brightness: Enceladus is snow, Callisto is dirt
+function moonTexFile(id) { return MOON_MAP[id] != null ? 'maps/' + id + '_1k.webp' : MOON_TEX_FILE[id] || id + '.jpg'; }
 // Maps that live under another file name. Charon points at a 4096 px copy: the
 // 12693 px original would take about 300 MB of video memory.
 var MOON_TEX_FILE = {
@@ -1839,6 +1846,7 @@ class ThreeJSRenderer {
     this._buildPlanets();
     this._buildMoons();
     this._moonView = new MoonView(this);              // src/renderer/moon.js
+    this._rockView = new RockView(this);              // src/renderer/rock.js
     this._buildDwarfPlanets();
     this._buildComets();
     this._buildNEOs();
@@ -2116,6 +2124,7 @@ class ThreeJSRenderer {
     (this.opts.dwarfPlanets || []).forEach(function (dd, i) { self._dwarfIdxById[dd.def.id] = i; });
 
     this._moonGeoShared = new THREE.SphereGeometry(1, 24, 16);
+    this._moonGeoRound = new THREE.SphereGeometry(1, 160, 80);      // the ones with a map: their edge has to look round
     this._moons = {};
     MOONS.forEach(function (data) {
       var mat = new THREE.MeshStandardMaterial({
@@ -2123,7 +2132,7 @@ class ThreeJSRenderer {
         roughness: 0.95,
         metalness: 0.0,
       });
-      var mesh = new THREE.Mesh(self._moonGeoShared, mat);
+      var mesh = new THREE.Mesh(MOON_MAP[data.id] != null || data.id === 'charon' ? self._moonGeoRound : self._moonGeoShared, mat);
       // Texture pole → +Z. Euler XYZ applies the tidal spin (rotation.y)
       // about the geometry pole BEFORE this pre-tilt.
       mesh.rotation.x = Math.PI / 2;
@@ -2132,6 +2141,7 @@ class ThreeJSRenderer {
       group.visible = false;
       // The moon's own pole follows its orbital plane (the parent's equator):
       // the tidal-lock yaw below then turns it about the right axis
+      var haze = data.id === 'titan' ? self._titanHaze() : null; if (haze) group.add(haze);
       var mq = moonPlaneQuat(data);
       if (mq) group.quaternion.copy(mq);
       self.scene.add(group);
@@ -2152,7 +2162,7 @@ class ThreeJSRenderer {
       self.scene.add(orbit);
 
       self._moons[data.id] = {
-        data: data, group: group, mesh: mesh, orbit: orbit,
+        data: data, group: group, mesh: mesh, orbit: orbit, haze: haze,
         screen: null, labelOn: false,
       };
     });
@@ -2323,6 +2333,16 @@ class ThreeJSRenderer {
     this.scene.add(this.cone);
   }
 
+  // Titan's air: thicker than ours, orange below and a thin blue veil on top
+  _titanHaze() {
+    // The disc is worked out per pixel, so the edge is a true circle however few triangles draw it
+    // (and drawn without the depth test, which cannot tell 150 km apart; only shown from near Titan)
+    var mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uSun: { value: new THREE.Vector3(1, 0, 0) } },
+      vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 vW, vO, vS; varying float vR; uniform vec3 uSun; void main() { vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vW = mvPosition.xyz; vO = modelViewMatrix[3].xyz; vR = length(modelViewMatrix[0].xyz) * 1.045; vS = mat3(viewMatrix) * uSun; gl_Position = projectionMatrix * mvPosition;\n#include <logdepthbuf_vertex>\n}',
+      fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec3 vW, vO, vS; varying float vR; void main() {\n#include <logdepthbuf_fragment>\nvec3 d = normalize(vW), o = vO / vR; float b = dot(o, d); vec3 q = o - d * b; float c = sqrt(max(0.0, 1.0 - dot(q, q))); vec3 n = normalize(d * (b - c) - o); float day = smoothstep(-0.30, 0.42, dot(n, normalize(vS))), rim = 1.0 - c, edge = smoothstep(0.0, 0.26, c), body = 0.52 + 0.42 * pow(rim, 2.0); vec3 k = mix(vec3(0.62, 0.33, 0.085), vec3(0.30, 0.30, 0.56), smoothstep(0.72, 0.96, rim)); gl_FragColor = linearToOutputTexel(vec4(k * day, body * edge * mix(0.30, 1.0, day))); }' });
+    var m = new THREE.Mesh(new THREE.SphereGeometry(1.06, 96, 48), mat); m.renderOrder = 3; return m;
+  }
+
   _loadTextures() {
     var self = this;
     var base = this._textureBase;
@@ -2340,9 +2360,9 @@ class ThreeJSRenderer {
     Object.keys(this._moons).forEach(function (id) {
       var m = self._moons[id];
       if (MOON_NO_TEX[id]) return;
-      load(MOON_TEX_FILE[id] || id + '.jpg', function (tex) {
+      load(moonTexFile(id), function (tex) {
         m.mesh.material.map = tex;
-        m.mesh.material.color.set(0xffffff);
+        m.mesh.material.color.setScalar(MOON_MAP[id] != null ? MOON_GAIN : 1);
         m.mesh.material.needsUpdate = true;
       });
     });
@@ -2660,6 +2680,9 @@ class ThreeJSRenderer {
         var wrap = new THREE.Group();
         wrap.add(root);
         wrap.scale.setScalar(sph.radius > 1e-9 ? 1 / sph.radius : 1);
+        // Mean radius in those units: a ball only reaches 0.58 of the sphere around its box
+        var sum = 0, num = 0, vq = new THREE.Vector3(); root.updateMatrixWorld(true); root.traverse(function (c) { var a = c.isMesh && c.geometry.attributes.position; if (!a) return; for (var i = 0, st = Math.max(1, Math.floor(a.count / 4000)); i < a.count; i += st) { sum += vq.fromBufferAttribute(a, i).applyMatrix4(c.matrixWorld).length(); num++; } });
+        wrap.userData.mean = num && sph.radius > 1e-9 ? sum / num / sph.radius : 1;
         settle(wrap);
       } catch (e) {
         settle('error');
@@ -2767,7 +2790,7 @@ class ThreeJSRenderer {
 
   // Replace the GLB's exported materials with our standard rock material and
   // pop the texture in when it arrives (never blocks the mesh showing up).
-  _applyManifestMaterial(inst, texturePath, fallbackColor) {
+  _applyManifestMaterial(inst, texturePath, fallbackColor, gain) {
     var self = this;
     var mat = new THREE.MeshStandardMaterial({
       color: this._col(fallbackColor != null ? fallbackColor : 0x999999),
@@ -2777,13 +2800,14 @@ class ThreeJSRenderer {
     inst.traverse(function (child) {
       if (child.isMesh) child.material = mat;
     });
+    if (gain) mat.color.multiplyScalar(gain);
     if (texturePath) {
       this._texLoader.load(texturePath, function (tex) {
         tex.encoding = THREE.sRGBEncoding;
         tex.wrapS = THREE.RepeatWrapping;            // seam-fix u may exceed 1
         tex.anisotropy = Math.min(4, self.renderer.capabilities.getMaxAnisotropy());
         mat.map = tex;
-        mat.color.set(0xffffff);
+        mat.color.setScalar(gain || 1);
         mat.needsUpdate = true;
       }, undefined, function () { /* keep flat color */ });
     }
@@ -2799,20 +2823,29 @@ class ThreeJSRenderer {
     Object.keys(this._moons).forEach(function (id) {
       var m = self._moons[id];
       var entry = self._findModelByBody(self._manifest.moons, id);
-      if (!entry) return;
+      if (!entry || id === 'europa') return;                  // Europa's model is a light-curve estimate: the real one is a ball
       self._loadModel(entry.slug, function (inst) {
         if (!inst || m.model) return;
         self._ensureSphericalUVs(inst);
         // Same file the sphere already requested, so the browser serves it from
         // cache (the manifest textures are the multi-MB scans, not used here).
-        var texFile = MOON_TEX_FILE[id] || id + '.jpg';
-        self._applyManifestMaterial(inst, MOON_NO_TEX[id] ? null : self._textureBase + texFile,
-          MOON_FALLBACK[id] != null ? MOON_FALLBACK[id] : 0x999999);
-        m.model = inst;
+        var texFile = moonTexFile(id);
+        m.modelMat = self._applyManifestMaterial(inst, MOON_NO_TEX[id] ? null : self._textureBase + texFile,
+          MOON_FALLBACK[id] != null ? MOON_FALLBACK[id] : 0x999999, MOON_GAIN);
+        m.model = inst; inst.scale.multiplyScalar(1 / inst.userData.mean);
         m.group.add(inst);
         m.mesh.visible = false;                      // hide the sphere
       });
     });
+  }
+
+  // The 4096 px map, once per moon you visit
+  _sharpMoon(id, m) {
+    var self = this; m.sharp = true;
+    this._texLoader.load(this._textureBase + 'maps/' + id + '.webp', function (tex) {
+      tex.encoding = THREE.sRGBEncoding; tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = Math.min(8, self.renderer.capabilities.getMaxAnisotropy());
+      [m.mesh.material, m.modelMat].forEach(function (mat) { if (!mat) return; var old = mat.map; mat.map = tex; mat.color.setScalar(MOON_GAIN); mat.needsUpdate = true; if (old && old !== tex) old.dispose(); });
+    }, undefined, function () { m.sharp = false; });
   }
 
   // Partes 4/5: dwarf planets + comets — same swap, driven by def.body
@@ -2835,7 +2868,7 @@ class ThreeJSRenderer {
         if (!inst || d.model) return;
         self._ensureSphericalUVs(inst);
         self._applyManifestMaterial(inst, texPath, fallbackColor);
-        d.model = inst;
+        d.model = inst; inst.scale.multiplyScalar(1 / inst.userData.mean);
         d.group.add(inst);
         d.mesh.visible = false;
       });
@@ -2939,7 +2972,7 @@ class ThreeJSRenderer {
 
   // Inside Saturn's rings or near the Earth, the map of the solar system (orbit
   // lines, names, asteroid dots) would only cover what the camera came to see
-  _clean(frame) { return !!((frame.ring && frame.ring.close) || (frame.earth && frame.earth.near) || (frame.moonb && frame.moonb.near)); }
+  _clean(frame) { return !!((frame.ring && frame.ring.close) || (frame.earth && frame.earth.near) || (frame.moonb && frame.moonb.near) || (this._rockView.on && this._rockView.px > 30)); }
 
   _drawPlanets(state, frame, dt) {
     var showOrbits = state.showPlanets && state.showOrbits && !this._clean(frame);
@@ -3004,17 +3037,22 @@ class ThreeJSRenderer {
       // in past the frame distance grows them instead of re-shrinking
       if (state.focusTarget && state.focusTarget.type === 'moon' &&
           state.focusTarget.id === id) {
-        r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
+        if (m.data.r < TRUE_SIZE_R) r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
+        if (MOON_MAP[id] && !m.sharp) this._sharpMoon(id, m);
       }
       m.group.scale.setScalar(r);
+      if (m.haze) { m.haze.visible = dist < r * 60; m.haze.material.uniforms.uSun.value.set(-mx, -my, -mz).normalize(); }
 
-      // Tidally locked: the same face keeps pointing at the parent.
-      // Math.PI − angle turns the texture near side toward the planet.
+      // Tidally locked: longitude 0 (the middle of the map, local +X) keeps
+      // pointing at the parent, measured on the moon's own equator.
       // GLB shape models spin about +Z (their native spin axis — no sphere
       // pole bake), so the same lock angle goes on rotation.z there.
       if (m.data.tidal) {
-        m.mesh.rotation.y = Math.PI - lp.angle;
-        if (m.model) m.model.rotation.z = Math.PI - lp.angle;
+        var near = this._lockV || (this._lockV = new THREE.Vector3()), inv = this._lockQ || (this._lockQ = new THREE.Quaternion());
+        near.set(-lp.x, -lp.y, -lp.z).applyQuaternion(inv.copy(m.group.quaternion).invert());
+        var lock = Math.atan2(near.y, near.x); m.lock = lock;
+        m.mesh.rotation.y = lock;
+        if (m.model) m.model.rotation.z = lock;
       }
 
       // Screen cache for page hit tests + labels. sep = on-screen distance to
@@ -3083,7 +3121,7 @@ class ThreeJSRenderer {
       var r = Math.max(d.def.r, (d.def.minPx || 3) * wpp);
       if (state.focusTarget && state.focusTarget.type === 'dwarf' &&
           state.focusTarget.idx === i) {
-        r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
+        if (d.def.r < TRUE_SIZE_R) r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
       }
       d.group.scale.setScalar(r);
       // Slow spin — sphere about its baked pole, GLB about native +Z
@@ -3747,7 +3785,7 @@ class ThreeJSRenderer {
       var labelIdx = [frame.selIdx, frame.hovIdx];
       for (var li = 0; li < labelIdx.length; li++) {
         var idx = labelIdx[li];
-        if (idx < 0 || (li === 1 && idx === frame.selIdx) || (li === 0 && state.lineSel)) continue;
+        if (idx < 0 || (li === 1 && idx === frame.selIdx) || (li === 0 && (state.lineSel || state.evAst))) continue;
         var nf = frame.neos[idx], np = this._ws(nf.x, nf.y, nf.z);
         if (np) this._name(g, this.neos[idx].def.name, np.x + 11, np.y, '#FFC76B', 15, true);
       }
@@ -3883,6 +3921,7 @@ class ThreeJSRenderer {
     this._drawPlanets(state, frame, dt);
     this._drawMoons(state, frame);
     this._moonView.update(frame.moonb, dt);
+    this._rockView.update(piloting ? null : frame.rock, dt);
     this._drawDwarfPlanets(state, frame, dt);
     this._drawComets(state, frame, dt);
     this._drawNEOs(state, frame);
@@ -3905,6 +3944,8 @@ class ThreeJSRenderer {
     this._earthView.pace(dt);
     this._moonView.pace(dt);
     this._moonView.render(this.renderer);        // near the Moon: its own pass, in km
+    this._rockView.pace(dt);
+    this._rockView.render(this.renderer);        // an asteroid up close: its own pass, in metres
 
     // The satellite in focus: a pass of its own, in metres
 

@@ -10,10 +10,65 @@
  *   popup    only the newest entry's is shown, once per browser. Leave it out for
  *            small fixes: nobody gets interrupted and the page still lists them
  *   go       button that opens the radar there: earth, iss, sun, saturn, moon,
- *            earthrise, apollo11, apollo17, events (the panel), apophis (its pass of
- *            2029) or keys (the list of shortcuts)
+ *            earthrise, apollo11, apollo17, io, titan, events (the panel), apophis (its
+ *            pass of 2029 on the map), apophis2029 (the same, riding on it), bennu,
+ *            ryugu, itokawa, eros, nightingale, otohime, himeros (places on them) or
+ *            keys (the list of shortcuts)
  */
 const RELEASES = [
+  {
+    id: '4.4',
+    version: '4.4',
+    date: '2026-12-27',
+    title: 'Down to the stones of real asteroids',
+    summary: 'Five asteroids now have their real shape, and you can go down until the stones fill the screen. One of them is Apophis: ride it on 13 April 2029 and watch the Earth go by.',
+    image: { src: '/assets/updates/4-4-bennu.jpg', alt: 'The ground of the asteroid Bennu from 100 meters up, covered in boulders with long shadows' },
+    popup: {
+      points: [
+        ['Real ground', 'Bennu and Ryugu with the photographs of the probes that went there, Itokawa and Eros with the shape they measured.'],
+        ['Ride Apophis', 'See the Earth grow and pass by on 13 April 2029.'],
+        ['Moons with the right face', 'All 19 had the wrong picture on them. Now each one has its real map.'],
+      ],
+      cta: 'Ride Apophis past the Earth',
+      go: 'apophis2029',
+    },
+    groups: [
+      {
+        title: 'Asteroids up close',
+        go: 'bennu', goLabel: 'Go to Bennu',
+        image: { src: '/assets/updates/4-4-asteroids.jpg', alt: 'Ryugu, Itokawa and Eros: the whole asteroid above, its ground below' },
+        items: [
+          'Bennu: measured by the laser of OSIRIS-REx and covered with its photographs. Go to Nightingale, where it picked up a piece of the asteroid.',
+          'Ryugu: shape and photographs by Hayabusa2, with the spot where it fired a copper ball at the ground.',
+          'Itokawa and Eros: the shape the probes measured. There is no photo map of these two, so the color and the small stones are drawn.',
+          'Each one is turned the way it is right now. If it is night where you want to go, the clock moves to the next morning.',
+          'Click the ground for the name of the place and how high the Sun is there. There are 107 official names.',
+        ],
+      },
+      {
+        title: 'Apophis on 13 April 2029',
+        go: 'apophis2029', goLabel: 'Ride Apophis past the Earth',
+        image: { src: '/assets/updates/4-4-apophis.jpg', alt: 'The Earth, half lit, over the gray ground of Apophis during its pass of 2029' },
+        items: [
+          'Ride it: the Earth grows until it is 37 times wider than the Moon in our sky, then falls behind.',
+          'From outside, a dashed line shows where it would go without our gravity.',
+          'Share your location and the panel says where to look that night and how bright it will be.',
+          'No probe has been there yet: the shape comes from radar and the ground is an illustration.',
+        ],
+      },
+      {
+        title: 'The moons',
+        go: 'io', goLabel: 'Go to Io',
+        image: { src: '/assets/updates/4-4-moons.jpg', alt: 'Io, Europa, Ganymede, Titan, Iapetus, Triton, Enceladus and Miranda with their real maps' },
+        items: [
+          'All 19 had a picture of the whole disc wrapped around the ball, which left a hole at the pole. Now each one has its real map and a round edge.',
+          'They are drawn at their real size and keep the right side turned to their planet, as the Moon does with us.',
+          'Titan has its haze. The ground under it is the one Cassini saw in infrared.',
+          'Voyager 2 photographed only part of Triton and of the moons of Uranus. The rest is filled in smooth, and the page says so.',
+        ],
+      },
+    ],
+  },
   {
     id: '4.3',
     version: '4.3',

@@ -134,6 +134,15 @@
         <section class="chips" aria-label="Lens and names"><button type="button" data-lens="1" class="on">1×</button><button type="button" data-lens="3.2">3×</button><button type="button" data-lens="8">8×</button><button type="button" id="fh-moon-names" class="on" aria-pressed="true">Names</button></section>
         <p class="fh-note"><span class="mouse">Click the ground for its name. Double-click to go down there.</span><span class="touch">Tap the ground for its name. Double-tap to go down there.</span></p>
       </section>
+      <!-- An asteroid with a real shape (public/js/rockpage.js) -->
+      <section class="fh-part" id="fh-rock" hidden>
+        <section class="kvs" id="fh-rock-rows"></section>
+        <button type="button" class="solid wide" id="fh-rock-ride" hidden>Ride it past the Earth in 2029</button>
+        <h2>Places</h2>
+        <section class="chips" id="fh-rock-chips" aria-label="Places on the asteroid"></section>
+        <section class="chips" aria-label="Names on the ground"><button type="button" id="fh-rock-names" class="on" aria-pressed="true">Names</button></section>
+        <p class="fh-note"><span class="mouse">Double-click the ground to go down there, as close as you like.</span><span class="touch">Double-tap the ground to go down there, as close as you like.</span></p>
+      </section>
       <!-- Saturn's rings (public/js/ringdive.js) -->
       <section class="fh-part" id="fh-ring" hidden>
         <button class="solid wide" id="fh-ring-btn" type="button"><span id="fh-ring-sw">Fly into the rings</span></button>
@@ -168,6 +177,7 @@
     <section class="c-body">
       <p class="say" id="ev-bar-l"></p>
       <section class="acts"><button type="button" class="solid" id="ev-peak">Go to the peak</button><button type="button" class="ghost" id="ev-link">Copy link</button></section>
+      <button type="button" class="ghost wide" id="ev-ride" hidden>See it from outside</button>
       <button type="button" class="ghost wide" id="ev-me">What will I see from here?</button>
     </section>
   </section>

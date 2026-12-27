@@ -54,6 +54,8 @@ const ASSET_FILES = {
   '/js/earthphysics.js': path.join(__dirname, 'src', 'physics', 'earth.js'),
   '/js/moon.js': path.join(__dirname, 'src', 'renderer', 'moon.js'),
   '/js/moonphysics.js': path.join(__dirname, 'src', 'physics', 'moon.js'),
+  '/js/rock.js': path.join(__dirname, 'src', 'renderer', 'rock.js'),
+  '/js/rockphysics.js': path.join(__dirname, 'src', 'physics', 'rocks.js'),
 };
 const _assetCache = new Map();
 app.locals.asset = function asset(url) {
@@ -218,6 +220,13 @@ app.get('/js/moon.js', (req, res) => {
 });
 app.get('/js/moonphysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'moon.js'));
+});
+// The asteroids with a real shape: same split
+app.get('/js/rock.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'rock.js'));
+});
+app.get('/js/rockphysics.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'physics', 'rocks.js'));
 });
 
 app.use('/',            require('./routes/index'));

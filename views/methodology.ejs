@@ -506,7 +506,8 @@
     <a href="#earth"><span class="num">11</span>The live Earth</a>
     <a href="#moon"><span class="num">12</span>The Moon</a>
     <a href="#events"><span class="num">13</span>Live events</a>
-    <a href="#limits"><span class="num">14</span>Known limitations</a>
+    <a href="#asteroids"><span class="num">14</span>Asteroids up close</a>
+    <a href="#limits"><span class="num">15</span>Known limitations</a>
   </nav>
 
   <!-- ARTICLE -->
@@ -1170,8 +1171,60 @@ umbra       θ<sub>Earth-Sun</sub> &lt; ρ<sub>Earth</sub> − ρ<sub>Sun</sub><
       </p>
     </section>
 
+    <section class="chapter" id="asteroids">
+      <div class="num">14 · Asteroids up close</div>
+      <h2>Shapes measured by the probes that went there.</h2>
+      <p>
+        Bennu was measured by the laser altimeter of OSIRIS-REx, one height every 40 cm.
+        Ryugu, Itokawa and Eros were rebuilt from the pictures of Hayabusa2, Hayabusa and
+        NEAR Shoemaker, with a height every 70 cm, 60 cm and 37 m. Each body is six square
+        grids that wrap it like the sides of a cube. They split into smaller squares as
+        the camera gets closer, all the way down to a few meters over the ground.
+      </p>
+      <p>
+        Bennu and Ryugu also wear the photographs, at 10 and 35 cm per pixel. The light of
+        the day they were taken is divided out first, so that today's Sun can light them.
+        What is left of the shading tells how each stone leans, and a Fourier filter turns
+        that back into relief finer than the measured shape. Shadows come from two depth
+        maps drawn from the Sun: one of the whole body, one of the ground around you.
+      </p>
+      <p>
+        The pole and the length of the day come from the files each mission published, so
+        the side in the Sun is the one that is in the Sun now. As a check, the craters named by the
+        IAU fall on hollows of the shapes.
+      </p>
+      <div class="codeblock">
+        <div class="head"><span>src/physics/rocks.js · src/renderer/rock.js</span><span>rotation, relief from shading</span></div>
+        <pre>
+longitude   W = W<sub>0</sub> + Ẇ t
+shading     q(k) = T z(k),   T = 2πi k · s
+relief      z(k) = T* q(k) / (|T|² + ε²)
+tumbling    d<b>L</b>/dt = <b>L</b> × ω,   ω = I⁻¹<b>L</b></pre>
+      </div>
+      <p>
+        Apophis on 13 April 2029 follows the path integrated in chapter 03, so the Earth has
+        its real size and place in the sky of the asteroid. From Barueri and from Lisbon,
+        the height of Apophis over the horizon agrees with JPL Horizons to 0.2° and its
+        brightness to 0.1 magnitude. It does not spin like the others, it tumbles, with the
+        two periods measured by Lee et al. (2022).
+      </p>
+      <p>
+        What it is not: stones under 10 cm on Bennu, 1 m on Ryugu, 2 m on Itokawa and 50 m
+        on Eros are drawn. Itokawa and Eros have no photo map, so their color is even. No
+        probe has been to Apophis: the shape comes from radar, the ground is an
+        illustration, and how it will be turned that day is not known. The pass itself
+        will change how it tumbles, which is not modeled here.
+      </p>
+      <p>
+        The same goes for the moons of the other planets. Their maps come from Galileo,
+        Cassini, Voyager and New Horizons, with longitude 0 toward the planet. Voyager 2
+        photographed only part of Triton and of the moons of Uranus, and the rest is filled
+        in with a blur of what surrounds it.
+      </p>
+    </section>
+
     <section class="chapter limits" id="limits">
-      <div class="num">14 · Known limitations</div>
+      <div class="num">15 · Known limitations</div>
       <h2>What NEO Radar does not yet model.</h2>
       <p>
         Honesty about scope is the only way to earn trust about accuracy.

@@ -275,8 +275,8 @@ function _rdHorizon(dt) {
 
 // End of tick(): near plane and the ring record for the renderer
 function _rdFrame(dt, t) {
-  var c = _frame.cam;
-  c.near = 0; _frame.ring = null;
+  var c = _frame.cam, tg = state.focusTarget;
+  c.near = tg && (tg.type === 'dwarf' || (tg.type === 'moon' && tg.id !== 'moon')) ? 8e-8 : 0; _frame.ring = null;      // small worlds: the camera gets within 40 km of the ground
   if (_pilot.active || !_rdActive()) return;
   var p = orbitPos(PLANETS[state.focusTarget.idx], t), d = _rdDir(), D = state.cam.dist, off;
   if (_focusFollow && !_exitAnim) {         // exact: never subtracts two 10 AU numbers

@@ -31,12 +31,14 @@
 <script src="<%= asset('/js/earth.js') %>"></script>
 <script src="<%= asset('/js/satellites.js') %>"></script>
 <script src="<%= asset('/js/moon.js') %>"></script>
+<script src="<%= asset('/js/rock.js') %>"></script>
 <script src="<%= asset('/js/renderer3d.js') %>"></script>
 <script src="<%= asset('/js/magphysics.js') %>"></script>
 <script src="<%= asset('/js/ringphysics.js') %>"></script>
 <script src="<%= asset('/js/sunphysics.js') %>"></script>
 <script src="<%= asset('/js/earthphysics.js') %>"></script>
 <script src="<%= asset('/js/moonphysics.js') %>"></script>
+<script src="<%= asset('/js/rockphysics.js') %>"></script>
 <script src="<%= asset('/js/ringdive.js') %>"></script>
 <script src="<%= asset('/js/sunpage.js') %>"></script>
 <!-- satellite.js (MIT): the SGP4 propagator only, bundled by scripts/buildSGP4.sh -->
@@ -44,8 +46,10 @@
 <script src="<%= asset('/js/satrec.js') %>"></script>
 <script>window.SAT_WORKER = '<%= asset('/js/satworker.js') %>';</script>
 <script>window.MOON_WORKER = '<%= asset('/js/moonworker.js') %>';</script>
+<script>window.ROCK_WORKER = '<%= asset('/js/rockworker.js') %>';</script>
 <script src="<%= asset('/js/earthpage.js') %>"></script>
 <script src="<%= asset('/js/moonpage.js') %>"></script>
+<script src="<%= asset('/js/rockpage.js') %>"></script>
 <script src="<%= asset('/js/eventspage.js') %>"></script>
 <script src="<%= asset('/js/areapick.js') %>"></script>
 <script src="<%= asset('/js/hudpage.js') %>"></script>
@@ -1255,7 +1259,7 @@ function tick(now) {
   }
 
   areaTick(dt);
-  _epBasis(t); _luBasis(t);
+  _epBasis(t); _luBasis(t); _rkBasis(t);
   _rdHorizon(dt);
 
   // ── Focus mode: cinematic dolly + follow, all on the main camera ──
@@ -1314,7 +1318,7 @@ function tick(now) {
         state.cam.theta = S.theta + om.dTheta * eF;
         state.cam.phi = S.phi + (om.phi - S.phi) * eF;
       } else if (state._focusOrientTarget) {
-        const o = state._focusOrientTarget === 'earth' ? _evOrient(t, 'earth') || _earthOrient(t) : state._focusOrientTarget === 'moon' ? _evOrient(t, 'moon') || _moonOrient(t) : _cometViewOrient(tp);
+        const o = state._focusOrientTarget === 'earth' ? _evOrient(t, 'earth') || _earthOrient(t) : state._focusOrientTarget === 'moon' ? _evOrient(t, 'moon') || _moonOrient(t) : state._focusOrientTarget === 'rock' ? _rkOrient(t) : _cometViewOrient(tp);
         let dTheta = o.theta - S.theta;
         while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
         while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
@@ -1326,7 +1330,7 @@ function tick(now) {
     } else {
       // Follow: target glued to the moving object; the user orbits/dollies
       // around it freely (dolly floor = just above the surface)
-      const ro = _rdActive() ? _rdTick(dt) : _luActive() ? _luTick(dt, t) : null;     // Saturn: the target may sit on the rings
+      const ro = _rdActive() ? _rdTick(dt) : _luActive() ? _luTick(dt, t) : _rkActive() ? _rkTick(dt, t) : null;     // the target may sit on the rings, or on the ground
       state.cam.tx = tp.x + (ro ? ro[0] : 0); state.cam.ty = tp.y + (ro ? ro[1] : 0); state.cam.tz = (tp.z || 0) + (ro ? ro[2] : 0);
       // Magnetic field toggled: glide to (or back from) the distance that
       // frames it, in log space like every other dolly here
@@ -1340,7 +1344,7 @@ function tick(now) {
         }
         if (_magDolly.t >= 1) _magDolly = null;
       }
-      if (!_rd.on && !_luActive()) state.cam.dist = Math.max(_focusMinDist, state.cam.dist);
+      if (!_rd.on && !_luActive() && !_rkActive()) state.cam.dist = Math.max(_focusMinDist, state.cam.dist);
       // Auto-rotate (Eyes signature): slow orbit after 5 s without input
       if (now - _lastInteractT > 5000) state.cam.theta += 0.0006;
       updateFocusHud(tp, t);
@@ -1377,13 +1381,14 @@ function tick(now) {
   _frame.sun = _sunFrame(t);
   _earthTick(dt, t);
   _moonTick(dt, t);
+  _rkFrame(t);
   _evTick(dt, t);
 
   _renderer.render(state, _frame);
-  if (!state.hudOff) { areaLabels(_renderer.octx); _earthLabels(_renderer.octx); _moonLabels(_renderer.octx); hudLine(_renderer.octx); }
+  if (!state.hudOff) { areaLabels(_renderer.octx); _earthLabels(_renderer.octx); _moonLabels(_renderer.octx); _rkLabels(_renderer.octx); hudLine(_renderer.octx); }
   _evLabels(_renderer.octx);
   _rdHud(now);
-  _epHud(); _luHud();
+  _epHud(); _luHud(); _rkHud();
   hudTick(dt, now);
   requestAnimationFrame(tick);
 }
@@ -1418,17 +1423,18 @@ function _focusFromSearch(target){
   if (state.focusMode && !_exitAnim) _switchFocus(target);
   else enterFocus(target);
 }
-// /radar?go=earth (iss, sun, saturn): where the links of the updates page land
+// /radar?go=earth (iss, sun, saturn, bennu, apophis2029...): where the links of the updates page land
 window.radarGo = function (name) {
   if (name === 'iss') { _satFocusId(25544); return; }
   if (name === 'events') { _evOpen(true); return; }
   if (name === 'keys') { document.getElementById('keys').showModal(); return; }
   if (name === 'apophis') { state.selectedId = '99942'; renderSelected(); tmGo(NEOS.find(n => n.id === '99942').t, true); return; }
   const lu = { earthrise: 'rise', apollo11: '11', apollo17: '17' }[name]; if (lu) { moonGo(lu); return; }
+  const rk = { apophis2029: 'ride', nightingale: 'nightingale', otohime: 'otohime', himeros: 'himeros' }[name]; if (rk) { rockGo(rk); return; }
   const r = SEARCH_INDEX.find(x => x.name.toLowerCase() === name); if (r && r.onPick) r.onPick();
 };
 (function () {
-  const evm = location.search.match(/[?&]event=([\w%.-]{3,80})/), go = evm ? 'event' : (location.search.match(/[?&]go=(earth|iss|sun|saturn|moon|earthrise|apollo11|apollo17|events|apophis|keys)\b/) || [])[1], el = document.querySelector('.radar-loader'); if (!go) return;
+  const evm = location.search.match(/[?&]event=([\w%.-]{3,80})/), go = evm ? 'event' : (location.search.match(/[?&]go=(earth|iss|sun|saturn|moon|earthrise|apollo11|apollo17|events|apophis2029|apophis|bennu|ryugu|itokawa|eros|nightingale|otohime|himeros|io|titan|keys)\b/) || [])[1], el = document.querySelector('.radar-loader'); if (!go) return;
   const o = new MutationObserver(() => { if (el.classList.contains('is-done')) { o.disconnect(); setTimeout(() => { if (evm) evGo(decodeURIComponent(evm[1])); else radarGo(go); }, 500); } });
   o.observe(el, { attributes: true, attributeFilter: ['class'] });
 })();
@@ -1859,6 +1865,8 @@ function _refreshReprNotice() {
   var tg = state.focusTarget;
   if (tg && _rd.on && _frame.ring && _frame.ring.close) {
     txt = 'Shapes of the blocks are modelled: nobody has seen them up close';
+  } else if (_rkActive()) {
+    txt = _rkNotice();
   } else if (tg && (tg.type === 'neo' || tg.type === 'mpc')) {
     txt = _promoModelText || 'Its real shape is unknown: this one is an illustration';
   } else if (tg && tg.type === 'sun') {
@@ -1867,6 +1875,8 @@ function _refreshReprNotice() {
     txt = _epNotice();
   } else if (_luActive()) {
     txt = _luNotice();
+  } else if (tg && tg.type === 'moon') {
+    txt = tg.id === 'titan' ? 'The ground, seen by Cassini in infrared through the haze' : /^(triton|ariel|umbriel|titania|oberon|miranda)$/.test(tg.id) ? 'Voyager 2 photographed only part of it. The smooth part is filled in' : null;
   } else if (_promotedAst) {
     txt = _promoModelText || 'Illustration: the real shape is unknown';
   }
@@ -1886,7 +1896,8 @@ _renderer.onModelApplied = function (context, key, noticeText) {
 function _syncAsteroidMesh() {
   var want = null;
   var tg = state.focusTarget || (_pilot && _pilot.active && _pilot.target ? _pilot.target.tg : null);
-  if (tg && tg.type === 'neo') {
+  if (_rkActive()) want = null;                   // drawn by RockView, in its real size
+  else if (tg && tg.type === 'neo') {
     var n = NEOS[tg.idx];
     // The NEO's own orbit LineLoop already lives in the scene
     want = { desig: n.id, name: n.name, orbit: null, ast: null };
@@ -1954,6 +1965,7 @@ function updateFocusHud(pos, t) {
   if (tg.type === 'sun') { _sunHud(t); return; }
   if (_epActive()) { _epFocusHud(t); return; }
   if (_luActive()) { _luFocusHud(t); return; }
+  if (_rkActive()) { _rkFocusHud(t); return; }
   var pz = pos.z || 0;
   var r = Math.hypot(pos.x, pos.y, pz);
   var ep = orbitPos(PLANETS[2], t);
@@ -2002,14 +2014,14 @@ function _setFocusDollyTargets(radiusAU, kind) {
   else if (kind === 'sat')  _focusDistTarget = radiusAU * (W < H ? 6.6 : 3.9);
   // Moons: the 0.00005 AU (~7,500 km) absolute floor keeps tiny moons
   // (Phobos/Deimos) at a sane framing — their r×8 would be sub-near-plane
-  else if (kind === 'luna') _focusDistTarget = Math.max(radiusAU * 8, 0.00005);
+  else if (kind === 'luna') _focusDistTarget = radiusAU > 1.2e-6 ? radiusAU * (W < H ? 7.6 : 4.4) : Math.max(radiusAU * 8, 0.00005);      // 1.2e-6: TRUE_SIZE_R in the renderer
   else if (kind === 'gas')  _focusDistTarget = radiusAU * 5;
   else if (kind === 'sun')  _focusDistTarget = radiusAU * (W < H ? 7.6 : 4.4);
   else                      _focusDistTarget = 0.0006;   // asteroids + rocky planets
   // Dolly floor: moons and asteroids may scroll in VERY close; the big
   // bodies keep the tighter surface-hugging floor.
   if (kind === 'luna') {
-    _focusMinDist = Math.max(radiusAU * 1.2, 8e-6);
+    _focusMinDist = radiusAU > 1.2e-6 ? radiusAU * 1.2 : Math.max(radiusAU * 1.2, 8e-6);
   } else if (kind === 'sun') {
     _focusMinDist = radiusAU * SUN_FLOOR;
   } else if (kind === 'earth') {
@@ -2071,7 +2083,7 @@ function _cometViewOrient(pos) {
 function _applyFocusTarget(target) {
   var radiusAU = 0, focusKind = null, was = state.focusTarget;
   _rdOff(); _rd.last = 0;                      // hopping bodies: angles back on the ecliptic
-  _epBasisOff(); _luReset();
+  _epBasisOff(); _luReset(); _rkReset(); _rk.ride = _rk.wantRide;
   if (target.type === 'sat') {
     radiusAU = target.size / 2 / 1000 / EP_AU; focusKind = 'sat';
   } else if (target.type === 'sun') {
@@ -2108,6 +2120,7 @@ function _applyFocusTarget(target) {
     target.a = n.a; target.name = n.name; target.desig = n.desig;
     radiusAU = 1.7e-9;                         // catalog NEOs carry no H — ~500 m body
     focusKind = 'ast';
+    var rk = _rkOf(target); if (rk) radiusAU = RockPhysics.BODIES[rk].R / RK_M;
   } else {
     var ast = target.ast;
     target.a = ast.a; target.name = ast.name || ast.designation; target.desig = ast.designation;
@@ -2136,6 +2149,8 @@ function _applyFocusTarget(target) {
   if (target.type === 'planet' && PLANETS[target.idx].key === 'earth' && !(was && was.type === 'sat')) state._focusOrientTarget = 'earth';
 
   if (target.type === 'moon' && target.id === 'moon') { _focusDistTarget = radiusAU * (W < H ? 7.6 : 4.4); _focusMinDist = radiusAU * 1.02; state._focusOrientTarget = 'moon'; }
+
+  if (_rkOf(target) && !(_pilot && _pilot.active)) { _focusDistTarget = radiusAU * (_rk.ride ? 2.35 : W < H ? 6.2 : 3.7); _focusMinDist = radiusAU * 0.02; state._focusOrientTarget = 'rock'; }
 
   // Magnetic field already on (hopping between bodies): land on its framing
   _focusBaseDist = _focusDistTarget;
@@ -2250,7 +2265,7 @@ function exitFocus() {
   state.focusMode = false;
   _focusFollow = false;                        // follow off at animation start
   var deep = _rd.on || !!_epSat() || _lu.on;
-  _rdOff(); _epBasisOff(); _luReset(); _ep.fly = null;     // angles back on the ecliptic; the camera stays put
+  _rdOff(); _epBasisOff(); _luReset(); _rkReset(); _ep.fly = null;     // angles back on the ecliptic; the camera stays put
   _exitAnim = { from: Object.assign({}, state.cam), t: 0, deep: deep };
   _magDolly = null;
   document.getElementById('focus-hud').classList.remove('show');
@@ -2270,7 +2285,7 @@ function _finishExitFocus() {                  // called by tick() once the glid
 // where the wheel put it and the map takes over from there.
 function exitFocusSilent() {
   if (!state.focusTarget) return;
-  _rdOff(); _epBasisOff(); _luReset(); _ep.fly = null;
+  _rdOff(); _epBasisOff(); _luReset(); _rkReset(); _ep.fly = null;
   state.focusMode = false;
   state.focusTarget = null;
   state.focusLerp = 0;
@@ -2284,7 +2299,7 @@ function exitFocusSilent() {
   _container.classList.remove('focus-active');
 }
 
-document.getElementById('fh-exit').addEventListener('click', function () { if (!_rdBack() && !_epBack() && !_luBack()) exitFocus(); });
+document.getElementById('fh-exit').addEventListener('click', function () { if (!_rdBack() && !_epBack() && !_luBack() && !_rkBack()) exitFocus(); });
 document.getElementById('fh-mag-btn').addEventListener('click', function () { setMagField(!state.showMag); });
 document.getElementById('focus-exit-btn').addEventListener('click', function (e) { e.stopPropagation(); exitFocus(); });
 document.getElementById('focus-btn').addEventListener('click', function (e) {
@@ -2887,7 +2902,7 @@ function _handleDoubleActivate(mx, my) {
   if (nowA - _lastActivateT < 500) return;
   _lastActivateT = nowA;
   if (state.focusTarget) {
-    if (_luClick(mx, my, true)) return;
+    if (_luClick(mx, my, true) || _rkClick(mx, my, true)) return;
     // A double-click that lands on any object is a focus switch (the single
     // click already handled it) — never an exit
     if (!_epActive() && _focusHitTest(mx, my)) return;
@@ -3077,7 +3092,7 @@ cv.addEventListener('click',e=>{
     if(state.focusMode && !_exitAnim
        && Math.hypot(e.clientX-_panSX,e.clientY-_panSY)<4){
       const rc=cv.getBoundingClientRect();
-      if(_luClick(e.clientX-rc.left,e.clientY-rc.top)) return;
+      if(_luClick(e.clientX-rc.left,e.clientY-rc.top)||_rkClick(e.clientX-rc.left,e.clientY-rc.top)) return;
       const hit=_focusHitTest(e.clientX-rc.left,e.clientY-rc.top);
       if(hit && !_sameFocusTarget(hit,state.focusTarget) && !(_frame.ring && _frame.ring.close && hit.type!=='moon')) _switchFocus(hit);
       else if(!hit) _epPin(e.clientX-rc.left,e.clientY-rc.top);
@@ -3119,12 +3134,13 @@ cv.addEventListener('wheel',e=>{
       if (state.focusTarget.type === 'sun') _sunDolly(factor);
       else if (_epActive()) _epDolly(factor);
       else if (_luActive() && _focusFollow) _luDolly(factor);
+      else if (_rkActive() && _focusFollow) _rkDolly(factor);
       else state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * factor));
     } else mapZoom(factor, _mouseX, _mouseY);      // whatever is under the cursor stays there
     // Zooming far out of a focused object (4× the dolly target) leaves focus
     // silently — no return glide, the camera keeps this exact distance
     if (state.focusMode && _focusFollow && !_exitAnim && !_epSat() &&
-        !_lu.on && state.cam.dist > _focusDistTarget * (_epEarth() || _luActive() ? 14 : 4)) {
+        !_lu.on && state.cam.dist > (_rkActive() ? 0.02 : _focusDistTarget * (_epEarth() || _luActive() ? 14 : 4))) {
       exitFocusSilent();
     }
   }
@@ -3136,7 +3152,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&_area.arm){areaArm(false);return;}
   if((e.key==='z'||e.key==='Z')&&!e.ctrlKey&&!e.metaKey&&!state.focusTarget){areaArm(!_area.arm);return;}
   if(e.key==='Escape'&&!state.focusMode&&_area.list){areaClear();return;}
-  if(e.key==='Escape'&&state.focusMode){if(!_rdBack()&&!_epBack()&&!_luBack())exitFocus();return;}
+  if(e.key==='Escape'&&state.focusMode){if(!_rdBack()&&!_epBack()&&!_luBack()&&!_rkBack())exitFocus();return;}
   if((e.key==='i'||e.key==='I')&&!e.ctrlKey&&!e.metaKey&&(!state.focusMode||_epActive())){_satFocusId(25544);return;}
   if((e.key==='r'||e.key==='R')&&state.focusMode&&_rdActive()){if(!_rdBack())_rdGo('A');return;}
   if((e.key==='m'||e.key==='M')&&state.focusMode&&_magKey(state.focusTarget)){setMagField(!state.showMag);return;}
@@ -3176,7 +3192,7 @@ function _mobileTap(x, y) {
     // Focus mode: a single tap on another object swaps the focus — same rule
     // as the desktop click
     if (state.focusMode && !_exitAnim) {
-      if (_luClick(x, y)) return;
+      if (_luClick(x, y) || _rkClick(x, y)) return;
       var hitF = _focusHitTest(x, y);
       if (hitF && !_sameFocusTarget(hitF, state.focusTarget) &&
           !(_frame.ring && _frame.ring.close && hitF.type !== 'moon')) _switchFocus(hitF);
@@ -3334,6 +3350,7 @@ function _mobileTap(x, y) {
             if (state.focusTarget.type === 'sun') _sunDolly(ratio);
             else if (_epActive()) _epDolly(ratio);
             else if (_luActive() && _focusFollow) _luDolly(ratio);
+            else if (_rkActive() && _focusFollow) _rkDolly(ratio);
             else state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * ratio));
           } else mapZoom(ratio, pmx, pmy);
         }

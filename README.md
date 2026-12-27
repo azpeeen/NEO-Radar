@@ -172,6 +172,9 @@ Enable or disable Jupiter's gravitational pull in real time. The uncertainty con
 **🪐 Ceres & Pluto**  
 Dwarf planets with real orbital elements and 3D models.
 
+**🪨 The Ground of Real Asteroids**  
+Bennu, Ryugu, Itokawa and Eros with the shape their probes measured, down to the stones. And Apophis on 13 April 2029, seen from the asteroid itself.
+
 **🗿 1,585 3D Shape Models**  
 Asteroids, moons, dwarf planets, and comets — sourced from NASA VTAD and community datasets.
 
@@ -241,6 +244,7 @@ src/physics/          ← PURE module — zero DOM, zero canvas, zero fetch
   ephemeris.js        J2000 planet positions vs time (all 8 planets)
   secular.js          Laplace-Lagrange secular perturbation rates (Jupiter + Saturn)
   rings.js            Saturn's rings: optical depth profile, shear, size laws, wakes
+  rocks.js            pole and rotation of Bennu, Ryugu, Itokawa and Eros; tumbling of Apophis
   derive.js           orbital derived quantities — MOID, Tisserand, diameter, impact energy
   promote.js          on-demand RK4 N-body promotion + Monte Carlo close-approach (N=64)
 
@@ -248,6 +252,7 @@ src/physics/          ← PURE module — zero DOM, zero canvas, zero fetch
 
 src/renderer/         ← zero physics dependencies
   canvas2d.js         heliocentric Canvas2D renderer
+  rock.js             asteroids up close: measured shape, photographs, shadows
 
 src/data/
   catalog.js          47-object high-fidelity NEO catalog with full Keplerian elements
@@ -258,6 +263,8 @@ scripts/
   benchmark.js        50-year accuracy table (node scripts/benchmark.js)
   buildRingProfile.js Cassini UVIS profile (NASA PDS) → public/data/saturn-rings.bin
   buildRingBoulders.js ring block shapes and textures (procedural)
+  rocks/              shapes and photographs of the asteroids → public/assets/ast
+  maps/moons.py       maps of the 19 moons
 
 tests/
   physics.test.js     19 unit tests (node --test)
@@ -312,6 +319,15 @@ Server starts at `http://localhost:3000`.
 ## Changelog
 
 The short version for visitors is at [`/updates`](https://neoradar.space/updates). It reads `src/data/releases.js`, and so do the pop-up and the version in the header: to announce an update, add an entry at the top of that file and deploy. The pop-up opens once per browser and never again after it is dismissed (`public/js/whatsnew.js`).
+
+### v4.4 *(2026-12-27)*: down to the stones of real asteroids
+- Bennu, Ryugu, Itokawa and Eros with the shape their probes measured, from the whole body to a few meters over the ground (`src/renderer/rock.js`, `public/js/rockworker.js`, `public/js/rockpage.js`). Bennu: OSIRIS-REx laser altimeter, one height every 40 cm, and photographs at 10 cm per pixel. Ryugu: Hayabusa2, 70 cm and 35 cm. Itokawa (60 cm) and Eros (37 m): Gaskell models made from the pictures of Hayabusa and NEAR Shoemaker
+- Each body is six square grids that wrap it like the sides of a cube, cut in squares that split as you get closer. Two shadow maps from the Sun, one for the whole body and one for the ground around you. On Bennu and Ryugu the relief finer than the measured shape is read from the shading of the photographs
+- Rotation from the missions' own SPICE files (`src/physics/rocks.js`), so each one is turned the way it is now. 107 names from the IAU gazetteer. If it is night at the place you pick, the clock moves to its next morning
+- Apophis on 13 April 2029, seen from Apophis (`/radar?go=apophis2029`): our own integrated path, tumbling with the two periods of Lee et al. 2022, real size of the Earth in its sky. From outside, the path with our gravity and without it. Local altitude, direction and brightness if you share your location
+- The moons: all 19 had a picture of the whole disc wrapped around the ball, which left a hole at the pole. Now each has its map (`scripts/maps/moons.py`), a round edge, and longitude 0 toward its planet. The ones with a 3D shape (Io, Iapetus and others) were drawn at 58% of their size, and moons under 640 km in radius grew when you visited them: now both are at their real size. Titan has its haze
+- What is not data: stones under 10 cm on Bennu, under 1 m on Ryugu, under 2 m on Itokawa and under 50 m on Eros are drawn. There is no photo map of Itokawa and Eros, so their color is even. The ground of Apophis is an illustration over a radar shape, and nobody knows how it will be turned that day. Half of Triton and of the moons of Uranus was never photographed: that half is filled in smooth
+- `scripts/rocks` rebuilds the files from what the missions published. `tests/rocks.test.js` checks the days, the tumbling, the sizes, and that craters named by the IAU fall on hollows of each shape
 
 ### v4.3 *(2026-12-27)*: a new radar, with time in your hands
 - The interface of the radar was rebuilt: `views/partials/hud.ejs` (markup), `public/css/hud.css`, `public/js/hudpage.js`. The sky fills the window; the sidebar, the corner readouts and the legend are gone. The 700 lines of styles inside `radar.ejs` went with them

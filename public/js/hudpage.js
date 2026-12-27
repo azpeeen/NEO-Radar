@@ -186,7 +186,7 @@ function _hudCrumbs() {
   if (_pilot.active) { L.push(['On board the ship', null]); return L; } if (!tg || _exitAnim) return L;
   if (tg.type === 'moon') { P(MOONS_BY_ID[tg.id].parent); L.push([MOONS_BY_ID[tg.id].name, function () { if (_lu.on || _lu.orb) _luBack(); }]); if (tg.id === 'moon' && (_lu.on || _lu.orb)) L.push([_lu.orb ? 'Earthrise' : _lu.place ? _lu.place.name : 'On the ground', null]); }
   else if (tg.type === 'sat') { P('earth'); L.push([tg.name, null]); }
-  else { L.push([tg.name, function () { _rdBack(); }]); if (_container.classList.contains('ring-deep')) L.push(['In the rings', null]); } return L;
+  else { L.push([tg.name, function () { _rdBack(); if (_rkActive() && _rk.on) _rkBack(); }]); if (_rkActive() && _rk.on) L.push([_rk.place ? _rk.place.name : 'On the ground', null]); if (_container.classList.contains('ring-deep')) L.push(['In the rings', null]); } return L;
 }
 function _hudPlace() { var t = state.focusTarget; if (!t || _exitAnim) return ''; return t.type === 'sun' ? 'sun' : t.type === 'planet' ? PLANETS[t.idx].key : t.type === 'sat' ? (t.id === 25544 ? 'station' : 'earth') : t.type === 'moon' ? (t.id === 'moon' ? 'moon' : MOONS_BY_ID[t.id].parent) : ''; }
 function _hudSlow(ms) {
@@ -196,16 +196,18 @@ function _hudSlow(ms) {
   var p = _hudPlace(); if (p !== _hud.place) { _hud.place = p; document.querySelectorAll('#places button').forEach(function (b) { var on = b.dataset.place === p; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'true'); if (window.innerWidth < 768) b.parentNode.scrollTo({ left: b.offsetLeft - (window.innerWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } else b.removeAttribute('aria-current'); }); }
   _tmCross(ms); _tmEvent(); _tm.rw = document.querySelector('.tm-r').offsetWidth;
   // The Moon's title follows you down
-  if (_luActive() && !_exitAnim) { var pl = _lu.orb ? { name: 'Earthrise', sub: 'The view from orbit around the Moon, as the crew of Apollo 8 had it in 1968.' } : _lu.on && _lu.place && !_lu.fly ? _lu.place : { name: 'Moon', sub: _lu.on ? 'Double-click the ground to go somewhere else.' : HUD_ABOUT.moon }; _hudTitle(pl.name, pl.sub); }
+  if (_luActive() && !_exitAnim) { var pl = _lu.orb ? { name: 'Earthrise', sub: 'The view from orbit around the Moon, as the crew of Apollo 8 had it in 1968.' } : _lu.on && _lu.place && !_lu.fly ? _lu.place : { name: 'Moon', sub: _lu.on ? _hudTwice() + ' the ground to go somewhere else.' : HUD_ABOUT.moon }; _hudTitle(pl.name, pl.sub); }
+  if (_rkActive() && !_exitAnim) { var rp = _rk.on && _rk.place ? _rk.place : { name: _rkBody().name, sub: _rk.on ? _hudTwice() + ' the ground to go somewhere else.' : RK_WORDS[_rk.id].about }; _hudTitle(rp.name, rp.sub); }
   // How much sky fits on the screen
-  var d = state.cam.dist, tg = state.focusTarget; if (tg && !_lu.on) d = Math.max(d - (_focusRadiusAU || 0), d * 0.02); if (_frame.ring && _frame.ring.close && _container.classList.contains('ring-deep')) d = Math.abs(_frame.ring.h) / EV_AU; if (_lu.on && _lu.lensNow) d /= _lu.lensNow;
-  var v = 2 * d * Math.tan(FOV_RAD / 2) * W / H, t = _pilot.active || _exitAnim ? '' : 'Picture is ' + hudSize(v) + ' wide', e = _tmEl('view-w'); if (e.textContent !== t) e.textContent = t;
+  var d = state.cam.dist, tg = state.focusTarget; if (tg && !_lu.on && !(_rkActive() && _rk.on)) d = Math.max(d - (_focusRadiusAU || 0), d * 0.02); if (_frame.ring && _frame.ring.close && _container.classList.contains('ring-deep')) d = Math.abs(_frame.ring.h) / EV_AU; if (_lu.on && _lu.lensNow) d /= _lu.lensNow;
+  var v = 2 * d * Math.tan(FOV_RAD / 2) * W / H, t = _pilot.active || _exitAnim || _rk.ride ? '' : 'Picture is ' + hudSize(v) + ' wide', e = _tmEl('view-w'); if (e.textContent !== t) e.textContent = t;
   if (!_tmEl('menu').hidden) _tmEl('scale-val').textContent = '1 AU is ' + (pxPerAU() >= 1 ? pxPerAU().toFixed(0) : pxPerAU().toFixed(2)) + ' pixels at the center';
   var h = _tmEl('sel-name').getBoundingClientRect(); _hud.line = !state.focusTarget && !_pilot.active && _hud.sel && h.width && window.innerWidth >= 768 && !_hudCovered() ? { x: h.left, y: h.top + 23 } : null; state.lineSel = !!(_hud.sel && !state.focusTarget);
   // Where the interface has text, names of the map stay out
   var K = []; ['card', 'focus-hud', 'ev-bar', 'places', 'time', 'top', 'view-w'].forEach(function (id) { var r = _tmEl(id).getBoundingClientRect(); if (r.width) K.push([r.left, r.top + (id === 'time' ? 10 : 0), r.right, r.bottom]); }); state.keepN = K.length; if (state.lineSel && _frame.selIdx >= 0) { var q = ws(_frame.neos[_frame.selIdx].x, _frame.neos[_frame.selIdx].y, _frame.neos[_frame.selIdx].z); if (q) K.push([q.x - 6, q.y - 6, q.x + 6, q.y + 6]); } state.keepOut = K;
 }
 /** Is there interface text under this stretch of the picture? */
+function _hudTwice() { if (_hud.touch == null) _hud.touch = matchMedia('(hover: none) and (pointer: coarse)').matches; return _hud.touch ? 'Double-tap' : 'Double-click'; }
 function hudOver(x, y, w) { return (state.keepOut || []).some(function (b) { return x < b[2] && x + w > b[0] && y < b[3] && y > b[1] - 6; }); }
 function _hudCovered() { return _tmEl('mpc-dossier').classList.contains('open') || ['find', 'layers', 'menu', 'ev-panel'].some(function (id) { return !_tmEl(id).hidden; }); }
 function hudSize(au) {
@@ -232,7 +234,7 @@ function hudAbout(tg) {
   if (tg.type === 'moon') { if (tg.id === 'moon') return HUD_ABOUT.moon; var m = MOONS_BY_ID[tg.id], T = Math.abs(m.T); return 'Moon of ' + _cap(m.parent) + ', ' + _hudKm(m.r * 2 * EV_AU) + ' wide. It goes around in ' + (T < 2 ? Math.round(T * 24) + ' hours' : Math.round(T) + ' days') + (m.T < 0 ? ', backwards.' : '.'); }
   if (tg.type === 'dwarf') { var d = DWARF_PLANETS[tg.idx]; return 'Dwarf planet, ' + _hudKm(d.r * 2 * EV_AU) + ' wide. One year there lasts ' + _hudYears(Math.pow(d.a, 1.5)) + '.'; }
   if (tg.type === 'comet') { var c = COMETS[tg.idx]; return 'Comet. It comes back every ' + _hudYears(Math.pow(c.a, 1.5)) + ', as close as ' + (c.a * (1 - c.e)).toFixed(2) + ' AU to the Sun.'; }
-  if (tg.type === 'neo') { var n = NEOS[tg.idx]; return 'Asteroid, ' + (n.D ? (n.Dm ? '' : 'about ') + _hudKm(n.D) + ' wide. ' : '') + 'One orbit takes ' + _hudYears(Math.pow(n.a, 1.5)) + '.'; }
+  if (tg.type === 'neo') { var n = NEOS[tg.idx], rw = RK_WORDS[_rkOf(tg)]; if (rw) return rw.about; return 'Asteroid, ' + (n.D ? (n.Dm ? '' : 'about ') + _hudKm(n.D) + ' wide. ' : '') + 'One orbit takes ' + _hudYears(Math.pow(n.a, 1.5)) + '.'; }
   if (tg.type === 'mpc') { var a = tg.ast; return 'Asteroid' + (a.H ? ', about ' + _hudKm(_astRadiusAU(a) * 2 * EV_AU) + ' wide, judging by its brightness' : '') + '. One orbit takes ' + _hudYears(Math.pow(a.a, 1.5)) + '.'; } return tg.desig || '';
 }
 function _hudTitle(name, sub) { var h = _tmEl('fh-name'), s = _tmEl('fh-desig'); if (h.textContent !== name) { h.textContent = name; hudFit(h); } if (s.textContent !== sub) s.textContent = sub; }
