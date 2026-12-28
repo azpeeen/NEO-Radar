@@ -56,6 +56,8 @@ const ASSET_FILES = {
   '/js/moonphysics.js': path.join(__dirname, 'src', 'physics', 'moon.js'),
   '/js/rock.js': path.join(__dirname, 'src', 'renderer', 'rock.js'),
   '/js/rockphysics.js': path.join(__dirname, 'src', 'physics', 'rocks.js'),
+  '/js/helio.js': path.join(__dirname, 'src', 'renderer', 'heliosphere.js'),
+  '/js/heliophysics.js': path.join(__dirname, 'src', 'physics', 'heliosphere.js'),
 };
 const _assetCache = new Map();
 app.locals.asset = function asset(url) {
@@ -227,6 +229,12 @@ app.get('/js/rock.js', (req, res) => {
 });
 app.get('/js/rockphysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'rocks.js'));
+});
+app.get('/js/helio.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'heliosphere.js'));
+});
+app.get('/js/heliophysics.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'physics', 'heliosphere.js'));
 });
 
 app.use('/',            require('./routes/index'));

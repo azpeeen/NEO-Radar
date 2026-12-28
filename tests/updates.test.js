@@ -16,7 +16,7 @@ test('updates: ids are unique, dates go from new to old, pictures exist', () => 
     if (i) assert.ok(r.date <= RELEASES[i - 1].date, r.id);
     if (r.popup) assert.ok(r.image, r.id + ': the pop-up needs a picture');
     [r].concat(r.groups).forEach((x) => { if (x.image) assert.ok(inPublic(x.image.src), x.image.src); });
-    r.groups.forEach((g) => { if (g.go) assert.match(g.go, /^(earth|iss|sun|saturn|moon|earthrise|apollo11|apollo17|events|apophis2029|apophis|bennu|ryugu|itokawa|eros|nightingale|otohime|himeros|io|titan|keys)$/); });
+    r.groups.forEach((g) => { if (g.go) assert.match(g.go, /^(earth|iss|wind|heliosphere|voyager1|voyager2|sun|saturn|moon|earthrise|apollo11|apollo17|events|apophis2029|apophis|bennu|ryugu|itokawa|eros|nightingale|otohime|himeros|io|titan|keys)$/); });
   });
   assert.strictEqual(latest, RELEASES[0]);
   assert.ok(version);

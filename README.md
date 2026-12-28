@@ -244,6 +244,7 @@ src/physics/          ← PURE module — zero DOM, zero canvas, zero fetch
   ephemeris.js        J2000 planet positions vs time (all 8 planets)
   secular.js          Laplace-Lagrange secular perturbation rates (Jupiter + Saturn)
   rings.js            Saturn's rings: optical depth profile, shear, size laws, wakes
+  heliosphere.js      solar wind along the radius, current sheet, edges of the heliosphere
   rocks.js            pole and rotation of Bennu, Ryugu, Itokawa and Eros; tumbling of Apophis
   derive.js           orbital derived quantities — MOID, Tisserand, diameter, impact energy
   promote.js          on-demand RK4 N-body promotion + Monte Carlo close-approach (N=64)
@@ -253,6 +254,7 @@ src/physics/          ← PURE module — zero DOM, zero canvas, zero fetch
 src/renderer/         ← zero physics dependencies
   canvas2d.js         heliocentric Canvas2D renderer
   rock.js             asteroids up close: measured shape, photographs, shadows
+  heliosphere.js      solar wind, current sheet, termination shock, heliopause, probes
 
 src/data/
   catalog.js          47-object high-fidelity NEO catalog with full Keplerian elements
@@ -263,6 +265,7 @@ scripts/
   benchmark.js        50-year accuracy table (node scripts/benchmark.js)
   buildRingProfile.js Cassini UVIS profile (NASA PDS) → public/data/saturn-rings.bin
   buildRingBoulders.js ring block shapes and textures (procedural)
+  helio/              solar wind since 1963, solar field since 1976, probe paths → public/assets/helio
   rocks/              shapes and photographs of the asteroids → public/assets/ast
   maps/moons.py       maps of the 19 moons
 
@@ -319,6 +322,17 @@ Server starts at `http://localhost:3000`.
 ## Changelog
 
 The short version for visitors is at [`/updates`](https://neoradar.space/updates). It reads `src/data/releases.js`, and so do the pop-up and the version in the header: to announce an update, add an entry at the top of that file and deploy. The pop-up opens once per browser and never again after it is dismissed (`public/js/whatsnew.js`).
+
+### v4.5 *(2026-12-27)*: the real solar wind, out to where it ends
+- Solar wind for any date since 27 November 1963 (`src/physics/heliosphere.js`, `src/renderer/heliosphere.js`, `public/js/heliopage.js`, `public/js/helioworker.js`): speed and density at the Earth every 3 hours from NASA/SPDF OMNI, carried around the Sun by its rotation and along the radius with the upwind extrapolation of Riley & Lionello (2011), with mass conserved. The last weeks come from `GET /api/solarwind/recent`, which gathers OMNI, ACE and NOAA real time on its own and keeps them in `.cache/helio.json`
+- Checked against probes the model never saw: from 5 to 80 AU the average speed is within 9% of what Voyager 2 measured between 1977 and 2007. In 1993-98 the Sun was quiet and Voyager 2 was 8° to 18° south of its equator: it met faster wind than the Earth, and the model is 13% short. Day by day the correlation is 0.3 to 0.6
+- Heliospheric current sheet in 3D: potential field with the source surface at 2.5 solar radii from the harmonics of the Wilcox Solar Observatory (1976 to 2025) and from GONG maps after that, the last one updated every 6 hours. The side of the sheet the Earth is on agrees with the field measured here 81% of the time over 50 years
+- Heliosphere: termination shock as the sphere of McComas et al. (2019), heliopause as Parker's (1961) source in a uniform wind through the crossings of Voyager 1 (121.6 AU) and Voyager 2 (119.0 AU). 113 AU at the nose and 140 to 187 AU around it, against 110 to 120 and 160 to 180 measured by IBEX (Reisenfeld et al. 2021), which was not used. Interstellar wind at 25.4 km/s from ecliptic (255.7°, 5.1°)
+- Voyager 1 and 2, Pioneer 10 and 11, New Horizons: paths from JPL Horizons, 14 KB for all five
+- The Earth's magnetosphere uses the wind measured on the date of the clock, not only the live one
+- Fixed: NOAA removed `/products/solar-wind/`, so the live wind had been silently off. Now from `/json/rtsw/` (SOLAR-1, ACE, IMAP)
+- Sidebar: the eight planets and the Moon, and a dots button with the rest. Solar wind, heliosphere and probes also in the search
+- `scripts/helio/build.js` rebuilds the data files; `tests/heliosphere.test.js`, `tests/solarwind.test.js`
 
 ### v4.4 *(2026-12-27)*: down to the stones of real asteroids
 - Bennu, Ryugu, Itokawa and Eros with the shape their probes measured, from the whole body to a few meters over the ground (`src/renderer/rock.js`, `public/js/rockworker.js`, `public/js/rockpage.js`). Bennu: OSIRIS-REx laser altimeter, one height every 40 cm, and photographs at 10 cm per pixel. Ryugu: Hayabusa2, 70 cm and 35 cm. Itokawa (60 cm) and Eros (37 m): Gaskell models made from the pictures of Hayabusa and NEAR Shoemaker
@@ -428,6 +442,8 @@ What is still approximate:
 | Earth's oblateness | Earth is a point mass in the integration; matters only inside a few Earth radii. |
 | Inner-planet ephemeris in the page | astronomy-engine (truncated VSOP87) is 500-4,000 km from DE421 for Mercury..Mars. Close Earth passes use the integrated geocentric table, so they stay exact relative to the drawn Earth. |
 | Moons | 32 moons use mean elements anchored to Horizons for 2026-2027; resonant moons (Mimas, Hyperion) drift a few degrees per decade away from that. |
+| Solar wind away from the Earth | Extrapolated from what passes here. Streams that only touch other latitudes, and storms launched to the far side, are missing. |
+| Shape of the heliosphere | Fixed in time. The real edges move several AU with the solar cycle, and the tail beyond 350 AU has not been measured. |
 | Uncertainty | No covariance: the band is an MPC-U estimate, not a Monte-Carlo cloud. |
 
 ---

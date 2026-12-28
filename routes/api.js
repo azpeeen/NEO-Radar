@@ -397,19 +397,20 @@ const SWPC_MAG    = 'https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json';
 const SW_TTL = 2 * 60 * 1000, SW_MINUTES = 5, SW_CRAFT = { SOLAR1: 'SOLAR-1', ACE: 'ACE', IMAP: 'IMAP', DSCOVR: 'DSCOVR' };
 let _swCache = null;
 
-function getJSON(url) {
+function getBuf(url, max) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { timeout: 8000, headers: { 'User-Agent': 'NEO-Radar (neoradar.space)', 'Accept-Encoding': 'gzip' } }, (res) => {
       if (res.statusCode !== 200) { res.resume(); reject(new Error('HTTP ' + res.statusCode)); return; }
       const src = res.headers['content-encoding'] === 'gzip' ? res.pipe(zlib.createGunzip()) : res, parts = []; let size = 0;
-      src.on('data', c => { parts.push(c); size += c.length; if (size > 12e6) req.destroy(new Error('too large')); });
-      src.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch (e) { reject(e); } });
-      src.on('error', reject);
+      src.on('data', c => { parts.push(c); size += c.length; if (size > (max || 12e6)) req.destroy(new Error('too large')); });
+      src.on('end', () => resolve(Buffer.concat(parts)));
+      src.on('error', reject); res.on('aborted', () => reject(new Error('cut off')));
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', reject);
   });
 }
+const getJSON = (url) => getBuf(url).then(b => JSON.parse(b.toString('utf8')));
 
 const swTime = (r) => Date.parse(String(r.time_tag).replace(/Z?$/, 'Z'));
 const median = (a) => { const b = a.slice().sort((x, y) => x - y), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
@@ -451,6 +452,76 @@ router.get('/solarwind', async (req, res) => {
   } catch (e) {
     res.status(503).json({ error: 'solar wind unavailable', detail: e.message });
   }
+});
+
+// ── The wind of the last weeks, and the Sun's magnetic field ─────────────────
+// public/assets/helio holds the record since 1963 as it was when it was built
+// (scripts/helio/build.js). This keeps it going up to now, on its own:
+//   NASA/SPDF OMNI   the definitive hourly record, some weeks late (once a day)
+//   ACE (NOAA)       hourly speed of the last 30 days (its density detector is worn out)
+//   NOAA real time   speed and density of the last day
+//   NSO/GONG         a map of the solar field per rotation, the last one updated
+//                    every 6 hours
+// What was gathered is kept in .cache, so a source that fails only delays it.
+const Helio = require('../src/data/helio');
+const HelioPhysics = require('../src/physics/heliosphere');
+const HELIO_DIR = path.join(__dirname, '..', 'public', 'assets', 'helio'), HELIO_CACHE = path.join(CACHE_DIR, 'helio.json');
+const GONG = 'https://gong.nso.edu/data/magmap/QR/bqj', OMNI = 'https://spdf.gsfc.nasa.gov/pub/data/omni/low_res_omni/omni2_';
+const _he = { base: 0, cr0: 0, bins: {}, field: {}, due: {}, busy: null, ready: false };
+
+function helioStart() {
+  if (_he.ready) return; _he.ready = true;
+  _he.base = fs.statSync(path.join(HELIO_DIR, 'wind.bin')).size / 2;
+  _he.cr0 = 1642 + fs.statSync(path.join(HELIO_DIR, 'field.bin')).size / 220;
+  try { const c = JSON.parse(fs.readFileSync(HELIO_CACHE, 'utf8')); _he.bins = c.bins || {}; _he.field = c.field || {}; } catch (e) { /* first run */ }
+}
+/** Packs hourly or minute rows and files the 3-hour bins under a source's rank: the better source wins */
+function helioBins(rows, rank) {
+  const now = Math.ceil((Helio.JD(Date.now()) - Helio.J0) * 8), acc = new Float64Array(4 * Math.max(1, now - _he.base + 1));
+  rows.forEach(r => Helio.add(acc, r.jd, r.v, r.n, _he.base));
+  for (let k = 0; k < acc.length / 4; k++) {
+    const c = Helio.pack(acc, k), id = _he.base + k, old = _he.bins[id] || [255, 9, 255, 9];
+    if (c[0] < 255 && rank <= old[1]) { old[0] = c[0]; old[1] = rank; } if (c[1] < 255 && rank <= old[3]) { old[2] = c[1]; old[3] = rank; }
+    if (old[1] < 9 || old[3] < 9) _he.bins[id] = old;
+  }
+}
+/** The GONG map closest to an instant (ms), as 110 numbers */
+async function gongField(ms) {
+  const iso = new Date(ms).toISOString(), y = iso.slice(2, 10).replace(/-/g, ''), dir = `${GONG}/20${y.slice(0, 4)}/mrbqj${y}/`, want = +(iso.slice(11, 13) + iso.slice(14, 16));
+  const L = [...new Set((await getBuf(dir)).toString('latin1').match(/mrbqj\d{6}t\d{4}c\d{4}_\d{3}\.fits\.gz/g) || [])]; if (!L.length) throw new Error('no map');
+  const f = L.reduce((a, b) => (Math.abs(+b.slice(12, 16) - want) < Math.abs(+a.slice(12, 16) - want) ? b : a)), raw = await getBuf(dir + f), co = Helio.gong(raw[0] === 0x1f ? zlib.gunzipSync(raw, { maxOutputLength: 4e6 }) : raw);
+  if (!co) throw new Error('bad map'); return Helio.flat(co).map(x => Math.round(x * 10));
+}
+const HELIO_JOBS = {
+  rt: [10 * 60e3, async () => { const W = (await getJSON(SWPC_PLASMA)).filter(r => r.active && !(r.overall_quality > 0)); helioBins(W.map(r => ({ jd: Helio.JD(swTime(r)), v: r.proton_speed > 100 ? r.proton_speed : NaN, n: r.proton_density > 0 ? r.proton_density : NaN })), 1); }],
+  ace: [60 * 60e3, async () => { const A = await getJSON('https://services.swpc.noaa.gov/json/ace/swepam/ace_swepam_1h.json'); helioBins(A.filter(r => r.speed > 100).map(r => ({ jd: Helio.JD(swTime(r) + 18e5), v: r.speed, n: NaN })), 2); }],
+  omni: [24 * 3600e3, async () => {
+    for (let y = new Date((Helio.J0 + _he.base / 8 - 2440587.5) * 864e5).getUTCFullYear(); y <= new Date().getUTCFullYear(); y++) helioBins(Helio.omniRows((await getBuf(OMNI + y + '.dat')).toString('latin1')), 0);
+  }],
+  field: [6 * 3600e3, async () => {
+    const now = Date.now(), cr = Math.floor(HelioPhysics.phase(Helio.JD(now)));
+    for (let c = Math.max(_he.cr0, cr - 40); c < cr; c++) if (!_he.field[c] || _he.field[c].now) { try { _he.field[c] = { c: await gongField((HelioPhysics.phaseTime(c + 1) - 2440587.5) * 864e5) }; } catch (e) { /* the rotation before stands in */ } }
+    for (const h of [0, 2, 26]) { try { _he.field[cr] = { c: await gongField(now - h * 3600e3), now: 1, t: now }; break; } catch (e) { /* the day has just begun */ } }
+  }],
+};
+function helioRefresh() {
+  if (_he.busy) return _he.busy;
+  const due = Object.keys(HELIO_JOBS).filter(k => !(_he.due[k] > Date.now())); if (!due.length) return Promise.resolve();
+  _he.busy = Promise.all(due.map(k => { _he.due[k] = Date.now() + 5 * 60e3; return HELIO_JOBS[k][1]().then(() => { _he.due[k] = Date.now() + HELIO_JOBS[k][0]; }).catch(e => console.warn('[helio]', k, e.message)); })).then(() => {
+    fs.mkdir(CACHE_DIR, { recursive: true }, () => fs.writeFile(HELIO_CACHE, JSON.stringify({ bins: _he.bins, field: _he.field }), () => {})); _he.busy = null;
+  });
+  return _he.busy;
+}
+router.get('/solarwind/recent', async (req, res) => {
+  try {
+    helioStart(); const job = helioRefresh();
+    // The first visit waits a little for the real wind; later ones get what is here
+    if (!Object.keys(_he.bins).length || !Object.keys(_he.field).length) await Promise.race([job, new Promise(r => setTimeout(r, 9000))]);
+    const ids = Object.keys(_he.bins).map(Number).filter(k => k >= _he.base), end = ids.length ? Math.max(...ids) + 1 : _he.base, v = [], n = [];
+    for (let k = _he.base; k < end; k++) { const b = _he.bins[k]; v.push(b ? b[0] : 255); n.push(b ? b[2] : 255); }
+    const field = {}; Object.keys(_he.field).forEach(c => { if (+c >= _he.cr0) field[c] = _he.field[c].c; });
+    res.set('Cache-Control', 'public, max-age=300'); res.json({ base: _he.base, v, n, field });
+  } catch (e) { res.status(503).json({ error: 'solar wind record unavailable', detail: e.message }); }
 });
 
 // ── Observed sunspots ─────────────────────────────────────────────────────────

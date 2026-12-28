@@ -9,7 +9,11 @@
     eye: '<path d="M2.5 12S6 5.5 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/><path d="m4 20 16-16"/>', area: '<path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.500"/>', keys: '<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6 10h.01M9.500 10h.01M13 10h.01M16.500 10h.01M6 14h.01M18 14h.01M9 14h6"/>', cal: '<path d="M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4"/>',
   };
   const sw = (id, name, note, on) => `<button type="button" class="sw${on ? ' on' : ''}" id="${id}" role="switch" aria-checked="${!!on}"><span>${name}${note ? `<small>${note}</small>` : ''}</span><i aria-hidden="true"></i></button>`;
-  const places = [['sun', 'Sun'], ['earth', 'Earth'], ['moon', 'Moon'], ['mars', 'Mars'], ['jupiter', 'Jupiter'], ['saturn', 'Saturn'], ['station', 'Space Station']];
+  // The planets and the Moon stay on the side; the dots under them open the rest
+  const places = [['mercury', 'Mercury'], ['venus', 'Venus'], ['earth', 'Earth'], ['moon', 'Moon'], ['mars', 'Mars'], ['jupiter', 'Jupiter'], ['saturn', 'Saturn'], ['uranus', 'Uranus'], ['neptune', 'Neptune']];
+  const more = [['sun', 'Sun'], ['wind', 'Solar wind'], ['edge', 'Heliosphere'], ['station', 'Space Station'], ['io', 'Io'], ['europa', 'Europa'], ['titan', 'Titan'], ['enceladus', 'Enceladus'],
+    ['pluto', 'Pluto'], ['ceres', 'Ceres'], ['1p-halley', 'Halley'], ['apophis', 'Apophis'], ['bennu', 'Bennu'], ['ryugu', 'Ryugu'], ['itokawa', 'Itokawa'], ['eros', 'Eros']];
+  const place = (p) => `<button type="button" data-place="${p[0]}"><img src="${asset('/assets/places/' + p[0] + '.jpg')}" alt="" width="40" height="40"><span>${p[1]}</span></button>`;
 %>
 <main class="canvas-area" id="stage">
   <section id="sky"><canvas id="radar-canvas"></canvas></section>
@@ -53,6 +57,8 @@
     <%- sw('tg-orbits', 'Orbits of the planets', '', true) %>
     <%- sw('tg-neo', 'Orbits of all tracked asteroids', 'Off: only the selected one', false) %>
     <%- sw('tg-mpc', 'Every known near-Earth asteroid', 'About 41,000 dots', true) %>
+    <%- sw('tg-wind', 'Solar wind', 'Measured, for any date since 1963', false) %>
+    <%- sw('tg-helio', 'Edge of the heliosphere', 'And the five probes leaving it', false) %>
     <details><summary>Planets, one by one</summary>
       <section class="grid2"><% ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'].forEach(function (n) { %><label><input type="checkbox" id="ptg-<%= n.toLowerCase() %>" checked><%= n %></label><% }) %></section>
     </details>
@@ -72,8 +78,10 @@
   </section>
 
   <nav id="places" aria-label="Places">
-    <% places.forEach(function (p) { %><button type="button" data-place="<%= p[0] %>"><img src="<%= asset('/assets/places/' + p[0] + '.jpg') %>" alt="" width="40" height="40"><span><%= p[1] %></span></button><% }) %>
+    <% places.forEach(function (p) { %><%- place(p) %><% }) %>
+    <button type="button" id="places-more" aria-expanded="false" aria-controls="more"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></i><span>More</span></button>
   </nav>
+  <section id="more" class="pop" aria-label="More places" hidden><% more.forEach(function (p) { %><%- place(p) %><% }) %></section>
 
   <!-- The selected asteroid: open text on the map, tied to the dot by a line -->
   <section id="card" class="ann" aria-live="polite">
@@ -94,6 +102,31 @@
           <section class="fh-kv"><span class="k">Node, perihelion</span><span class="v" id="el-o"></span></section>
         </section>
       </details>
+    </section>
+  </section>
+
+  <!-- The solar wind and the heliosphere (public/js/heliopage.js) -->
+  <section id="helio" class="ann" aria-live="off" hidden>
+    <header><h1 id="he-name">Solar wind</h1><button type="button" class="ib c-more" id="he-more" aria-label="Show more" aria-expanded="false"><%- icon(I.down) %></button><button type="button" class="ib" id="he-close" aria-label="Close"><%- icon(I.close) %></button></header>
+    <p class="sub" id="he-sub"></p>
+    <section class="c-body" id="he-wind">
+      <section class="kvs">
+        <section class="fh-kv"><span class="k">At the Earth</span><span class="v" id="he-v"></span></section>
+        <section class="fh-kv"><span class="k">Density</span><span class="v" id="he-n"></span></section>
+        <section class="fh-kv"><span class="k">On the way</span><span class="v" id="he-days"></span></section>
+      </section>
+      <p class="note" id="he-src"></p>
+      <h2>Speed at the Earth, km/s</h2>
+      <canvas id="he-chart" aria-label="Measured speed of the solar wind at the Earth around this date"></canvas>
+      <section id="he-scale" aria-label="Colors of the picture"><span>300 km/s</span><i aria-hidden="true"></i><span>700 km/s</span></section>
+      <p class="note" id="he-pace"></p>
+      <section class="chips"><button type="button" class="on" id="he-sheet" aria-pressed="true">Where the Sun's magnetic field flips</button></section>
+      <section class="acts"><button type="button" class="solid" id="he-out">See where the wind ends</button></section>
+    </section>
+    <section class="c-body" id="he-edge" hidden>
+      <section id="he-probes"></section>
+      <p class="note">Blue: where the wind slows down. Pink: where it ends. Both pass through the points where the Voyagers crossed them. Nobody has measured the tail beyond 350 AU, so it fades there.</p>
+      <section class="acts"><button type="button" class="ghost" id="he-in">Back to the wind</button><button type="button" class="ghost" id="he-all">See all of it</button></section>
     </section>
   </section>
 

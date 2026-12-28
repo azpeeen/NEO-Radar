@@ -32,6 +32,7 @@
 <script src="<%= asset('/js/satellites.js') %>"></script>
 <script src="<%= asset('/js/moon.js') %>"></script>
 <script src="<%= asset('/js/rock.js') %>"></script>
+<script src="<%= asset('/js/helio.js') %>"></script>
 <script src="<%= asset('/js/renderer3d.js') %>"></script>
 <script src="<%= asset('/js/magphysics.js') %>"></script>
 <script src="<%= asset('/js/ringphysics.js') %>"></script>
@@ -39,6 +40,7 @@
 <script src="<%= asset('/js/earthphysics.js') %>"></script>
 <script src="<%= asset('/js/moonphysics.js') %>"></script>
 <script src="<%= asset('/js/rockphysics.js') %>"></script>
+<script src="<%= asset('/js/heliophysics.js') %>"></script>
 <script src="<%= asset('/js/ringdive.js') %>"></script>
 <script src="<%= asset('/js/sunpage.js') %>"></script>
 <!-- satellite.js (MIT): the SGP4 propagator only, bundled by scripts/buildSGP4.sh -->
@@ -50,6 +52,8 @@
 <script src="<%= asset('/js/earthpage.js') %>"></script>
 <script src="<%= asset('/js/moonpage.js') %>"></script>
 <script src="<%= asset('/js/rockpage.js') %>"></script>
+<script>window.HELIO = { worker: '<%= asset('/js/helioworker.js') %>', sun: '<%= asset('/js/sunphysics.js') %>', phys: '<%= asset('/js/heliophysics.js') %>', wind: '<%= asset('/assets/helio/wind.bin') %>', field: '<%= asset('/assets/helio/field.bin') %>', probes: '<%= asset('/assets/helio/probes.json') %>' };</script>
+<script src="<%= asset('/js/heliopage.js') %>"></script>
 <script src="<%= asset('/js/eventspage.js') %>"></script>
 <script src="<%= asset('/js/areapick.js') %>"></script>
 <script src="<%= asset('/js/hudpage.js') %>"></script>
@@ -996,9 +1000,9 @@ if (typeof ResizeObserver !== 'undefined') {
 // every call site must tolerate that.
 const _vp = _renderer.getVPMatrix();
 const FOV_RAD = 45 * Math.PI / 180;
-// Farthest dolly-out. 260 AU keeps the scattered-disc dwarfs (Eris ~96 AU,
-// Gonggong ~90, Sedna ~83) on screen; scene far plane is 500.
-const CAM_MAX_DIST = 260;
+// Farthest dolly-out: the whole heliosphere, tail included (its nose is at
+// 112 AU), with the probes that left it.
+const CAM_MAX_DIST = 1600;
 function ws(x, y, z) {
   z = z || 0;
   const e = _vp;                       // column-major (Three.js convention)
@@ -1383,9 +1387,10 @@ function tick(now) {
   _moonTick(dt, t);
   _rkFrame(t);
   _evTick(dt, t);
+  _heTick(dt, t);
 
   _renderer.render(state, _frame);
-  if (!state.hudOff) { areaLabels(_renderer.octx); _earthLabels(_renderer.octx); _moonLabels(_renderer.octx); _rkLabels(_renderer.octx); hudLine(_renderer.octx); }
+  if (!state.hudOff) { areaLabels(_renderer.octx); _earthLabels(_renderer.octx); _moonLabels(_renderer.octx); _rkLabels(_renderer.octx); _heLabels(_renderer.octx); hudLine(_renderer.octx); }
   _evLabels(_renderer.octx);
   _rdHud(now);
   _epHud(); _luHud(); _rkHud();
@@ -1429,12 +1434,13 @@ window.radarGo = function (name) {
   if (name === 'events') { _evOpen(true); return; }
   if (name === 'keys') { document.getElementById('keys').showModal(); return; }
   if (name === 'apophis') { state.selectedId = '99942'; renderSelected(); tmGo(NEOS.find(n => n.id === '99942').t, true); return; }
+  const he = { wind: 'wind', heliosphere: 'edge', voyager1: 'v1', voyager2: 'v2' }[name]; if (he) { heOpen(he); return; }
   const lu = { earthrise: 'rise', apollo11: '11', apollo17: '17' }[name]; if (lu) { moonGo(lu); return; }
   const rk = { apophis2029: 'ride', nightingale: 'nightingale', otohime: 'otohime', himeros: 'himeros' }[name]; if (rk) { rockGo(rk); return; }
   const r = SEARCH_INDEX.find(x => x.name.toLowerCase() === name); if (r && r.onPick) r.onPick();
 };
 (function () {
-  const evm = location.search.match(/[?&]event=([\w%.-]{3,80})/), go = evm ? 'event' : (location.search.match(/[?&]go=(earth|iss|sun|saturn|moon|earthrise|apollo11|apollo17|events|apophis2029|apophis|bennu|ryugu|itokawa|eros|nightingale|otohime|himeros|io|titan|keys)\b/) || [])[1], el = document.querySelector('.radar-loader'); if (!go) return;
+  const evm = location.search.match(/[?&]event=([\w%.-]{3,80})/), go = evm ? 'event' : (location.search.match(/[?&]go=(earth|iss|wind|heliosphere|voyager1|voyager2|sun|saturn|moon|earthrise|apollo11|apollo17|events|apophis2029|apophis|bennu|ryugu|itokawa|eros|nightingale|otohime|himeros|io|titan|keys)\b/) || [])[1], el = document.querySelector('.radar-loader'); if (!go) return;
   const o = new MutationObserver(() => { if (el.classList.contains('is-done')) { o.disconnect(); setTimeout(() => { if (evm) evGo(decodeURIComponent(evm[1])); else radarGo(go); }, 500); } });
   o.observe(el, { attributes: true, attributeFilter: ['class'] });
 })();
@@ -1465,6 +1471,9 @@ const SEARCH_INDEX = (function(){
   idx.push({ name:'International Space Station', sub:'ISS, where it is right now', kind:'SAT', onPick(){ _satFocusId(25544); } });
   idx.push({ name:'Tiangong Space Station', sub:'CSS, where it is right now', kind:'SAT', onPick(){ _satFocusId(48274); } });
   idx.push({ name:'Hubble Space Telescope', sub:'HST, where it is right now', kind:'SAT', onPick(){ _satFocusId(20580); } });
+  idx.push({ name:'Solar wind', sub:'Measured, for any date since 1963', kind:'SAT', onPick(){ heOpen('wind'); } });
+  idx.push({ name:'Heliosphere', sub:'Where the solar wind ends', kind:'SAT', onPick(){ heOpen('edge'); } });
+  HE_PROBES.forEach(q => idx.push({ name:q.name, sub:'Probe leaving the Solar System', kind:'SAT', onPick(){ heOpen(q.id); } }));
   idx.push({ name:'Vesta', sub:'Asteroid (shape model)', kind:'MODEL',
     onPick(){ _focusMPCByName(['vesta','4']); } });
   // Dedup by lowercased name — earlier wins, so Toutatis stays a NEO and Ceres
@@ -1590,9 +1599,11 @@ function _magPreferredDist(key, cur) {
 // Measured solar wind for Earth (live mode only): SOLAR-1/ACE/IMAP via NOAA SWPC,
 // fetched by our server (/api/solarwind) and used while it is under 30 min old
 function _magLiveFor(t) {
-  if (state.playing || !_mag.live) return null;
-  var ageMin = (Date.now() - _mag.live.time) / 60000;
-  return ageMin < 30 ? _mag.live : null;
+  if (!state.playing && _mag.live && (Date.now() - _mag.live.time) / 60000 < 30) return _mag.live;
+  // Any other date: what spacecraft measured then (NASA OMNI, since 1963), see heliopage.js
+  if (!_he.load) { if (!_he.fail) _heLoad(); return null; }
+  const w = _heAtEarth(_SIM_EPOCH_JD + t);
+  return w && w.kind === 'record' && w.n > 0 ? { n: w.n, v: w.v, record: true } : null;
 }
 function _magFetchLive() {
   var now = Date.now();
@@ -1768,7 +1779,7 @@ function _refreshMagHud() {
     var r0 = n ? n.r0 : s.r0, rbs = n ? n.rbs : s.rbs, sw = n || { Dp: s.sw.Dp, v: s.sw.v, live: s.sw.live };
     html += _magRow('Magnetopause', r0.toFixed(1) + ' radii, ' + _fmtKmShort(r0 * Rkm));
     html += _magRow('Bow shock', rbs.toFixed(1) + ' radii');
-    html += _magRow('Solar wind', (sw.Dp < 0.1 ? sw.Dp.toFixed(3) : sw.Dp.toFixed(2)) + ' nPa, ' + Math.round(sw.v) + ' km/s' + (sw.live ? ', measured now' + (_mag.live && _mag.live.craft ? ' by ' + _mag.live.craft : '') : ''));
+    html += _magRow('Solar wind', (sw.Dp < 0.1 ? sw.Dp.toFixed(3) : sw.Dp.toFixed(2)) + ' nPa, ' + Math.round(sw.v) + ' km/s' + (sw.live ? (key === 'earth' && (_magLiveFor(state.simTime) || {}).record ? ', measured then' : ', measured now' + (_mag.live && _mag.live.craft ? ' by ' + _mag.live.craft : '')) : ''));
   }
   html += _magRow('Tilt of the field', deg(s.tiltDeg) + ' from spin axis');
   if (n && n.psiNDeg != null) html += _magRow('Toward the wind', 'N pole ' + deg(Math.abs(n.psiNDeg)) + (n.psiNDeg >= 0 ? ' toward' : ' away'));
@@ -2986,8 +2997,10 @@ cv.addEventListener('mousemove',e=>{
   }
   _panLX = e.clientX; _panLY = e.clientY;
   if (state.focusTarget) return;               // no hover/tooltips while focused
+  // Out at the edge only the probes answer the pointer; in the wind, the planets
+  if (_he.view === 'edge') { state.hoverId = null; state.hoverPlanet = null; state.hoverMoon = null; state.hoverDwarf = null; state.hoverComet = null; _hoverMPC = null; document.getElementById('tooltip').classList.remove('show'); cv.style.cursor = _heHit(x, y) ? 'pointer' : 'grab'; return; }
   let best=null,bestD=22;
-  for(const n of NEOS){const p=orbitPos(n,state.simTime),s=ws(p.x,p.y,p.z);if(!s)continue;const d=Math.hypot(s.x-x,s.y-y);if(d<bestD){bestD=d;best=n;}}
+  if(!_he.view)for(const n of NEOS){const p=orbitPos(n,state.simTime),s=ws(p.x,p.y,p.z);if(!s)continue;const d=Math.hypot(s.x-x,s.y-y);if(d<bestD){bestD=d;best=n;}}
   // Check planet hover (ws() null = behind the camera — skip)
   let bestPlanet=null,bestPD=18;
   if(state.showPlanets){
@@ -3049,7 +3062,7 @@ cv.addEventListener('mousemove',e=>{
     ttAt(x, y);
     ttBody('comet', cometHit);
     cv.style.cursor='pointer';
-  } else if(state.showMPC && _mpcLoaded) {
+  } else if(state.showMPC && _mpcLoaded && !_he.view) {
     // ── MPC asteroid hover via O(1) spatial hash ──────────────────────────
     const hit = _mpcHit(x, y);
     if(hit){
@@ -3099,6 +3112,7 @@ cv.addEventListener('click',e=>{
     }
     return;
   }
+  if(_he.view==='edge'){const rh=cv.getBoundingClientRect(),hq=_heHit(e.clientX-rh.left,e.clientY-rh.top);if(hq)heOpen(hq.id);return;}
   if(state.hoverId){
     // Close dossier when clicking a tracked NEO
     closeMPCDossier();
@@ -3152,6 +3166,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&_area.arm){areaArm(false);return;}
   if((e.key==='z'||e.key==='Z')&&!e.ctrlKey&&!e.metaKey&&!state.focusTarget){areaArm(!_area.arm);return;}
   if(e.key==='Escape'&&!state.focusMode&&_area.list){areaClear();return;}
+  if(e.key==='Escape'&&_he.view){heClose();return;}
   if(e.key==='Escape'&&state.focusMode){if(!_rdBack()&&!_epBack()&&!_luBack()&&!_rkBack())exitFocus();return;}
   if((e.key==='i'||e.key==='I')&&!e.ctrlKey&&!e.metaKey&&(!state.focusMode||_epActive())){_satFocusId(25544);return;}
   if((e.key==='r'||e.key==='R')&&state.focusMode&&_rdActive()){if(!_rdBack())_rdGo('A');return;}

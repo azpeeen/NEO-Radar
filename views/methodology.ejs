@@ -507,7 +507,8 @@
     <a href="#moon"><span class="num">12</span>The Moon</a>
     <a href="#events"><span class="num">13</span>Live events</a>
     <a href="#asteroids"><span class="num">14</span>Asteroids up close</a>
-    <a href="#limits"><span class="num">15</span>Known limitations</a>
+    <a href="#heliosphere"><span class="num">15</span>Solar wind and heliosphere</a>
+    <a href="#limits"><span class="num">16</span>Known limitations</a>
   </nav>
 
   <!-- ARTICLE -->
@@ -1224,8 +1225,65 @@ tumbling    d<b>L</b>/dt = <b>L</b> × ω,   ω = I⁻¹<b>L</b></pre>
       </p>
     </section>
 
+    <section class="chapter" id="heliosphere">
+      <div class="num">15 · Solar wind and heliosphere</div>
+      <h2>Measured here, carried out to the edge.</h2>
+      <p>
+        Spacecraft near the Earth have measured the solar wind since November 1963. NASA
+        keeps the hourly record (OMNI), and NOAA adds the last minutes. That is one point
+        of a wind that fills the Solar System, but the Sun turns once every 25.4 days and
+        sweeps the same streams past every longitude. So what passed the Earth days ago
+        tells what is flowing elsewhere now.
+      </p>
+      <p>
+        Outward, each stream keeps its speed until it runs into a slower one. This is the
+        upwind extrapolation of Riley and Lionello (2011). The gas squeezed between the two
+        piles up, with its mass conserved, and that makes the bright arms of the picture. The
+        wind also loses about 15% of its speed by 80 AU, from the interstellar atoms it picks
+        up on the way (Richardson et al. 2008).
+      </p>
+      <div class="codeblock">
+        <div class="head"><span>src/physics/heliosphere.js</span><span>wind, current sheet, edges</span></div>
+        <pre>
+speed         ∂v/∂r = −(Ω/v) ∂v/∂φ
+density       ∂(n r² v)/∂r = −Ω ∂(n r²)/∂φ
+source field  B<sub>r</sub>(2.5 R<sub>☉</sub>) = Σ c<sub>l</sub> P<sub>lm</sub> (g<sub>lm</sub> cos mφ + h<sub>lm</sub> sin mφ),  l ≤ 9
+heliopause    r(θ) = R<sub>0</sub> / cos(θ/2),  R<sub>0</sub> = 111.9 AU</pre>
+      </div>
+      <p>
+        We tested it on Voyager 2, which carried its own wind detector and was not used in
+        any way. From 5 to 80 AU the average speed is within 9% of what it measured, except
+        in 1993 to 1998. The Sun was quiet then, and Voyager 2 was 8° to 18° south of its
+        equator, where the wind blows faster than here. Day by day the agreement is loose, with a correlation between 0.3 and 0.6.
+      </p>
+      <p>
+        The pink sheet is where the Sun's magnetic field changes direction. It comes from
+        maps of the field on the surface, by the Wilcox Solar Observatory since 1976 and by
+        GONG for the last rotations, extended up to 2.5 solar radii as a potential field and then
+        dragged out by the wind. Over 50 years, the side of the sheet the Earth should be on
+        agrees with the field measured here 81% of the time.
+      </p>
+      <p>
+        The termination shock is the sphere that McComas et al. (2019) fitted to four points
+        measured by the Voyagers. The heliopause is Parker's model of 1961, a source of wind
+        inside a steady stream, with its size and tilt set by the two crossings: Voyager 1
+        at 121.6 AU in 2012, Voyager 2 at 119.0 AU in 2018. The result is 113 AU at
+        the nose, 158 AU at the sides, 187 AU over the north and 140 AU over the south.
+        IBEX found 110 to 120 AU at the nose and 160 to 180 AU around it
+        (Reisenfeld et al. 2021), and it was not used in the fit.
+      </p>
+      <p>
+        What it is not: a picture of something visible. The wind has a few atoms per cubic
+        centimeter and gives off no light we could see. Storms launched to the far side of the
+        Sun are missing, and so are streams that only blow far from the plane of the planets.
+        The edges stand still here, while the real ones move several AU with the solar cycle. The
+        length and the shape of the tail are still debated. The Pioneers stopped talking long
+        ago, so whether they crossed an edge cannot be checked.
+      </p>
+    </section>
+
     <section class="chapter limits" id="limits">
-      <div class="num">15 · Known limitations</div>
+      <div class="num">16 · Known limitations</div>
       <h2>What NEO Radar does not yet model.</h2>
       <p>
         Honesty about scope is the only way to earn trust about accuracy.

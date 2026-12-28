@@ -1806,9 +1806,9 @@ class ThreeJSRenderer {
 
     this.scene = new THREE.Scene();
     // Free-orbit perspective camera — near 1e-6 AU (≈150 km, close enough
-    // for the small moons) to 500 AU; the logarithmicDepthBuffer makes that
+    // for the small moons) to 6,000 AU; the logarithmicDepthBuffer makes that
     // range artifact-free (and only works with a perspective projection).
-    this.camera = new THREE.PerspectiveCamera(FOV_DEG, this.W / Math.max(1, this.H), 1e-6, 500);
+    this.camera = new THREE.PerspectiveCamera(FOV_DEG, this.W / Math.max(1, this.H), 1e-6, 6000);
     this.camera.up.set(0, 0, 1);
     this._camPos = new THREE.Vector3();
     this._cometPos = new THREE.Vector3();   // scratch for CometTail.update
@@ -1851,6 +1851,7 @@ class ThreeJSRenderer {
     this._buildComets();
     this._buildNEOs();
     this._buildCone();
+    this._helio = new HelioView(this);                // src/renderer/heliosphere.js
 
     // MPC point cloud — created lazily via setMPC() once the catalog loads
     this._mpcPoints = null;
@@ -2972,6 +2973,8 @@ class ThreeJSRenderer {
 
   // Inside Saturn's rings or near the Earth, the map of the solar system (orbit
   // lines, names, asteroid dots) would only cover what the camera came to see
+  // The solar wind wants the planets and their orbits, but not 41,000 asteroids on top
+  _bare(frame) { return this._clean(frame) || !!(frame.helio && frame.helio.clean); }
   _clean(frame) { return !!((frame.ring && frame.ring.close) || (frame.earth && frame.earth.near) || (frame.moonb && frame.moonb.near) || (this._rockView.on && this._rockView.px > 30)); }
 
   _drawPlanets(state, frame, dt) {
@@ -3112,7 +3115,7 @@ class ThreeJSRenderer {
       var f = frame.dwarfPlanets[i];
       var visible = !!(f && f.visible);
       d.group.visible = visible;
-      d.orbit.visible = visible && !!state.showOrbits && !this._clean(frame);
+      d.orbit.visible = visible && !!state.showOrbits && !this._bare(frame);
       if (!visible) { d.screen = null; continue; }
       d.group.position.set(f.x, f.y, f.z);
       // Min-px 3: smaller than planets, bigger than the asteroid cloud
@@ -3200,10 +3203,10 @@ class ThreeJSRenderer {
       var n = this.neos[i];
       var f = frame.neos[i];
       var isSel = i === frame.selIdx;
-      n.group.visible = i !== focusNeo && !this._clean(frame);
+      n.group.visible = i !== focusNeo && !this._bare(frame);
       // Only the one pointed at, unless every orbit was asked for. The selected
       // one has its wake
-      n.orbit.visible = !this._clean(frame) && !isSel && (i === frame.hovIdx || !!state.showNeo);
+      n.orbit.visible = !this._bare(frame) && !isSel && (i === frame.hovIdx || !!state.showNeo);
       if (n.group.visible) {
         n.group.position.set(f.x, f.y, f.z);
         // Catalog NEOs carry no reliable physical radius (1e-9 AU stand-in):
@@ -3216,7 +3219,7 @@ class ThreeJSRenderer {
       }
       n.orbit.material.opacity = n.style.base;
     }
-    var sel = frame.selIdx >= 0 && !this._clean(frame) ? this.neos[frame.selIdx] : null;
+    var sel = frame.selIdx >= 0 && !this._bare(frame) ? this.neos[frame.selIdx] : null;
     this._wake.visible = !!sel;
     if (sel) this._drawWake(sel, frame.neos[frame.selIdx]);
   }
@@ -3227,7 +3230,7 @@ class ThreeJSRenderer {
     // ribbon (orange when the selection is risky) slices through the frustum
     // and washes the whole close-up in its color.
     // Same reason in pilot mode: the ship flies right through it.
-    this.cone.visible = !!(c && c.active && !state.focusTarget && !(frame.ship && frame.ship.active));
+    this.cone.visible = !!(c && c.active && !state.focusTarget && !this._bare(frame) && !(frame.ship && frame.ship.active));
     if (!this.cone.visible) return;
     var N = Math.min(this._coneN, c.count);
     var pos = this.cone.geometry.attributes.position;
@@ -3249,7 +3252,7 @@ class ThreeJSRenderer {
   _drawMPCAsteroids(state, frame) {
     if (!this._mpcPoints) return;
     // From inside Saturn's rings the asteroid belt is far too faint to see
-    var show = !!(state.showMPC && frame.mpcDirty) && !this._clean(frame);
+    var show = !!(state.showMPC && frame.mpcDirty) && !this._bare(frame);
     this._mpcPoints.visible = show;
     this._mpcU.uDist.value = frame.cam.dist;
     this._mpcU.uZoom.value = (frame.ship && frame.ship.active) || state.focusTarget ? 0
@@ -3719,12 +3722,14 @@ class ThreeJSRenderer {
     if (mq) { var mp = 1.161e-5 / Math.sqrt(Math.max(1e-16, Math.pow(this._camDist(ms.x, ms.y, ms.z), 2) - 1.348e-10)) / this._wpp1; if (mp > 24) { g.beginPath(); g.rect(0, 0, this.W, this.H); g.arc(mq.x, mq.y, mp, 0, 6.2832); g.clip('evenodd'); } }
 
     // Planet labels — _ws() returns null behind the camera: skip those
+    var sun0 = this._ws(0, 0, 0);
     if (state.showPlanets) {
       for (var i = 0; i < this.planets.length; i++) {
         var f = frame.planets[i];
         if (!f.visible || this._clean(frame)) continue;
         var p = this.planets[i];
         var sp = this._ws(f.x, f.y, f.z || 0);
+        if (sp && frame.cam.dist > 45 && sun0 && Math.hypot(sp.x - sun0.x, sp.y - sun0.y) < 46) continue;     // from far away their names would pile up on the Sun
         if (sp) this._name(g, p.def.name, sp.x + p.def.r + 7, sp.y, '#E4E8F0', 14, true);
       }
       // Moon labels — while the camera is inside a parent system and each
@@ -3739,7 +3744,7 @@ class ThreeJSRenderer {
     }
 
     // Dwarf planet + comet labels (screen positions cached by their draws)
-    if ((this._dwarfs || this._comets) && !this._clean(frame)) {
+    if ((this._dwarfs || this._comets) && !this._bare(frame)) {
       g.save();
       var dl = this._dwarfs || [];
       for (var di = 0; di < dl.length; di++) {
@@ -3754,7 +3759,7 @@ class ThreeJSRenderer {
       g.restore();
     }
 
-    if (!this._clean(frame)) this._drawConjunctions(state, frame, g);
+    if (!this._bare(frame)) this._drawConjunctions(state, frame, g);
     this._drawMagLabels(g);
     if (this._rings) this._rings.drawLabels(g, state.keepOut);
 
@@ -3781,7 +3786,7 @@ class ThreeJSRenderer {
     // ones wherever a name still fits. The page writes the selected one's name
     // itself (state.lineSel). Pilot mode has no camera-target distance: only
     // those within 2 AU of the ship.
-    if (!this._clean(frame)) {
+    if (!this._bare(frame)) {
       var labelIdx = [frame.selIdx, frame.hovIdx];
       for (var li = 0; li < labelIdx.length; li++) {
         var idx = labelIdx[li];
@@ -3791,7 +3796,7 @@ class ThreeJSRenderer {
       }
     }
     var pilotLabels = !!(frame.ship && frame.ship.active);
-    if (!frame.focusMode && frame.neos && (pilotLabels || frame.cam.dist < 15)) {
+    if (!frame.focusMode && !this._bare(frame) && frame.neos && (pilotLabels || frame.cam.dist < 15)) {
       for (var ni = 0; ni < this.neos.length; ni++) {
         if (ni === frame.selIdx || ni === frame.hovIdx || ni === frame.focusNeoIdx) continue;
         var nn = frame.neos[ni];
@@ -3929,6 +3934,7 @@ class ThreeJSRenderer {
     this._drawMPCAsteroids(state, frame);
     this._drawPromotedObject(state, frame, dt);
     this._drawMagnetosphere(state, frame, dt);
+    this._helio.update(frame.helio);
     this._drawSun(frame, dt);                    // last: it needs to know what covers it
 
     // Stars live at infinity: copy ONLY the rotation, never the translation

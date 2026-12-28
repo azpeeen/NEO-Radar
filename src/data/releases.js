@@ -12,10 +12,54 @@
  *   go       button that opens the radar there: earth, iss, sun, saturn, moon,
  *            earthrise, apollo11, apollo17, io, titan, events (the panel), apophis (its
  *            pass of 2029 on the map), apophis2029 (the same, riding on it), bennu,
- *            ryugu, itokawa, eros, nightingale, otohime, himeros (places on them) or
+ *            ryugu, itokawa, eros, wind, heliosphere, voyager1, voyager2, nightingale, otohime, himeros (places on them) or
  *            keys (the list of shortcuts)
  */
 const RELEASES = [
+  {
+    id: '4.5',
+    version: '4.5',
+    date: '2026-12-27',
+    title: 'The real solar wind, all the way to where it ends',
+    summary: 'The gas the Sun blows at us, as spacecraft measured it, minute by minute today and for any date since 1963. Zoom out and you see where it ends, with the Voyagers already on the other side.',
+    image: { src: '/assets/updates/4-5-heliosphere.jpg', alt: 'The heliosphere seen from the side: a blue sphere inside a long pink bubble, with the paths of the two Voyagers going out of it' },
+    popup: {
+      points: [
+        ['Wind measured now', 'Speed and density from the spacecraft on watch, 1.5 million km ahead of the Earth.'],
+        ['Out to the edge', 'The bubble the wind blows between the stars, with the five probes where they are today.'],
+        ['A new sidebar', 'The planets and the Moon on the side, everything else behind the three dots.'],
+      ],
+      cta: 'See where the wind ends',
+      go: 'heliosphere',
+    },
+    groups: [
+      {
+        title: 'Solar wind',
+        go: 'wind', goLabel: 'See the wind of today',
+        image: { src: '/assets/updates/4-5-wind.jpg', alt: 'Blue spirals of solar wind around the Sun, with the orbits of the planets' },
+        items: [
+          'Brighter means denser, whiter means faster. What passed the Earth is carried along the spiral to the other side of the Sun and out to the edge.',
+          'Move the clock and you get the wind measured on that date, since November 1963. Between measurements the panel says where the number comes from.',
+          'The pink sheet is where the magnetic field of the Sun changes direction, from maps of the Sun made since 1976. In quiet years it is almost flat, in active years it stands up.',
+          'The magnetic field of the Earth now feels the wind of the date you are on. Try the storm of 11 May 2024.',
+        ],
+      },
+      {
+        title: 'Heliosphere',
+        go: 'voyager1', goLabel: 'Go to Voyager 1',
+        image: { src: '/assets/updates/4-5-voyager.jpg', alt: 'Looking back at the Solar System from Voyager 1, outside the pink edge of the heliosphere' },
+        items: [
+          'The blue sphere is where the wind slows down all at once. The pink surface is where it ends and the gas between the stars begins. Both pass where the Voyagers crossed them.',
+          'Voyager 1 and 2, Pioneer 10 and 11 and New Horizons on their real paths, for any date.',
+          'The shape is a model made to match those crossings. Nobody has measured the tail beyond 350 AU, so it fades there.',
+        ],
+      },
+      {
+        title: 'Fixed',
+        items: ['The live wind around the Earth had stopped: NOAA moved its data to another address. It is back, and the panel names the spacecraft that measured it.'],
+      },
+    ],
+  },
   {
     id: '4.4',
     version: '4.4',

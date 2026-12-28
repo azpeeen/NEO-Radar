@@ -180,20 +180,24 @@ function _tmEvent() {
 /* ── Things that change slowly ───────────────────────────────────────────── */
 
 var HUD_PARENT = { station: 1 };
-function _hudGo(name) { var r = SEARCH_INDEX.find(function (x) { return x.name.toLowerCase() === name.toLowerCase(); }); if (r) r.onPick(); }
+function _hudGo(name) { if (name === '1p-halley') name = '1P/Halley'; var r = SEARCH_INDEX.find(function (x) { return x.name.toLowerCase() === name.toLowerCase(); }); if (r) r.onPick(); }
 function _hudCrumbs() {
   var tg = state.focusTarget, L = [['Solar System', function () { if (_ev.cur) evStop(true); if (state.focusMode) exitFocus(); }]], P = function (key) { var p = PLANETS.find(function (x) { return x.key === key; }) || DWARF_PLANETS.find(function (x) { return x.id === key; }); if (p) L.push([p.name, function () { _hudGo(p.name); }]); };
-  if (_pilot.active) { L.push(['On board the ship', null]); return L; } if (!tg || _exitAnim) return L;
+  if (_pilot.active) { L.push(['On board the ship', null]); return L; } if (!tg && _he.view) { if (_he.view === 'edge') { L.push(['Heliosphere', function () { heOpen('edge'); }]); var hq = HE_PROBES.find(function (x) { return x.id === _he.sel; }); if (hq) L.push([hq.name, null]); } else L.push(['Solar wind', null]); L[0][1] = function () { heClose(); }; return L; } if (!tg || _exitAnim) return L;
   if (tg.type === 'moon') { P(MOONS_BY_ID[tg.id].parent); L.push([MOONS_BY_ID[tg.id].name, function () { if (_lu.on || _lu.orb) _luBack(); }]); if (tg.id === 'moon' && (_lu.on || _lu.orb)) L.push([_lu.orb ? 'Earthrise' : _lu.place ? _lu.place.name : 'On the ground', null]); }
   else if (tg.type === 'sat') { P('earth'); L.push([tg.name, null]); }
   else { L.push([tg.name, function () { _rdBack(); if (_rkActive() && _rk.on) _rkBack(); }]); if (_rkActive() && _rk.on) L.push([_rk.place ? _rk.place.name : 'On the ground', null]); if (_container.classList.contains('ring-deep')) L.push(['In the rings', null]); } return L;
 }
-function _hudPlace() { var t = state.focusTarget; if (!t || _exitAnim) return ''; return t.type === 'sun' ? 'sun' : t.type === 'planet' ? PLANETS[t.idx].key : t.type === 'sat' ? (t.id === 25544 ? 'station' : 'earth') : t.type === 'moon' ? (t.id === 'moon' ? 'moon' : MOONS_BY_ID[t.id].parent) : ''; }
+function _hudPlace() {
+  var t = state.focusTarget; if (_he.view && !t) return _he.view; if (!t || _exitAnim) return ''; var has = function (id, or) { return document.querySelector('[data-place="' + id + '"]') ? id : or; };
+  if (t.type === 'planet') return PLANETS[t.idx].key; if (t.type === 'sat') return t.id === 25544 ? 'station' : 'earth'; if (t.type === 'moon') return has(t.id, MOONS_BY_ID[t.id].parent);
+  return t.type === 'sun' ? 'sun' : has(String(t.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'), '');
+}
 function _hudSlow(ms) {
   var L = _hudCrumbs(), key = L.map(function (c) { return c[0]; }).join('/'); if (key !== _hud.crumbs) {
     _hud.crumbs = key; var nav = _tmEl('crumbs'); nav.textContent = ''; L.forEach(function (c, i) { if (i) { var s = document.createElement('i'); s.textContent = '/'; s.setAttribute('aria-hidden', 'true'); nav.appendChild(s); } var b = document.createElement('button'); b.type = 'button'; b.textContent = c[0]; if (i === L.length - 1) b.setAttribute('aria-current', 'true'); b.addEventListener('click', function () { if (c[1]) c[1](); }); nav.appendChild(b); });
   }
-  var p = _hudPlace(); if (p !== _hud.place) { _hud.place = p; document.querySelectorAll('#places button').forEach(function (b) { var on = b.dataset.place === p; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'true'); if (window.innerWidth < 768) b.parentNode.scrollTo({ left: b.offsetLeft - (window.innerWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } else b.removeAttribute('aria-current'); }); }
+  var p = _hudPlace(); if (p !== _hud.place) { _hud.place = p; _tmEl('places-more').classList.toggle('on', !!(p && _tmEl('more').querySelector('[data-place="' + p + '"]'))); document.querySelectorAll('[data-place]').forEach(function (b) { var on = b.dataset.place === p; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'true'); if (window.innerWidth < 768 && b.parentNode.id === 'places') b.parentNode.scrollTo({ left: b.offsetLeft - (window.innerWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } else b.removeAttribute('aria-current'); }); }
   _tmCross(ms); _tmEvent(); _tm.rw = document.querySelector('.tm-r').offsetWidth;
   // The Moon's title follows you down
   if (_luActive() && !_exitAnim) { var pl = _lu.orb ? { name: 'Earthrise', sub: 'The view from orbit around the Moon, as the crew of Apollo 8 had it in 1968.' } : _lu.on && _lu.place && !_lu.fly ? _lu.place : { name: 'Moon', sub: _lu.on ? _hudTwice() + ' the ground to go somewhere else.' : HUD_ABOUT.moon }; _hudTitle(pl.name, pl.sub); }
@@ -297,7 +301,7 @@ function renderAlignments() {
 
 /* ── Panels, and nothing at all ──────────────────────────────────────────── */
 
-var HUD_POPS = { find: null, layers: 'layers-btn', menu: 'menu-btn', 'tm-speeds': 'tm-speed', 'tm-go': 'tm-clock' };
+var HUD_POPS = { find: null, more: 'places-more', layers: 'layers-btn', menu: 'menu-btn', 'tm-speeds': 'tm-speed', 'tm-go': 'tm-clock' };
 function popOpen(id, on) {
   var p = _tmEl(id), was = !p.hidden; if (on == null) on = !was; popClose(id); p.hidden = !on; if (HUD_POPS[id]) _tmEl(HUD_POPS[id]).setAttribute('aria-expanded', on); if (on && id === 'find') renderList();
   if (on && id === 'tm-go') { var ms = _epMs(state.simTime); _tmEl('tm-date').value = new Date(ms + _tmOff(ms)).toISOString().slice(0, 16); }
@@ -344,9 +348,9 @@ document.addEventListener('DOMContentLoaded', function () {
   $('area-btn').addEventListener('click', function () { popClose(); });
   on('card-close', function () { state.selectedId = null; renderSelected(); renderList(); }); on('fh-live-more', function () { var a = $('focus-hud').classList.toggle('all'); this.textContent = a ? 'Fewer numbers' : 'More numbers'; }); on('fh-open', function () { var o = $('focus-hud').classList.toggle('open'); this.setAttribute('aria-expanded', o); });
   $('focus-hud').addEventListener('click', function (e) { if (window.innerWidth < 768 && !this.classList.contains('open') && !e.target.closest('button')) $('fh-open').click(); });
-  document.querySelectorAll('#places button').forEach(function (b) { b.addEventListener('click', function () { popClose(); if (_ev.cur) evStop(true); if (b.dataset.place === 'station') _satFocusId(25544); else if (b.dataset.place === _hudPlace() && b.dataset.place === 'moon' && (_lu.on || _lu.orb)) _luBack(); else _hudGo(b.dataset.place); }); });
+  on('places-more', function () { popOpen('more'); }); document.querySelectorAll('[data-place]').forEach(function (b) { b.addEventListener('click', function () { popClose(); if (_ev.cur) evStop(true); if (b.dataset.place === 'station') _satFocusId(25544); else if (b.dataset.place === _hudPlace() && b.dataset.place === 'moon' && (_lu.on || _lu.orb)) _luBack(); else if (b.dataset.place === 'wind' || b.dataset.place === 'edge') heOpen(b.dataset.place); else _hudGo(b.dataset.place); }); });
   // Anything outside an open panel closes it
-  document.addEventListener('pointerdown', function (e) { hudPeek(); if (!e.target.closest('.pop, #search, #search-open, #layers-btn, #menu-btn, #tm-speed, #tm-clock, #ev-btn')) popClose(); }, true); document.addEventListener('pointermove', function () { hudPeek(); }, { passive: true });
+  document.addEventListener('pointerdown', function (e) { hudPeek(); if (!e.target.closest('.pop, #search, #search-open, #layers-btn, #menu-btn, #tm-speed, #tm-clock, #ev-btn, #places-more')) popClose(); }, true); document.addEventListener('pointermove', function () { hudPeek(); }, { passive: true });
   // A button pressed with the mouse gives the keyboard back to the map
   st.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && e.detail && b.id !== 'search-open') b.blur(); });
   document.addEventListener('keydown', function (e) {
