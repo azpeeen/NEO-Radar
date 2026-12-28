@@ -53,7 +53,7 @@ var HELIO_SHEET_VS = [
 var HELIO_SHEET_FS = [
   'precision highp float; uniform vec3 uCam; uniform float uA, uRm, uView; varying vec3 vN, vW; varying float vR;', HELIO_LOG_F,
   'void main() {',
-  '  vec3 v = normalize(uCam - vW), n = normalize(vN); float c = abs(dot(n, v)), rim = pow(1.0 - c, 3.0);',
+  '  vec3 v = normalize(uCam - vW), n = normalize(vN); float c = abs(dot(n, v)), rim = pow(max(1.0 - c, 0.0), 3.0);',
   '  float a = (0.022 + 0.42 * rim) * (1.0 - smoothstep(0.55 * uRm, uRm, vR)) * smoothstep(0.03, 0.25, vR) * smoothstep(0.02, 0.30, length(uCam - vW) / uView);',
   '  gl_FragColor = vec4(mix(vec3(0.86, 0.34, 0.30), vec3(1.0, 0.70, 0.62), rim) * a * uA, 1.0);',
   '  #include <logdepthbuf_fragment>', '}'].join('\n');
@@ -62,7 +62,7 @@ var HELIO_SHELL_VS = 'varying vec3 vN, vW; attribute float aT; varying float vT;
 var HELIO_SHELL_FS = [
   'precision highp float; uniform vec3 uCam, uCol; uniform float uA, uFill, uFade0, uFade1; varying vec3 vN, vW; varying float vT;', HELIO_LOG_F,
   'void main() {',
-  '  vec3 v = normalize(uCam - vW), n = normalize(vN); float c = abs(dot(n, v)), rim = pow(1.0 - c, 3.2);',
+  '  vec3 v = normalize(uCam - vW), n = normalize(vN); float c = abs(dot(n, v)), rim = pow(max(1.0 - c, 0.0), 3.2);',
   '  float a = (uFill + 0.85 * rim) * (1.0 - smoothstep(uFade0, uFade1, vT));',
   '  gl_FragColor = vec4(uCol * a * uA, 1.0);',
   '  #include <logdepthbuf_fragment>', '}'].join('\n');

@@ -122,7 +122,7 @@ var SUN_FS = [
   '  }',
   // Faculae: magnetic walls that only show their hot sides toward the limb
   '  float net = smoothstep(0.52, 0.80, fbm(q * 62.0)), pl = sp.y * smoothstep(0.38, 0.72, fbm(q * 120.0 + 4.0));',
-  '  f += (0.11 * net * 0.35 + 0.34 * pl) * pow(1.0 - mu, 1.4) * smoothstep(0.02, 0.2, mu) * (1.0 - spot);',
+  '  f += (0.11 * net * 0.35 + 0.34 * pl) * pow(max(1.0 - mu, 0.0), 1.4) * smoothstep(0.02, 0.2, mu) * (1.0 - spot);',
   // 5772 K, each channel darkening toward the limb at its own rate: the edge goes amber
   // The filter dims the disc and warms it, as the white-light filters on
   // telescopes do; 1.45 is the contrast of the film, not of the Sun
@@ -164,7 +164,7 @@ var SUN_CORONA_FS = [
   '  float glow = pow(K / 5.665, 0.56);',
   // Streamers follow the magnetic equator at minimum, any latitude at maximum
   '  float wob = 0.22 * (vn(n * 2.2 + 11.0) - 0.5) * 2.0;',
-  '  float belt = mix(0.22 + 1.75 * exp(-pow((lat - wob) / 0.36, 2.0)), 0.55 + 1.15 * vn(n * 2.6 + 5.0), uAct);',
+  '  float off = (lat - wob) / 0.36, belt = mix(0.22 + 1.75 * exp(-off * off), 0.55 + 1.15 * vn(n * 2.6 + 5.0), uAct);',
   '  float ray = fbm(n * 5.0 + vec3(0.0, 0.0, uT * 0.004)), fine = vn(n * 26.0) * 0.55 + vn(n * 61.0 + 3.0) * 0.30 + vn(n * 140.0 + 8.0) * 0.15;',
   '  float st = smoothstep(0.34, 0.66, ray), open = smoothstep(0.05, 1.3, h);',
   '  float str = belt * mix(0.55 + 0.9 * st, 0.10 + 1.75 * st * st, open) * (0.50 + 1.0 * smoothstep(0.22, 0.80, fine));',
