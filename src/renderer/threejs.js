@@ -1929,6 +1929,9 @@ class ThreeJSRenderer {
         metalness: 0.04,
         normalScale: new THREE.Vector2(2.0, 2.0),
       });
+      // 10 MB that only matter next to an asteroid: fetched for the first one you visit
+      mat.userData.fetch = function () {
+      mat.userData.fetch = null;
       function load(kind, assign) {
         self._texLoader.load(self._textureBase + 'rock/' + id + '_' + kind + '.jpg',
           function (tex) {
@@ -1945,6 +1948,7 @@ class ThreeJSRenderer {
       });
       load('normal', function (tex) { mat.normalMap = tex; });
       load('roughness', function (tex) { mat.roughnessMap = tex; });
+      };
       return mat;
     });
   }
@@ -2134,7 +2138,7 @@ class ThreeJSRenderer {
         roughness: 0.95,
         metalness: 0.0,
       });
-      var mesh = new THREE.Mesh(MOON_MAP[data.id] != null || data.id === 'charon' ? self._moonGeoRound : self._moonGeoShared, mat);
+      var mesh = new THREE.Mesh(self._moonGeoShared, mat), round = MOON_MAP[data.id] != null || data.id === 'charon' ? self._moonGeoRound : null;
       // Texture pole → +Z. Euler XYZ applies the tidal spin (rotation.y)
       // about the geometry pole BEFORE this pre-tilt.
       mesh.rotation.x = Math.PI / 2;
@@ -2164,7 +2168,7 @@ class ThreeJSRenderer {
       self.scene.add(orbit);
 
       self._moons[data.id] = {
-        data: data, group: group, mesh: mesh, orbit: orbit, haze: haze,
+        data: data, group: group, mesh: mesh, orbit: orbit, haze: haze, round: round,
         screen: null, labelOn: false,
       };
     });
@@ -2258,16 +2262,15 @@ class ThreeJSRenderer {
 
   _buildNEOs() {
     var self = this;
+    // On the map each one is 1.5 px wide: one small ball serves them all. The
+    // real shape is built when you go there (promote)
+    var geo = new THREE.IcosahedronGeometry(1, 1), stone = new THREE.MeshStandardMaterial({ color: this._col('#8a7a6a'), roughness: 0.92, metalness: 0.04 });
     this.neos = (this.opts.neos || []).map(function (def) {
       var style = ORBIT_STYLE[def.risk] || ORBIT_STYLE.safe;
 
-      // Procedural rock — deterministic per designation — with a backface-
-      // hull outline in the risk color so the marker keeps its risk reading.
-      // Texture set follows the same seed%4 pick as the shape archetype.
-      var seed = _hashString(String(def.id || def.name || 'neo'));
-      var geo = generateAsteroidGeometry(seed);
+      // Rock with a backface-hull outline in the risk color
       var group = new THREE.Group();
-      var rock = new THREE.Mesh(geo, self._rockMaterials[(seed >>> 0) % self._rockMaterials.length]);
+      var rock = new THREE.Mesh(geo, stone);
       group.add(rock);
       var outline = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
         color: self._col(RISK_COLOR[def.risk] || '#f0f4ff'),
@@ -2618,10 +2621,9 @@ class ThreeJSRenderer {
   /* ── Shared model helpers (promoted object + focus mode) ───────────────── */
 
   _getRockMaterial(seed) {
-    // Real AmbientCG rock set when its albedo already arrived (map set on
-    // load success only) — canvas-procedural PBR set otherwise
+    // Real AmbientCG rock set: flat gray until its pictures arrive
     var real = this._rockMaterials[(seed >>> 0) % this._rockMaterials.length];
-    if (real && real.map) return real;
+    if (real) { if (real.userData.fetch) real.userData.fetch(); return real; }
     var idx = (seed >>> 0) % ASTEROID_ARCHETYPES.length;
     if (!this._rockMats[idx]) {
       var tex = generateRockTexture(idx + 1, 512);   // 8 fixed texture seeds
@@ -2826,7 +2828,7 @@ class ThreeJSRenderer {
       var m = self._moons[id];
       var entry = self._findModelByBody(self._manifest.moons, id);
       if (!entry || id === 'europa') return;                  // Europa's model is a light-curve estimate: the real one is a ball
-      self._loadModel(entry.slug, function (inst) {
+      m.fetch = function () { self._loadModel(entry.slug, function (inst) {
         if (!inst || m.model) return;
         self._ensureSphericalUVs(inst);
         // Same file the sphere already requested, so the browser serves it from
@@ -2836,9 +2838,18 @@ class ThreeJSRenderer {
           MOON_FALLBACK[id] != null ? MOON_FALLBACK[id] : 0x999999, MOON_GAIN);
         m.model = inst; inst.scale.multiplyScalar(1 / inst.userData.mean);
         m.group.add(inst);
-        m.mesh.visible = false;                      // hide the sphere
-      });
+      }); };
     });
+  }
+
+  /** A shape model (2 to 3 MB, 200,000 triangles) is only fetched and drawn once the
+   *  body is more than a dot. px: its radius on the screen */
+  _shape(o, px) {
+    var near = px > 6;
+    if (near && o.fetch) { var f = o.fetch; o.fetch = null; f(); }
+    if (o.model) o.model.visible = near;
+    o.mesh.visible = !(o.model && near);
+    if (o.round) o.mesh.geometry = near ? o.round : this._moonGeoShared;
   }
 
   // The 4096 px map, once per moon you visit
@@ -2866,14 +2877,13 @@ class ThreeJSRenderer {
         texPath = null;
         fallbackColor = 0x554433;
       }
-      self._loadModel(entry.slug, function (inst) {
+      d.fetch = function () { self._loadModel(entry.slug, function (inst) {
         if (!inst || d.model) return;
         self._ensureSphericalUVs(inst);
         self._applyManifestMaterial(inst, texPath, fallbackColor);
         d.model = inst; inst.scale.multiplyScalar(1 / inst.userData.mean);
         d.group.add(inst);
-        d.mesh.visible = false;
-      });
+      }); };
     });
   }
 
@@ -2886,6 +2896,68 @@ class ThreeJSRenderer {
       var got = this._getNEOModel(neos[i]);
       console.log('  ' + neos[i].name + ': ' + (got ? got.modelPath : 'procedural'));
     }
+  }
+
+  /**
+   * Compile every effect the scenes use without stopping the page. three.js asks
+   * for the result the moment it links a program, and on Windows the Sun alone
+   * takes 2 to 4 s: the page froze. So the sources are taken from three.js with
+   * linking switched off, linked in the background, and by the time three.js
+   * asks again the browser has them ready.
+   * done() also runs when the browser cannot do it in the background; step(0 to 1) on the way.
+   */
+  prepare(done, step) {
+    var R = this.renderer, gl = R.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile');
+    if (!ext) { done(); return; }
+    var src = new Map(), parts = new Map(), names = new Map(), jobs = new Map(), check = R.debug.checkShaderErrors, mats = new Set(), S = this._sunView;
+    var fake = {
+      shaderSource: function (s, t) { src.set(s, t); }, compileShader: function () {},
+      attachShader: function (p, s) { parts.set(p, (parts.get(p) || []).concat(s)); },
+      bindAttribLocation: function (p, i, n) { names.set(p, (names.get(p) || []).concat([[i, n]])); },
+      linkProgram: function (p) {
+        var j = { s: (parts.get(p) || []).map(function (s) { return [gl.getShaderParameter(s, gl.SHADER_TYPE), src.get(s)]; }), a: names.get(p) || [] };
+        jobs.set(JSON.stringify(j), j);
+      },
+    };
+    var scenes = [[this.scene, this.camera], [this.starScene, this.starCamera]].concat([S.glare, S.p1, S.p2, S.out].map(function (x) { return [x.scene, S.cam]; }));
+    try {
+      R.debug.checkShaderErrors = false; Object.assign(gl, fake);
+      scenes.forEach(function (x) {
+        R.compile(x[0], x[1]);
+        x[0].traverse(function (o) { [].concat(o.material || []).forEach(function (m) { mats.add(m); }); });
+      });
+    } catch (e) { jobs.clear(); }
+    Object.keys(fake).forEach(function (k) { delete gl[k]; });
+    mats.forEach(function (m) { m.dispose(); });               // forget the empty programs; the materials stay
+    R.debug.checkShaderErrors = check;
+
+    var made = Array.from(jobs.values()).map(function (j) {
+      var p = gl.createProgram();
+      j.s.forEach(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); });
+      j.a.forEach(function (x) { gl.bindAttribLocation(p, x[0], x[1]); });
+      gl.linkProgram(p); return p;
+    });
+    var t0 = Date.now(), wait = function () {
+      var left = made.filter(function (p) { return !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR); });
+      if (step) step(1 - left.length / made.length + (Date.now() - t0) * 1e-6);
+      if (left.length && Date.now() - t0 < 25000 && !gl.isContextLost()) { setTimeout(wait, 40); return; }
+      done(); setTimeout(function () { made.forEach(function (p) { gl.deleteProgram(p); }); }, 15000);
+    };
+    wait();
+  }
+
+  /** Send the pictures already loaded to the graphics card, one per call: each
+   *  takes a tenth of a second. Returns false when there is none left. */
+  sendOne() {
+    var R = this.renderer, sent = this._sent || (this._sent = new Set()), next = null;
+    this.scene.traverse(function (o) {
+      if (next) return;
+      [].concat(o.material || []).forEach(function (m) { ['map', 'emissiveMap', 'normalMap', 'roughnessMap'].forEach(function (k) {
+        var t = m[k]; if (!next && t && t.image && t.version > 0 && !sent.has(t)) next = t;
+      }); });
+    });
+    if (!next) return false;
+    sent.add(next); R.initTexture(next); return true;
   }
 
   /* ── Per-frame update ──────────────────────────────────────────────────── */
@@ -3044,7 +3116,7 @@ class ThreeJSRenderer {
         if (m.data.r < TRUE_SIZE_R) r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
         if (MOON_MAP[id] && !m.sharp) this._sharpMoon(id, m);
       }
-      m.group.scale.setScalar(r);
+      m.group.scale.setScalar(r); this._shape(m, r / wpp);
       if (m.haze) { m.haze.visible = dist < r * 60; m.haze.material.uniforms.uSun.value.set(-mx, -my, -mz).normalize(); }
 
       // Tidally locked: longitude 0 (the middle of the map, local +X) keeps
@@ -3127,7 +3199,7 @@ class ThreeJSRenderer {
           state.focusTarget.idx === i) {
         if (d.def.r < TRUE_SIZE_R) r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
       }
-      d.group.scale.setScalar(r);
+      d.group.scale.setScalar(r); this._shape(d, r / wpp);
       // Slow spin — sphere about its baked pole, GLB about native +Z
       var spin = state.simTime * 0.7;
       d.mesh.rotation.y = spin;
@@ -3160,7 +3232,7 @@ class ThreeJSRenderer {
           state.focusTarget.idx === i) {
         r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
       }
-      c.group.scale.setScalar(r);
+      c.group.scale.setScalar(r); this._shape(c, r / wpp);
       var spin = state.simTime * 1.3;
       c.mesh.rotation.y = spin;
       if (c.model) c.model.rotation.z = spin;
@@ -3258,7 +3330,11 @@ class ThreeJSRenderer {
     this._mpcU.uDist.value = frame.cam.dist;
     this._mpcU.uZoom.value = (frame.ship && frame.ship.active) || state.focusTarget ? 0
       : Math.max(0, Math.min(1, Math.log(3 / frame.cam.dist) / Math.log(3 / 0.08)));
-    if (show) this._mpcPoints.geometry.attributes.position.needsUpdate = true;
+    if (show && frame.mpcTo > frame.mpcFrom) {              // the stretch the page wrote since the last upload
+      var pa = this._mpcPoints.geometry.attributes.position;
+      pa.updateRange.offset = frame.mpcFrom * 3; pa.updateRange.count = (frame.mpcTo - frame.mpcFrom) * 3; pa.needsUpdate = true;
+      frame.mpcFrom = Infinity; frame.mpcTo = 0;
+    }
   }
 
   _drawPromotedObject(state, frame, dt) {
@@ -3910,7 +3986,8 @@ class ThreeJSRenderer {
    *   cone     {active, risky, count, upper:Float32Array(N·3), lower:Float32Array(N·3)}
    *   jup      {active, ax,ay,az, bx,by,bz}
    *   conjs    [{pts:[{x,y},…]}]
-   *   mpcDirty boolean — MPC positions array was refreshed this frame
+   *   mpcDirty boolean — the MPC cloud is loaded and shown
+   *   mpcFrom, mpcTo  asteroids whose positions changed since the last upload
    *   hoverMPC {sx,sy} | null
    *   promoted {active, focused, x,y,z, ex,ey, distText, radius} — focused:
    *            the mesh is the current focus target (full min-px floor)
@@ -3944,6 +4021,8 @@ class ThreeJSRenderer {
     this.starCamera.quaternion.copy(this.camera.quaternion);
     var sf = frame.helio && frame.helio.pov ? FOV_DEG : 60;      // from a probe the planets must fall on the right stars
     if (this.starCamera.fov !== sf) { this.starCamera.fov = sf; this.starCamera.updateProjectionMatrix(); }
+
+    if (this.hold) return;                       // the effects are still being prepared (see prepare)
 
     this.renderer.clear();
     this.renderer.render(this.starScene, this.starCamera);

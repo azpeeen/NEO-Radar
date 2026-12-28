@@ -1,0 +1,11 @@
+# The same line endings on every computer: the tests read the source files as text
+* text=auto eol=lf
+*.bin binary
+*.glb binary
+*.gz binary
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.mp4 binary
+*.woff2 binary

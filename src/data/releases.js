@@ -62,7 +62,12 @@ const RELEASES = [
       },
       {
         title: 'Fixed',
-        items: ['The live wind around the Earth had stopped: NOAA moved its data to another address. It is back, and the panel names the spacecraft that measured it.'],
+        items: [
+          'The live wind around the Earth had stopped: NOAA moved its data to another address. It is back, and the panel names the spacecraft that measured it.',
+          'The Earth was black on some graphics cards.',
+          'The radar opens faster: 7 MB to download instead of 82, and it no longer freezes while it gets ready.',
+          'The map runs several times smoother, with the same 41,812 asteroids.',
+        ],
       },
     ],
   },

@@ -12634,8 +12634,8 @@
       "originalName": "Ceres HAMO 256k poly",
       "model": "ceres_hamo_256k_poly.glb",
       "modelPath": "/assets/models/ceres_hamo_256k_poly.glb",
-      "texture": "ceres_grayscale.jpg",
-      "texturePath": "/assets/textures/ceres_grayscale.jpg"
+      "texture": "ceres_4k.jpg",
+      "texturePath": "/assets/textures/ceres_4k.jpg"
     },
     {
       "slug": "pluto_july_2017",

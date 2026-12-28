@@ -138,11 +138,12 @@ var _loader = (function () {
 
 // Textures + GLBs: hook the manager BEFORE the renderer is constructed, since
 // its constructor queues every texture synchronously.
+var _assetsIn = false;
 if (window.THREE) {
   THREE.DefaultLoadingManager.onProgress = function (url, loaded, total) {
     _loader.stage('assets', total ? loaded / total : 1);
   };
-  THREE.DefaultLoadingManager.onLoad = function () { _loader.stage('assets', 1); };
+  THREE.DefaultLoadingManager.onLoad = function () { _assetsIn = true; _loader.stage('assets', 1); };
 }
 </script>
 
@@ -502,47 +503,71 @@ function _initMPCBuffers() {
     if      (ast.a < 1.0) { r = 1;    g = 0.39; b = 0.39; }  // Aten
     else if (q < 1.017)   { r = 1;    g = 0.71; b = 0.20; }  // Apollo
     else                  { r = 0.31; g = 0.50; b = 0.80; }  // Amor (dimmed — 2D drew it at lower alpha)
-    _mpcColors[k*3] = r; _mpcColors[k*3+1] = g; _mpcColors[k*3+2] = b;
+    _mpcColors[k*3] = r; _mpcColors[k*3+1] = g; _mpcColors[k*3+2] = b; ast._k = k;
   }
+  _mpcOrbits(_SIM_EPOCH_JD + state.simTime);
   _renderer.setMPC(_mpcPositions, _mpcColors, N);
+}
+
+// The cloud is drawn in 48 slices. A slice is worked out again when the clock has
+// moved enough for its fastest asteroids to cross half a pixel, plus one slice per
+// frame in turn. In real time that is one 48th of the work, and nobody can tell.
+const _MPC_CUTS = 48;
+let _mpcOrb = null, _mpcOrbJD = 0, _mpcSliceJD = null, _mpcTurn = 0, _mpcParked = null;
+
+// Per asteroid: two axes of its ellipse (AU), mean anomaly now, motion per day, e.
+// The planets turn most orbits by 0.02 deg a year, so these hold for half a year. The few
+// next to Jupiter turn faster and are worked out in full every time (mean motion 0)
+function _mpcOrbits(jd) {
+  const N = _mpcAsteroids.length, D = Math.PI / 180;
+  if (!_mpcOrb) { _mpcOrb = new Float64Array(N * 9); _mpcSliceJD = new Float64Array(_MPC_CUTS).fill(NaN); }
+  _mpcOrbJD = jd;
+  for (let k = 0; k < N; k++) {
+    const s = _mpcAsteroids[k], dt = jd - s.epoch_jd, o = k * 9;
+    const W = s.w * D + (s._sec ? s._sec.dperi_dt * dt : 0), O = s.node * D + (s._sec ? s._sec.dnode_dt * dt : 0), I = s.i * D;
+    const cO = Math.cos(O), sO = Math.sin(O), cW = Math.cos(W), sW = Math.sin(W), cI = Math.cos(I), sI = Math.sin(I);
+    const a = s.a, b = a * Math.sqrt(1 - s.e * s.e), n = 0.9856076686 / Math.pow(a, 1.5) * D;
+    _mpcOrb[o]     = (cO * cW - sO * sW * cI) * a;  _mpcOrb[o + 1] = (sO * cW + cO * sW * cI) * a;  _mpcOrb[o + 2] = sW * sI * a;
+    _mpcOrb[o + 3] = (-cO * sW - sO * cW * cI) * b; _mpcOrb[o + 4] = (-sO * sW + cO * cW * cI) * b; _mpcOrb[o + 5] = cW * sI * b;
+    _mpcOrb[o + 6] = (s.M * D + n * dt) % (2 * Math.PI); _mpcOrb[o + 7] = s._sec && Math.abs(s._sec.dperi_dt) * 180 * a > 1e-3 ? 0 : n; _mpcOrb[o + 8] = s.e;
+  }
+}
+
+function _mpcSlice(c, jd) {
+  const N = _mpcAsteroids.length, a = Math.floor(N * c / _MPC_CUTS), b = Math.floor(N * (c + 1) / _MPC_CUTS), dt = jd - _mpcOrbJD, P = _mpcPositions, Q = _mpcOrb, T = 2 * Math.PI;
+  for (let k = a, o = a * 9, p = a * 3; k < b; k++, o += 9, p += 3) {
+    if (Q[o + 7] === 0) { const q = getMPCPosition(_mpcAsteroids[k], jd, _mpcTmp); P[p] = q.x; P[p + 1] = q.y; P[p + 2] = q.z; continue; }
+    const e = Q[o + 8]; let M = (Q[o + 6] + Q[o + 7] * dt) % T; if (M > Math.PI) M -= T; else if (M < -Math.PI) M += T;
+    let E = e < 0.8 ? M + e * Math.sin(M) : M + 0.85 * e * Math.sign(M), s = 0, q = 0;
+    for (let i = 0; i < 12; i++) {                      // to 1e-7: 15 km at 1 AU
+      s = Math.sin(E); q = Math.cos(E); const f = E - e * s - M, g = 1 - e * q, d = f / (g - 0.5 * f * e * s / g);
+      E -= d; if (d < 1e-4 && d > -1e-4) { const u = 1 - d * d / 2, s0 = s; s = s * u - q * d; q = q * u + s0 * d; break; }
+    }
+    q -= e; P[p] = Q[o] * q + Q[o + 3] * s; P[p + 1] = Q[o + 1] * q + Q[o + 4] * s; P[p + 2] = Q[o + 2] * q + Q[o + 5] * s;
+  }
+  _mpcSliceJD[c] = jd; _frame.mpcFrom = Math.min(_frame.mpcFrom, a); _frame.mpcTo = Math.max(_frame.mpcTo, b);
 }
 
 function updateMPCFrame() {
   if (!state.showMPC || !_mpcLoaded || !_mpcPositions) return false;
-  const currentJD = _SIM_EPOCH_JD + state.simTime;
-
-  for (var mi = 0; mi < _mpcAsteroids.length; mi++) {
-    const ast = _mpcAsteroids[mi];
-    const pos = getMPCPosition(ast, currentJD, _mpcTmp);
-    const i3  = mi * 3;
-
-    // Promoted/focused asteroid is rendered as its own mesh — park its point
-    if (_promoAstRef && ast === _promoAstRef) {
-      _mpcPositions[i3] = 1e6; _mpcPositions[i3+1] = 1e6; _mpcPositions[i3+2] = 1e6;
-    } else {
-      _mpcPositions[i3] = pos.x; _mpcPositions[i3+1] = pos.y; _mpcPositions[i3+2] = pos.z;
-    }
-
-  }
+  const jd = _SIM_EPOCH_JD + state.simTime;
+  if (Math.abs(jd - _mpcOrbJD) > 180) _mpcOrbits(jd);
+  // Half a pixel at the distance of the target, for something at 52 km/s
+  const slack = 0.5 * state.cam.dist * 0.828 / Math.max(H, 1) / 0.03;
+  _mpcTurn = (_mpcTurn + 1) % _MPC_CUTS;
+  for (let c = 0; c < _MPC_CUTS; c++) if (c === _mpcTurn || !(Math.abs(jd - _mpcSliceJD[c]) < slack)) _mpcSlice(c, jd);
+  // The promoted/focused asteroid is rendered as its own mesh: park its point,
+  // and put the previous one back
+  const put = _promoAstRef && _promoAstRef._k != null ? _promoAstRef._k : null;
+  if (_mpcParked !== null && _mpcParked !== put) _mpcSlice(Math.min(_MPC_CUTS - 1, Math.floor((_mpcParked + 0.5) * _MPC_CUTS / _mpcAsteroids.length)), jd);
+  if (put !== null) { _mpcPositions.fill(1e6, put * 3, put * 3 + 3); _frame.mpcFrom = Math.min(_frame.mpcFrom, put); _frame.mpcTo = Math.max(_frame.mpcTo, put + 1); }
+  _mpcParked = put;
   return true;
 }
 
 // Start loading MPC data (non-blocking)
 if (state.showMPC) loadMPCAsteroids(); else _loader.stage('catalog', 1);
 
-// Scene stage: wait until the catalog + assets are in, compile every shader the
-// scene needs up front, then let two real frames render (this is where the
-// point cloud gets uploaded to the GPU) before the load screen fades. Without
-// this the screen would lift and the map would still hitch for a second.
-(function waitForScene() {
-  var ready = _mpcLoaded || !state.showMPC;
-  if (!ready) { setTimeout(waitForScene, 50); return; }
-  try { _renderer.renderer.compile(_renderer.scene, _renderer.camera); } catch (e) {}
-  _loader.stage('scene', 0.5);
-  requestAnimationFrame(function () {
-    requestAnimationFrame(function () { _loader.stage('scene', 1); });
-  });
-}());
 
 // ─── Promoted object (Layer 3) ────────────────────────────────────────────────
 // Rendered by ThreeJSRenderer: procedural mesh + RK4 trajectory + MC cloud.
@@ -943,6 +968,29 @@ const _renderer  = new ThreeJSRenderer(_sky, {
 // Same #radar-canvas node as before — every mouse/touch listener stays valid
 window._R3D = _renderer;   // debug/console handle (const doesn't reach window)
 
+// Scene stage. The effects start being prepared at once, in the background, while
+// the catalog comes in. With the catalog here they are prepared again (now with
+// their pictures, most come from the first round), the pictures go to the graphics
+// card one by one, and two real frames are drawn before the load screen fades.
+// Nothing is drawn until then: three.js would stop the page to compile.
+_renderer.hold = true;
+(function () {
+  var first = false; _renderer.prepare(function () { first = true; });
+  var t0 = Date.now();
+  (function waitForScene() {
+    if (!((first && (_mpcLoaded || !state.showMPC) && _assetsIn) || Date.now() - t0 > 40000)) { setTimeout(waitForScene, 50); return; }
+    _loader.stage('scene', 0.3);
+    _renderer.prepare(function () {
+      _loader.stage('scene', 0.5);
+      (function send() {
+        if (_renderer.sendOne()) { setTimeout(send, 0); return; }
+        _renderer.hold = false; _loader.stage('scene', 0.8);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { _loader.stage('scene', 1); }); });
+      }());
+    }, function (k) { _loader.stage('scene', 0.3 + 0.2 * k); });
+  }());
+}());
+
 // ─── N-body trajectories (public/data/ephem.json, scripts/ephem/build.js) ───
 // Until the file arrives each object rides its current osculating orbit from
 // the catalog. Pluto follows astronomy-engine like the planets.
@@ -1145,7 +1193,7 @@ const _frame = {
   cone: { active:false, risky:false, count:_CONE_N, upper:_coneUpper, lower:_coneLower },
   jup:  { active:false, ax:0, ay:0, az:0, bx:0, by:0, bz:0 },
   conjs: [],
-  mpcDirty: false,
+  mpcDirty: false, mpcFrom: Infinity, mpcTo: 0,
   hoverMPC: null,
   // Pilot mode (see _pilotTick): ship position, camera attitude (cq*), hull
   // attitude relative to the camera (rq*), turn rates and throttle for the

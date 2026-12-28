@@ -27,10 +27,12 @@ var SUN_NOISE = [
   '  return fract((p.xxy + p.yxx) * p.zyx);',
   '}',
   'float h13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }',
+  // The eight corners at once: same numbers as h13 on each, a third less to compile
+  'vec4 h4(vec4 X, vec4 Y, float Z) { vec4 d = X * (Z + 31.32) + Y * (Y + 31.32) + Z * (X + 31.32); return fract((X + Y + 2.0 * d) * (Z + d)); }',
   'float vn(vec3 p) {',
   '  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
-  '  return mix(mix(mix(h13(i), h13(i + vec3(1,0,0)), f.x), mix(h13(i + vec3(0,1,0)), h13(i + vec3(1,1,0)), f.x), f.y),',
-  '             mix(mix(h13(i + vec3(0,0,1)), h13(i + vec3(1,0,1)), f.x), mix(h13(i + vec3(0,1,1)), h13(i + vec3(1,1,1)), f.x), f.y), f.z);',
+  '  vec4 X = fract((i.x + vec4(0.0, 1.0, 0.0, 1.0)) * 0.1031), Y = fract((i.y + vec4(0.0, 0.0, 1.0, 1.0)) * 0.1031); vec2 Z = fract((i.z + vec2(0.0, 1.0)) * 0.1031);',
+  '  vec4 h = mix(h4(X, Y, Z.x), h4(X, Y, Z.y), f.z); vec2 k = mix(h.xy, h.zw, f.y); return mix(k.x, k.y, f.x);',
   '}',
   'float fbm(vec3 p) { return 0.5 * vn(p) + 0.27 * vn(p * 2.03 + 7.1) + 0.15 * vn(p * 4.1 + 3.7) + 0.08 * vn(p * 8.3 + 1.9); }',
 ].join('\n');
