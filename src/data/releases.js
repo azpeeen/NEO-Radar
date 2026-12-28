@@ -26,7 +26,7 @@ const RELEASES = [
     popup: {
       points: [
         ['Wind measured now', 'Speed and density from the spacecraft on watch, 1.5 million km ahead of the Earth.'],
-        ['Out to the edge', 'The bubble the wind blows between the stars, and the five probes in 3D where they are today. Fly up to them.'],
+        ['Out to the edge', 'The bubble the wind blows between the stars, and the five probes in 3D where they are today. Fly up to them, or look at us from there.'],
         ['A new sidebar', 'The planets and the Moon on the side, everything else behind the three dots.'],
       ],
       cta: 'See where the wind ends',
@@ -52,12 +52,13 @@ const RELEASES = [
           'The blue sphere is where the wind slows down all at once. The pink surface is where it ends and the gas between the stars begins. Both pass where the Voyagers crossed them.',
           'Voyager 1 and 2, Pioneer 10 and 11 and New Horizons on their real paths, for any date. Click one and you go from hundreds of billions of kilometers to a few meters from it.',
           'They are the 3D models of NASA, at their real size, with the dish pointing at the Earth. On the map they are drawn far bigger, or nobody would see them.',
+          'The view from there: the Solar System as it looks from the probe at this moment, with the Earth a dot next to the Sun. Voyager 1 also takes you to 14 February 1990, the day of the Pale Blue Dot.',
           'The shape is a model made to match those crossings. Nobody has measured the tail beyond 350 AU, so it fades there.',
         ],
       },
       {
         title: 'A new sidebar',
-        items: ['The eight planets and the Moon stay on the side. The three dots under them open twenty more places: the Sun, the Space Station, the wind, moons, dwarf planets, asteroids and probes.'],
+        items: ['The eight planets and the Moon stay on the side. The three dots under them open 21 more places: the Sun, the Space Station, the wind, moons, dwarf planets, asteroids and probes.'],
       },
       {
         title: 'Fixed',

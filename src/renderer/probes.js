@@ -41,7 +41,7 @@ class ProbeView {
     list.forEach(function (p) {
       var M = self.models[p.model]; if (!M) { self._load(p.model); return; } if (!M.g) return;
       var it = self.items[p.id]; if (!it) { it = self.items[p.id] = { g: new THREE.Group() }; it.g.add(M.used ? M.g.clone() : M.g); M.used = true; self.scene.add(it.g); }
-      var D = Math.hypot(p.off[0], p.off[1], p.off[2]), show = p.r / Math.max(1e-6, p.px * 0.5 * H._wpp1), V = Math.min(D, show); if (!(p.px > 0.5) && D > show) return;
+      var D = Math.hypot(p.off[0], p.off[1], p.off[2]), show = p.r / Math.max(1e-6, p.px * 0.5 * H._wpp1), V = Math.min(D, show); if (D < p.r * 0.2 || (!(p.px > 0.5) && D > show)) return; it.g.scale.setScalar(p.near ? Math.max(0.01, p.scale) : 1);
       seen[p.id] = 1; any = true; p.drawn = p.r / V / H._wpp1 * 2; it.g.position.set(p.off[0] / D * V, p.off[1] / D * V, p.off[2] / D * V);
       var Z = self._z.fromArray(p.up), X = self._x.fromArray(p.ref).cross(Z).normalize(), Y = self._y.copy(Z).cross(X); self._m.makeBasis(X, Y, Z); it.g.quaternion.setFromRotationMatrix(self._m).multiply(self._q.setFromAxisAngle(ProbeView.Z, p.roll));
       near = Math.min(near, V - p.r * 2.4); far = Math.max(far, V + p.r * 3); if (p.near) star = p; else if (!star) star = p;

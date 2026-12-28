@@ -2991,8 +2991,8 @@ class ThreeJSRenderer {
       // perspective size up close (ring + halo are children — they inherit)
       var wpp = this._wpp1 * this._camDist(f.x, f.y, f.z || 0);
       var realR = REAL_RADIUS_AU[p.def.key] || 2e-5;
-      var sky = !!(frame.moonb && frame.moonb.near);          // seen from the Moon: points of light, not map markers
-      var minPx = sky ? 1.2 : MIN_PX[p.def.key] || 3;
+      var eye = !!(frame.helio && frame.helio.pov), sky = eye || !!(frame.moonb && frame.moonb.near);          // seen from the Moon or from a probe: points of light, not map markers
+      var minPx = eye ? 2.5 : sky ? 1.2 : MIN_PX[p.def.key] || 3;
       var r = Math.max(realR, minPx * wpp);
       p.group.scale.setScalar(r);
       // Rotation: the IAU prime meridian at this instant, set absolutely from
@@ -3725,13 +3725,14 @@ class ThreeJSRenderer {
     // Planet labels — _ws() returns null behind the camera: skip those
     var sun0 = this._ws(0, 0, 0);
     if (state.showPlanets) {
-      for (var i = 0; i < this.planets.length; i++) {
-        var f = frame.planets[i];
+      var eye = !!(frame.helio && frame.helio.pov); if (eye && sun0) this._name(g, 'Sun', sun0.x + 14, sun0.y - 16, '#FFE2B0', 15, true);
+      for (var ii = 0; ii < this.planets.length; ii++) {
+        var i = eye ? [2, 4, 7, 5, 6, 3, 1, 0][ii] : ii, f = frame.planets[i];      // from a probe: the Earth's name first
         if (!f.visible || this._clean(frame)) continue;
         var p = this.planets[i];
         var sp = this._ws(f.x, f.y, f.z || 0);
-        if (sp && sun0 && this._camPos.length() > 45 && Math.hypot(sp.x - sun0.x, sp.y - sun0.y) < 46) continue;     // from far away their names would pile up on the Sun
-        if (sp) this._name(g, p.def.name, sp.x + p.def.r + 7, sp.y, '#E4E8F0', 14, true);
+        if (sp && !eye && sun0 && this._camPos.length() > 45 && Math.hypot(sp.x - sun0.x, sp.y - sun0.y) < 46) continue;     // from far away their names would pile up on the Sun
+        if (sp) this._name(g, p.def.name, sp.x + (eye ? 8 : p.def.r + 7), sp.y, '#E4E8F0', 14, !eye);
       }
       // Moon labels — while the camera is inside a parent system and each
       // moon is clear of the parent's disc (labelOn from _drawMoons)
@@ -3745,7 +3746,7 @@ class ThreeJSRenderer {
     }
 
     // Dwarf planet + comet labels (screen positions cached by their draws)
-    if ((this._dwarfs || this._comets) && !this._bare(frame)) {
+    if ((this._dwarfs || this._comets) && (!this._bare(frame) || (frame.helio && frame.helio.pov))) {
       g.save();
       var dl = this._dwarfs || [];
       for (var di = 0; di < dl.length; di++) {
@@ -3941,6 +3942,8 @@ class ThreeJSRenderer {
 
     // Stars live at infinity: copy ONLY the rotation, never the translation
     this.starCamera.quaternion.copy(this.camera.quaternion);
+    var sf = frame.helio && frame.helio.pov ? FOV_DEG : 60;      // from a probe the planets must fall on the right stars
+    if (this.starCamera.fov !== sf) { this.starCamera.fov = sf; this.starCamera.updateProjectionMatrix(); }
 
     this.renderer.clear();
     this.renderer.render(this.starScene, this.starCamera);

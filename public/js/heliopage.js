@@ -7,7 +7,7 @@
 var _he = {
   wind: false, edge: false, sheet: true, view: null, load: 0, bins: null, base: 0, field: null, cr0: 1642, recent: {}, tried: 0,
   worker: null, table: null, tableAsk: null, curves: null, curvesAsk: null, a: { wind: 0, edge: 0, sheet: 0, probes: 0 },
-  probes: null, frame: null, dots: null, glide: null, flowT: 0, rate: 0, wide: false, close: 0, pop: {}, back: null, chart: '', hud: 0, sel: null, fail: false,
+  probes: null, frame: null, dots: null, glide: null, flowT: 0, rate: 0, wide: false, close: 0, pop: {}, pov: false, aim: null, aimAt: null, lens: 1, lensNow: 1, back: null, chart: '', hud: 0, sel: null, fail: false,
 };
 var HE_PHONE = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600;
 var HE_NT = HE_PHONE ? 1296 : 1728, HE_NR = HE_PHONE ? 240 : 360;                 // 6 and 8 turns of the Sun, 0.05 to 165 AU
@@ -100,30 +100,30 @@ function _heDots(jd, days, view) {
   }
 }
 function _heTick(dt, t) {
-  var any = _he.wind || _he.edge, A = _he.a, ease = function (k, to, s) { A[k] += (to - A[k]) * (1 - Math.exp(-dt * (s || 3.5))); if (Math.abs(A[k] - to) < 0.002) A[k] = to; };
+  _heLens(dt); var any = _he.wind || _he.edge || !!_he.sel, A = _he.a, ease = function (k, to, s) { A[k] += (to - A[k]) * (1 - Math.exp(-dt * (s || 3.5))); if (Math.abs(A[k] - to) < 0.002) A[k] = to; };
   if (any && !_he.load && !_he.fail) _heLoad();
   if (_he.glide) _heGlide(dt);
   if (_he.load < 2) { _frame.helio = null; _heHud(); return; }
-  if (any && !state.playing) { _heRecent(); _magFetchLive(); }
+  if ((_he.wind || _he.edge) && !state.playing) { _heRecent(); _magFetchLive(); }
   var hide = _pilot.active || _renderer._clean(_frame) || !!_ev.cur, H = HelioPhysics, jd = _heJd(t), p = H.phase(jd), T = _he.table;
   ease('wind', _he.wind && T && !hide ? 1 : 0); ease('edge', _he.edge && !hide ? 1 : 0); ease('sheet', _he.sheet && _he.wind && _he.curves && _he.curves.n && !hide ? 1 : 0);
   if (!any && !A.wind && !A.edge) { _frame.helio = null; _heHud(); return; }
   // A table covers a few turns of the Sun; ask for the next before leaving it
-  var need = p - 0.75, turns = HE_NT / H.NT; if (_he.stale || !T || need < T.p0 || p + 2.45 > T.p0 + turns) {
+  var need = p - 0.75, turns = HE_NT / H.NT; if (_he.wind && (_he.stale || !T || need < T.p0 || p + 2.45 > T.p0 + turns)) {
     var fwd = state.playing && state.daysPerSec * state.speed > 1e-6 ? 0.3 : (turns - 3.3) / 2, p0 = need - (need < (T ? T.p0 : 0) && T && T.p0 - need < 2 ? turns - 3.4 : fwd), ask = Math.round(p0 * 2) / 2 - (turns > 6 ? 0.2 : 0.1);
     if (_he.tableAsk == null || (_he.table && _he.table.id === _he.tableAsk)) { if (ask + 0 > need) ask = need - 0.1; _he.tableId = (_he.tableId || 0) + 1; _he.tableAsk = _he.tableId; _he.stale = false; _he.worker.postMessage({ type: 'table', id: _he.tableId, p0: Math.floor(ask * H.NT) / H.NT, nt: HE_NT, nr: HE_NR }); }
   }
-  var cr = Math.floor(p + 0.0), key = cr + (_he.recent[cr] ? 'r' : ''); if (_he.curvesAsk !== key) { _he.curvesAsk = key; var fd = _heField(cr); _he.fieldCr = fd && fd.cr; if (fd) _he.worker.postMessage({ type: 'sheet', id: key, c: fd.c, nr: HE_PHONE ? 90 : 170 }); else _he.curves = { id: key, n: 0 }; }
+  var cr = Math.floor(p + 0.0), key = cr + (_he.recent[cr] ? 'r' : ''); if (_he.wind && _he.curvesAsk !== key) { _he.curvesAsk = key; var fd = _heField(cr); _he.fieldCr = fd && fd.cr; if (fd) _he.worker.postMessage({ type: 'sheet', id: key, c: fd.c, nr: HE_PHONE ? 90 : 170 }); else _he.curves = { id: key, n: 0 }; }
   // How fast the grains go: the clock's own pace when it runs, otherwise one screen in about 14 seconds
   var F = _he.frame, view = Math.max(_he.sel ? 46 : 0.2, state.cam.dist), pace = Math.min(150, view * 1.1) / 0.248 / 14, sim = state.playing ? state.daysPerSec * state.speed : null;
   var rate = sim == null || Math.abs(sim * 86400 - 1) < 0.5 ? pace : sim < 1e-6 ? 0 : Math.max(pace * 0.25, Math.min(pace * 3, sim)); _he.rate = rate; _he.flowT += rate / 365.25 * 3 * dt / 34;
   if (T && A.wind > 0) _heDots(jd, rate * dt, view);
-  F.view = view; F.clean = !!_he.view && !state.focusTarget; F.wind = A.wind; F.edge = A.edge; F.sheet = A.sheet * Math.max(0, Math.min(1, (70 - view) / 40)); F.table = T; F.curves = _he.curves;
+  F.view = view; F.clean = !!_he.view && !state.focusTarget; F.pov = _he.pov; F.wind = A.wind; F.edge = A.edge; F.sheet = A.sheet * Math.max(0, Math.min(1, (70 - view) / 40)); F.table = T; F.curves = _he.curves;
   var near = Math.max(0, Math.min(1, (view - 0.06) / 0.5)); F.near = near * near * (3 - 2 * near); F.phase = p; F.earthLon = H.earth(jd).lon; F.frame = SunPhysics.frame(jd);
   F.structure = sim ? 1 - Math.max(0, Math.min(1, (Math.log10(sim) - 1.2) / 0.7)) : 1; F.lines = F.structure; F.sheetR = Math.max(3, Math.min(13, view * 1.7)); F.lag = 2 * Math.PI / (H.SID * 420 * H.AUD); F.flowT = _he.flowT; F.flowA = 1;
   F.dots.a = 0.9 * Math.max(0.35, Math.min(1, (420 - view) / 260)); F.dots.size = HE_PHONE ? 1.7 : 2.0;
   _he.probes.forEach(function (q) { q.now = H.probe(q.nodes, jd); var i = q.at.length; if (jd < q.at[q.at.length - 1]) { var a = 0, b = q.at.length - 1; if (jd < q.at[0]) i = 0; else { while (b - a > 1) { var m = (a + b) >> 1; if (q.at[m] <= jd) a = m; else b = m; } i = a + 1; } } q.n = i; q.a = q.now ? 1 : 0; });
-  _heCraft(dt, t); if (_he.want) { var go = _he.want; _he.want = null; _heGo(_heShot(go, t, _he.wide)); }
+  _heCraft(dt, t); if (_he.pale && _he.pov && !_tm.glide) { _he.pale = false; hePov('earth'); } if (_he.want) { var go = _he.want; _he.want = null; _heGo(_heShot(go, t, _he.wide)); }
   _frame.helio = F; _heHud();
 }
 
@@ -135,20 +135,46 @@ function _heSel() { return _he.sel && _he.probes ? _he.probes.find(function (q) 
 function _heCraft(dt, t) {
   var c = state.cam, q0 = _heSel(), AU = HE_AU_M, L = [], e = orbitPos(PLANETS[2], t), phone = window.innerWidth < 768, now = performance.now() / 6e4;
   // Next to a probe the camera goes along with it: 17 km every second, so also while still arriving
-  var G = _he.glide; if (q0 && q0.now && (!G || (G.b.at === q0.id && G.t >= 0.55)) && c.dist < 3 && !state.focusTarget) { c.tx = q0.now.p[0]; c.ty = q0.now.p[1]; c.tz = q0.now.p[2]; if (performance.now() - _lastInteractT > 5000 && c.dist < 1e-6) c.theta += 0.0005; }
+  if (_he.pov && q0 && q0.now) _heEye(dt, q0, e);
+  var G = _he.glide; if (!_he.pov && q0 && q0.now && (!G || (G.b.at === q0.id && G.t >= 0.55)) && c.dist < 3 && !state.focusTarget) { c.tx = q0.now.p[0]; c.ty = q0.now.p[1]; c.tz = q0.now.p[2]; if (performance.now() - _lastInteractT > 5000 && c.dist < 1e-6) c.theta += 0.0005; }
   var dir = [Math.cos(c.phi) * Math.sin(c.theta), Math.cos(c.phi) * Math.cos(c.theta), Math.sin(c.phi)], cam = [c.tx + c.dist * dir[0], c.ty + c.dist * dir[1], c.tz + c.dist * dir[2]];
   _he.close = q0 ? Math.max(0, Math.min(1, (-2.5 - Math.log10(c.dist)) / 3)) : 0;
   _he.probes.forEach(function (q) {
-    var i = q.info, on = q === q0, P = _he.pop[q.id] || (_he.pop[q.id] = { a: 0, v: 0 }), want = q.now && _he.a.edge > 0.25 ? (on ? 1.5 : 1 - _he.close) : 0, h = Math.min(dt, 0.05);
+    var i = q.info, on = q === q0, P = _he.pop[q.id] || (_he.pop[q.id] = { a: 0, v: 0 }), want = !q.now || _he.pov ? 0 : on ? 1.5 : _he.a.edge > 0.25 ? 1 - _he.close : 0, h = Math.min(dt, 0.05);
     P.v += ((want - P.a) * 90 - P.v * 13) * h; P.a = Math.max(0, P.a + P.v * h); if (!q.now) { q.mark = null; return; }                       // a spring: they pop in as the map opens up
     var p = q.now.p, off = on && c.tx === p[0] && c.ty === p[1] ? dir.map(function (x) { return -x * c.dist * AU; }) : p.map(function (x, k) { return (x - cam[k]) * AU; });
-    q.mark = { id: q.id, model: i.model, r: i.r, off: off, px: (phone ? 34 : 44) * P.a, up: _heUnit([e.x - p[0], e.y - p[1], (e.z || 0) - p[2]]), ref: [0, 0, 1], roll: i.rpm ? 6.2832 * ((now * i.rpm) % 1) : 0, sun: _heUnit(p.map(function (x) { return -x; })), near: on && _he.close > 0.5, drawn: 0 };
-    if (q.mark.px > 0.5 || q.mark.near) L.push(q.mark);
+    q.mark = { id: q.id, model: i.model, r: i.r, off: off, px: (phone ? 34 : 44) * P.a, up: _heUnit([e.x - p[0], e.y - p[1], (e.z || 0) - p[2]]), ref: [0, 0, 1], roll: i.rpm ? 6.2832 * ((now * i.rpm) % 1) : 0, sun: _heUnit(p.map(function (x) { return -x; })), near: on && _he.close > 0.5, scale: Math.min(1, P.a), drawn: 0 };
+    if (P.a > 0.02) L.push(q.mark);
   });
   _he.frame.craft = L;
 }
+// The eye of the probe: the camera sits on it and only turns. aim: what it keeps in the middle until you drag
+function _heEye(dt, q, e) {
+  var c = state.cam, p = q.now.p; c.dist = 1e-7; if (_he.aim && _he.aimAt && (c.theta !== _he.aimAt[0] || c.phi !== _he.aimAt[1])) _he.aim = null;      // you turned it
+  if (_he.aim) {
+    var u = _heUnit(_he.aim === 'earth' ? [(e.x - p[0]) * 0.5 - p[0] * 0.5, (e.y - p[1]) * 0.5 - p[1] * 0.5, ((e.z || 0) - p[2]) * 0.5 - p[2] * 0.5] : [-p[0], -p[1], -p[2]]), off = window.innerWidth < 768 ? 0 : 0.17 * Math.tan(FOV_RAD / 2) * W / H / _he.lensNow, th = Math.atan2(-u[0], -u[1]) + off, k = 1 - Math.exp(-dt * 3.2), d = th - c.theta;
+    d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); c.theta += d * k; c.phi += (Math.asin(-u[2]) - c.phi) * k; _camVTheta = _camVPhi = 0; _he.aimAt = [c.theta, c.phi];
+  }
+  var ct = Math.cos(c.phi); c.tx = p[0] - c.dist * ct * Math.sin(c.theta); c.ty = p[1] - c.dist * ct * Math.cos(c.theta); c.tz = p[2] - c.dist * Math.sin(c.phi);
+}
+function _heLens(dt) {
+  if (!_he.view || !_he.sel || state.focusTarget) { _he.pov = false; _he.lens = _he.lensNow = 1; return; } if (!_he.pov) _he.lens = 1;
+  _he.lensNow *= Math.pow(_he.lens / _he.lensNow, 1 - Math.exp(-dt * 3.2)); if (Math.abs(_he.lensNow / _he.lens - 1) < 1e-3) _he.lensNow = _he.lens; if (_he.lensNow !== 1) _frame.cam.zoom = _he.lensNow;
+}
+/** Zoom that makes an angle (rad) fill a share of the width of the picture */
+function _heFit(a, share) { return Math.max(1, Math.min(600, Math.tan(FOV_RAD / 2) * Math.max(0.5, W / H) * share / Math.tan(Math.min(1.2, a)))); }
+/** The Solar System from the probe. what: 'all' the planets, or the 'earth' next to the Sun */
+function hePov(what) {
+  var q = _heSel(); if (!q || !q.now) return; var p = q.now.p, r = Math.hypot(p[0], p[1], p[2]), e = orbitPos(PLANETS[2], state.simTime);
+  _he.glide = null; _he.pov = true; _he.aim = what === 'earth' ? 'earth' : 'sun'; _he.aimAt = null; _he.lens = what === 'earth' ? _heFit(_heSep(p, e), 0.36) : _heFit(Math.atan(30.1 / r), 0.62); _he.hud = 0; _heHud(true);
+}
+function _heSep(p, b) { var u = _heUnit([-p[0], -p[1], -p[2]]), v = _heUnit([b.x - p[0], b.y - p[1], (b.z || 0) - p[2]]), c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; return Math.atan2(Math.hypot(c[0], c[1], c[2]), u[0] * v[0] + u[1] * v[1] + u[2] * v[2]); }
+/** The heliosphere around a probe, on or off */
+function heEdge(on) { _he.edge = _he.wind = on; _he.fail = false; _heSwitches(); _heHud(true); }
+
 /** Wheel and pinch next to a probe: quick through the empty part between the probe and the map */
 function _heDolly(f) {
+  if (_he.pov) { _he.lens = Math.max(1, Math.min(600, _he.lens / Math.pow(f, 1.4))); return; }
   var q = _heSel(), c = state.cam, R = q.info.r / HE_AU_M, void_ = c.dist > 300 / HE_AU_M && c.dist < 3; _he.glide = null; c.dist = Math.max(R * 1.35, Math.min(CAM_MAX_DIST, c.dist * Math.pow(f, void_ ? 7 : 1)));
 }
 
@@ -164,14 +190,14 @@ function _heWhere(q, ms) {
 /** The probe under the pointer */
 function _heHit(x, y) { if (!_he.probes || _he.a.edge < 0.5 || !_frame.helio || _he.close > 0.3) return null; var best = null, d = 24; _he.probes.forEach(function (q) { if (!q.now || q.sx == null) return; var D = Math.hypot(q.sx - x, q.sy - y); if (D < d) { d = D; best = q; } }); return best; }
 function _heLabels(g) {
-  if (!_he.frame || _he.a.edge < 0.4 || !_frame.helio || state.showNames === false) return; var R = _renderer, H = HelioPhysics, d = state.cam.dist, C = R.camera, e = C.matrixWorld.elements, right = [e[0], e[1], e[2]], up = [e[4], e[5], e[6]];
-  g.save(); g.globalAlpha = Math.min(1, (_he.a.edge - 0.4) / 0.4);
+  if (!_he.frame || !_frame.helio || state.showNames === false) return; if (_he.pov) return; if (_he.a.edge < 0.4 && !(_he.sel && _he.close < 0.3)) return; var R = _renderer, H = HelioPhysics, d = state.cam.dist, C = R.camera, e = C.matrixWorld.elements, right = [e[0], e[1], e[2]], up = [e[4], e[5], e[6]];
+  var bare = _he.a.edge < 0.4; g.save(); g.globalAlpha = bare ? 1 : Math.min(1, (_he.a.edge - 0.4) / 0.4);
   var used = [], fits = function (x, y, w) { if (hudOver(x, y, w)) return false; var ok = !used.some(function (b) { return x < b[0] + b[2] + 6 && x + w + 6 > b[0] && Math.abs(y - b[1]) < 17; }); if (ok) used.push([x, y, w]); return ok; };
   _he.probes.forEach(function (q) {
-    if (!q.now) return; var p = q.now.p, s = ws(p[0], p[1], p[2]); if (!s) return; q.sx = s.x; q.sy = s.y; var on = _he.sel === q.id; var m = q.mark && q.mark.drawn ? q.mark.px / 2 : 0; if (!m) { g.beginPath(); g.arc(s.x, s.y, on ? 4.5 : 3.2, 0, 6.2832); g.fillStyle = q.color; g.fill(); } if (_he.close > 0.3) return; m = Math.max(6, m * 0.8);
+    if (!q.now || (bare && _he.sel !== q.id)) return; var p = q.now.p, s = ws(p[0], p[1], p[2]); if (!s) return; q.sx = s.x; q.sy = s.y; var on = _he.sel === q.id; var m = q.mark && q.mark.drawn ? q.mark.px / 2 : 0; if (!m) { g.beginPath(); g.arc(s.x, s.y, on ? 4.5 : 3.2, 0, 6.2832); g.fillStyle = q.color; g.fill(); } if (_he.close > 0.3) return; m = Math.max(6, m * 0.8);
     var c = ws(0, 0, 0); if (c && Math.hypot(c.x - s.x, c.y - s.y) < 26 && !on) return; var w = q.name.length * 7.6; if (fits(s.x + m + 6, s.y, w)) R._name(g, q.name, s.x + m + 6, s.y, '#F3F5F9', 14, true); else if (fits(s.x - m - 6 - w, s.y, w)) R._name(g, q.name, s.x - m - 4 - w, s.y, '#F3F5F9', 14, true);
   });
-  if (d > 130) {
+  if (d > 130 && !bare) {
     var put = function (txt, P, col) { var s = ws(P[0], P[1], P[2]), w = txt.length * 7.4; if (s && s.x > 4 && s.x + w < W && fits(s.x, s.y, w)) R._name(g, txt, s.x, s.y, col, 14, true); }, c = H.TS.c, k = 0.72 * H.TS.R;
     put('Termination shock', [0, 1, 2].map(function (i) { return c[i] - up[i] * k * 0.98 + right[i] * k * 0.98; }), '#9CC4FF');
     var a = H.HP.axis, side = [0, 1, 2].map(function (i) { return up[i]; }), dt = side[0] * a[0] + side[1] * a[1] + side[2] * a[2], u = side.map(function (x, i) { return x - a[i] * dt; }), n = Math.hypot(u[0], u[1], u[2]) || 1; u = u.map(function (x) { return x / n; });
@@ -192,7 +218,7 @@ function _heShot(view, t, wide) {
   if (wide) return { tx: p[0], ty: p[1], tz: p[2], dist: 46 * k, theta: Math.atan2(p[0], p[1]) + 0.55, phi: Math.max(-1.2, Math.min(1.2, Math.asin(p[2] / r) + 0.35)), at: view };
   // Up close: over its shoulder, the Sun and the heliosphere to the left
   var A = 0.80, sx = -p[0] / r, sy = -p[1] / r, sz = -p[2] / r, vx = sx * Math.cos(A) + sy * Math.sin(A), vy = -sx * Math.sin(A) + sy * Math.cos(A), n = Math.hypot(vx, vy), el = Math.asin(sz) * 0.45 - 0.12;
-  return { tx: p[0], ty: p[1], tz: p[2], dist: q.info.r / HE_AU_M / Math.tan(FOV_RAD / 2) * 1.22 * Math.max(1, 1.05 / Math.max(0.45, W / H)), theta: Math.atan2(-vx / n, -vy / n), phi: -el, at: view };
+  return { tx: p[0], ty: p[1], tz: p[2], dist: q.info.r / HE_AU_M / Math.tan(FOV_RAD / 2) * 1.22 * Math.max(1, 1.22 / Math.max(0.45, W / H)), theta: Math.atan2(-vx / n, -vy / n), phi: -el, at: view };
 }
 function _heGo(to) {
   if (!to) return;
@@ -209,7 +235,8 @@ function _heGlide(dt) {
 function heOpen(view, wide) {
   if (_pilot.active) return; if (_ev.cur) evStop(true); if (typeof closeMPCDossier === 'function') closeMPCDossier(); if (state.focusTarget) exitFocusSilent(); state.showMag = false;
   var probe = HE_PROBES.some(function (p) { return p.id === view; }); if (!_he.view) { _he.back = { tx: 0, ty: 0, tz: 0, dist: 7, theta: state.cam.theta, phi: 1.0 }; _he.backSel = state.selectedId; state.selectedId = null; renderSelected(); }
-  _he.wind = true; _he.edge = view !== 'wind'; _he.sel = probe ? view : null; _he.wide = !!(probe && wide); _he.view = view === 'wind' ? 'wind' : 'edge'; _he.fail = false; _heSwitches(); if (!_he.load) _heLoad();
+  var around = probe && !(_he.view === 'edge' && _he.edge); _he.pov = false; _he.aim = null;           // from outside, a probe opens in clean space
+  _he.wind = !around; _he.edge = view !== 'wind' && !around; _he.sel = probe ? view : null; _he.wide = !!(probe && wide); _he.view = view === 'wind' ? 'wind' : 'edge'; _he.fail = false; _heSwitches(); if (!_he.load) _heLoad();
   _he.want = probe && _he.load < 2 ? view : null; if (!_he.want) _heGo(_heShot(view, state.simTime, wide)); _tmEl('helio').classList.remove('open'); _he.hud = 0; _heHud(true);
 }
 /** Closes the panel. keep: the drawing stays on the map */
@@ -224,7 +251,7 @@ function _heHud(now) {
   var box = _tmEl('helio'); if (!box) return; var on = !!_he.view && !state.focusTarget && !_pilot.active && !_ev.cur; if (_he.view && (state.focusTarget || _pilot.active || _ev.cur)) { _he.view = null; _he.back = null; if (!_he.pinned) { _he.wind = _he.edge = false; _heSwitches(); } }
   if (box.hidden === on) { box.hidden = !on; _tmEl('stage').classList.toggle('helio-on', on); } if (!on) return; var T = performance.now(); if (!now && T - _he.hud < 400) return; _he.hud = T;
   var set = function (id, x) { var e = _tmEl(id); if (e.textContent !== x) e.textContent = x; }, jd = _heJd(state.simTime), ms = _epMs(state.simTime), wind = _he.view === 'wind';
-  if (box.dataset.v !== _he.view) { box.dataset.v = _he.view; _tmEl('he-wind').hidden = !wind; _tmEl('he-edge').hidden = wind; }
+  if (box.dataset.v !== _he.view) { box.dataset.v = _he.view; _tmEl('he-wind').hidden = !wind; _tmEl('he-edge').hidden = wind; _tmEl('he-acts').hidden = wind; }
   if (_he.load < 2) { set('he-name', wind ? 'Solar wind' : 'Heliosphere'); set('he-sub', _he.fail ? 'The record of the wind did not load. Check your connection and open it again.' : 'Loading 63 years of measurements.'); return; }
   if (wind) {
     var W0 = _heAtEarth(jd); set('he-name', 'Solar wind');
@@ -237,12 +264,20 @@ function _heHud(now) {
     set('he-pace', _he.rate ? 'The grains move ' + hudRound(_he.rate * 86400) + ' times faster than the real wind.' : 'The clock is stopped, and so is the wind.');
     _tmEl('he-sheet').hidden = !(_he.curves && _he.curves.n); _heChart(jd);
   } else {
-    var q = _he.sel && _he.probes.find(function (x) { return x.id === _he.sel; }); set('he-name', q ? q.name : 'Heliosphere');
-    set('he-sub', q ? _heProbeText(q, ms) : 'The bubble the solar wind blows in the gas between the stars. The Sun moves through that gas at 25 km/s, and it stretches the bubble into a tail.');
+    var q = _he.sel && _he.probes.find(function (x) { return x.id === _he.sel; }), pov = !!(q && _he.pov); set('he-name', pov ? 'From ' + q.name : q ? q.name : 'Heliosphere');
+    set('he-sub', pov ? 'The Solar System from where it is, at the time on the clock. Drag to look around, ' + (_hudTwice() === 'Double-tap' ? 'pinch' : 'scroll') + ' to zoom.' : q ? _heProbeText(q, ms) : 'The bubble the solar wind blows in the gas between the stars. The Sun moves through that gas at 25 km/s, and it stretches the bubble into a tail.');
     var box2 = _tmEl('he-probes'); if (!box2.children.length) _he.probes.forEach(function (x) { var b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<span></span><small></small><b></b>'; b.children[0].textContent = x.name; b.addEventListener('click', function () { heOpen(x.id); }); box2.appendChild(b); x.row = b; });
     _he.probes.forEach(function (x) { var s = x.now ? _heWhere(x, ms) : ms < x.at[0] ? 'Not launched yet' : _heMsOf(x.nodes[0]) > ms ? 'Not launched yet' : 'No path for this date'; x.row.children[1].textContent = s; x.row.children[2].textContent = x.now ? _heAU(Math.hypot(x.now.p[0], x.now.p[1], x.now.p[2])) : ''; x.row.classList.toggle('on', _he.sel === x.id); x.row.disabled = !x.now; });
-    _tmEl('he-all').hidden = _tmEl('he-near').hidden = !q; _tmEl('he-in').hidden = !!q; if (q) set('he-near', state.cam.dist < 1 ? 'See where it is' : 'Go up to it');
+    _tmEl('he-near').hidden = _tmEl('he-pov').hidden = _tmEl('he-around').hidden = !q; _tmEl('he-in').hidden = !!q; _tmEl('he-pov-rows').hidden = !pov; _tmEl('he-note').hidden = !!q; _tmEl('he-dot').hidden = !(pov && q.id === 'v1');
+    if (q) { set('he-near', pov ? (_he.aim === 'earth' ? 'See all the planets' : 'Find the Earth') : state.cam.dist < 1 ? 'See where it is' : 'Go up to it'); set('he-pov', pov ? 'Back to the probe' : 'The view from there'); _tmEl('he-around').firstElementChild.classList.toggle('on', _he.edge); _tmEl('he-around').firstElementChild.setAttribute('aria-pressed', String(_he.edge)); }
+    if (pov && q.now) _heEyeRows(q.now.p, set);
   }
+}
+// What the Sun and the Earth look like from there
+function _heEyeRows(p, set) {
+  var r = Math.hypot(p[0], p[1], p[2]), moons = Math.pow(10, 0.4 * (-12.74 - (-26.74 + 5 * Math.log10(r)))), e = orbitPos(PLANETS[2], state.simTime), a = _heSep(p, e) * 57.29578, u = _heUnit([-p[0], -p[1], -p[2]]), ob = 23.4392911 / 57.29578;
+  var x = u[0], y = u[1] * Math.cos(ob) - u[2] * Math.sin(ob), z = u[1] * Math.sin(ob) + u[2] * Math.cos(ob), C = Astronomy.Constellation(((Math.atan2(y, x) * 57.29578 + 360) % 360) / 15, Math.asin(z) * 57.29578);
+  set('he-light', r < 2 ? Math.round(100 / r / r) + '% of ours' : hudRound(r * r) + ' times weaker than here'); set('he-moons', hudRound(moons) + ' full Moons'); set('he-const', C.name); set('he-sep', a < 1 ? a.toFixed(2) + '° from the Sun' : a.toFixed(1) + '° from the Sun');
 }
 function hudRound(x) { var p = Math.pow(10, Math.max(0, Math.floor(Math.log10(x)) - 1)); return (Math.round(x / p) * p).toLocaleString('en-US'); }
 function _heProbeText(q, ms) {
@@ -259,7 +294,9 @@ function _heChart(jd) {
 }
 if (typeof window !== 'undefined') window.addEventListener('DOMContentLoaded', function () {
   var on = function (id, f) { var e = _tmEl(id); if (e) e.addEventListener('click', f); };
-  on('he-close', function (e) { e.stopPropagation(); heClose(); }); on('he-out', function () { heOpen('edge'); }); on('he-in', function () { heOpen('wind'); }); on('he-all', function () { heOpen('edge'); }); on('he-near', function () { heOpen(_he.sel, state.cam.dist < 1); });
+  on('he-close', function (e) { e.stopPropagation(); heClose(); }); on('he-out', function () { heOpen('edge'); }); on('he-in', function () { heOpen('wind'); }); on('he-near', function () { if (_he.pov) hePov(_he.aim === 'earth' ? 'all' : 'earth'); else heOpen(_he.sel, state.cam.dist < 1); }); on('he-pov', function () { if (_he.pov) heOpen(_he.sel); else hePov('all'); }); on('he-edge-on', function () { heEdge(!_he.edge); });
+  // 14 February 1990: Voyager 1 turns its camera back for the last time
+  on('he-dot', function () { tmGo(Date.UTC(1990, 1, 14, 4, 48), true); _he.pale = true; });
   on('he-sheet', function () { _he.sheet = !_he.sheet; this.classList.toggle('on', _he.sheet); this.setAttribute('aria-pressed', String(_he.sheet)); });
   on('he-more', function (e) { e.stopPropagation(); var o = _tmEl('helio').classList.toggle('open'); this.setAttribute('aria-expanded', String(o)); _he.chart = ''; _heHud(true); });
   on('tg-wind', function () { _he.wind = !_he.wind; _he.pinned = _he.wind || _he.edge; _he.fail = false; if (!_he.wind && _he.view === 'wind') heClose(true); _heSwitches(); }); on('tg-helio', function () { _he.edge = !_he.edge; _he.pinned = _he.wind || _he.edge; _he.fail = false; if (!_he.edge && _he.view === 'edge') heClose(true); _heSwitches(); });

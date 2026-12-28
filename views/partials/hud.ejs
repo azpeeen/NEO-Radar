@@ -12,7 +12,7 @@
   // The planets and the Moon stay on the side; the dots under them open the rest
   const places = [['mercury', 'Mercury'], ['venus', 'Venus'], ['earth', 'Earth'], ['moon', 'Moon'], ['mars', 'Mars'], ['jupiter', 'Jupiter'], ['saturn', 'Saturn'], ['uranus', 'Uranus'], ['neptune', 'Neptune']];
   const more = [['sun', 'Sun'], ['wind', 'Solar wind'], ['edge', 'Heliosphere'], ['station', 'Space Station'], ['io', 'Io'], ['europa', 'Europa'], ['titan', 'Titan'], ['enceladus', 'Enceladus'],
-    ['pluto', 'Pluto'], ['ceres', 'Ceres'], ['1p-halley', 'Halley'], ['apophis', 'Apophis'], ['bennu', 'Bennu'], ['ryugu', 'Ryugu'], ['itokawa', 'Itokawa'], ['eros', 'Eros'], ['v1', 'Voyager 1'], ['v2', 'Voyager 2'], ['p10', 'Pioneer 10'], ['nh', 'New Horizons']];
+    ['pluto', 'Pluto'], ['ceres', 'Ceres'], ['1p-halley', 'Halley'], ['apophis', 'Apophis'], ['bennu', 'Bennu'], ['ryugu', 'Ryugu'], ['itokawa', 'Itokawa'], ['eros', 'Eros'], ['v1', 'Voyager 1'], ['v2', 'Voyager 2'], ['p10', 'Pioneer 10'], ['p11', 'Pioneer 11'], ['nh', 'New Horizons']];
   const place = (p, i) => `<button type="button" data-place="${p[0]}" style="--i:${i}"><img src="${asset('/assets/places/' + p[0] + '.jpg')}" alt="" width="40" height="40"><span>${p[1]}</span></button>`;
 %>
 <main class="canvas-area" id="stage">
@@ -109,6 +109,7 @@
   <section id="helio" class="ann" aria-live="off" hidden>
     <header><h1 id="he-name">Solar wind</h1><button type="button" class="ib c-more" id="he-more" aria-label="Show more" aria-expanded="false"><%- icon(I.down) %></button><button type="button" class="ib" id="he-close" aria-label="Close"><%- icon(I.close) %></button></header>
     <p class="sub" id="he-sub"></p>
+    <section class="acts" id="he-acts" hidden><button type="button" class="solid" id="he-pov" hidden>The view from there</button><button type="button" class="ghost" id="he-near" hidden>See where it is</button><button type="button" class="ghost" id="he-in">Back to the wind</button></section>
     <section class="c-body" id="he-wind">
       <section class="kvs">
         <section class="fh-kv"><span class="k">At the Earth</span><span class="v" id="he-v"></span></section>
@@ -124,9 +125,15 @@
       <section class="acts"><button type="button" class="solid" id="he-out">See where the wind ends</button></section>
     </section>
     <section class="c-body" id="he-edge" hidden>
-      <section class="acts"><button type="button" class="solid" id="he-near" hidden>See where it is</button><button type="button" class="ghost" id="he-in">Back to the wind</button><button type="button" class="ghost" id="he-all">See all of it</button></section>
+      <section class="kvs" id="he-pov-rows" hidden>
+        <section class="fh-kv"><span class="k">Sunlight</span><span class="v" id="he-light"></span></section>
+        <section class="fh-kv"><span class="k">The Sun shines like</span><span class="v" id="he-moons"></span></section>
+        <section class="fh-kv"><span class="k">Among the stars of</span><span class="v" id="he-const"></span></section>
+        <section class="fh-kv"><span class="k">The Earth is</span><span class="v" id="he-sep"></span></section>
+      </section>
+      <section class="chips" id="he-around" hidden><button type="button" id="he-edge-on" aria-pressed="false">Heliosphere around it</button><button type="button" id="he-dot" hidden>14 Feb 1990, the Pale Blue Dot</button></section>
       <section id="he-probes"></section>
-      <p class="note">Blue: where the wind slows down. Pink: where it ends. Both pass through the points where the Voyagers crossed them. Nobody has measured the tail beyond 350 AU, so it fades there. The probes are drawn far bigger than they are until you go up to them.</p>
+      <p class="note" id="he-note">Blue: where the wind slows down. Pink: where it ends. Both pass through the points where the Voyagers crossed them. Nobody has measured the tail beyond 350 AU, so it fades there. The probes are drawn far bigger than they are until you go up to them.</p>
     </section>
   </section>
 

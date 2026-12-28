@@ -1435,7 +1435,7 @@ window.radarGo = function (name) {
   if (name === 'events') { _evOpen(true); return; }
   if (name === 'keys') { document.getElementById('keys').showModal(); return; }
   if (name === 'apophis') { state.selectedId = '99942'; renderSelected(); tmGo(NEOS.find(n => n.id === '99942').t, true); return; }
-  const he = { wind: 'wind', heliosphere: 'edge', voyager1: 'v1', voyager2: 'v2' }[name]; if (he) { heOpen(he); return; }
+  const he = { wind: 'wind', heliosphere: 'edge', voyager1: 'v1', voyager2: 'v2' }[name]; if (he) { heOpen(he); if (/^v/.test(he)) heEdge(true); return; }
   const lu = { earthrise: 'rise', apollo11: '11', apollo17: '17' }[name]; if (lu) { moonGo(lu); return; }
   const rk = { apophis2029: 'ride', nightingale: 'nightingale', otohime: 'otohime', himeros: 'himeros' }[name]; if (rk) { rockGo(rk); return; }
   const r = SEARCH_INDEX.find(x => x.name.toLowerCase() === name); if (r && r.onPick) r.onPick();
@@ -3168,7 +3168,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&_area.arm){areaArm(false);return;}
   if((e.key==='z'||e.key==='Z')&&!e.ctrlKey&&!e.metaKey&&!state.focusTarget){areaArm(!_area.arm);return;}
   if(e.key==='Escape'&&!state.focusMode&&_area.list){areaClear();return;}
-  if(e.key==='Escape'&&_he.view){heClose();return;}
+  if(e.key==='Escape'&&_he.view){if(_he.pov)heOpen(_he.sel);else heClose();return;}
   if(e.key==='Escape'&&state.focusMode){if(!_rdBack()&&!_epBack()&&!_luBack()&&!_rkBack())exitFocus();return;}
   if((e.key==='i'||e.key==='I')&&!e.ctrlKey&&!e.metaKey&&(!state.focusMode||_epActive())){_satFocusId(25544);return;}
   if((e.key==='r'||e.key==='R')&&state.focusMode&&_rdActive()){if(!_rdBack())_rdGo('A');return;}

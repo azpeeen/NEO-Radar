@@ -60,6 +60,7 @@ function _sunDolly(f) {
 }
 // Dragging slows down close to the surface, or the Sun would spin like a top
 function _orbitK() {
+  if (_he.pov) return -0.23 / _he.lensNow;                    // on a probe you turn your head: the sky follows the finger
   if (_epEarth()) return Math.max(0.03, Math.min(1, (state.cam.dist / REAL_RADIUS_AU.earth - 1) / 1.6));
   if (_luActive()) return _luOrbitK() / Math.sqrt(_lu.lensNow);
   if (_rkActive()) return _rkOrbitK();
