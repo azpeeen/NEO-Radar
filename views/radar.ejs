@@ -1587,7 +1587,7 @@ function _magPreferredDist(key, cur) {
   return (cur < f * 0.6 || cur > f * 2.5) ? f : cur;
 }
 
-// Measured solar wind for Earth (live mode only): DSCOVR/ACE via NOAA SWPC,
+// Measured solar wind for Earth (live mode only): SOLAR-1/ACE/IMAP via NOAA SWPC,
 // fetched by our server (/api/solarwind) and used while it is under 30 min old
 function _magLiveFor(t) {
   if (state.playing || !_mag.live) return null;
@@ -1600,7 +1600,7 @@ function _magFetchLive() {
   _mag.liveTried = now;
   fetch('/api/solarwind').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (!j || !(j.n > 0) || !(j.v > 0)) return;
-    _mag.live = { n: j.n, v: j.v, Bgsm: j.Bgsm, time: Date.parse(j.time) || now, source: j.source };
+    _mag.live = { n: j.n, v: j.v, Bgsm: j.Bgsm, time: Date.parse(j.time) || now, source: j.source, craft: j.craft };
     _mag.solvedLon = null;                       // force a re-solve with the measured wind
     _refreshMagHud();
   }).catch(function () {});
@@ -1768,7 +1768,7 @@ function _refreshMagHud() {
     var r0 = n ? n.r0 : s.r0, rbs = n ? n.rbs : s.rbs, sw = n || { Dp: s.sw.Dp, v: s.sw.v, live: s.sw.live };
     html += _magRow('Magnetopause', r0.toFixed(1) + ' radii, ' + _fmtKmShort(r0 * Rkm));
     html += _magRow('Bow shock', rbs.toFixed(1) + ' radii');
-    html += _magRow('Solar wind', (sw.Dp < 0.1 ? sw.Dp.toFixed(3) : sw.Dp.toFixed(2)) + ' nPa, ' + Math.round(sw.v) + ' km/s' + (sw.live ? ', live' : ''));
+    html += _magRow('Solar wind', (sw.Dp < 0.1 ? sw.Dp.toFixed(3) : sw.Dp.toFixed(2)) + ' nPa, ' + Math.round(sw.v) + ' km/s' + (sw.live ? ', measured now' + (_mag.live && _mag.live.craft ? ' by ' + _mag.live.craft : '') : ''));
   }
   html += _magRow('Tilt of the field', deg(s.tiltDeg) + ' from spin axis');
   if (n && n.psiNDeg != null) html += _magRow('Toward the wind', 'N pole ' + deg(Math.abs(n.psiNDeg)) + (n.psiNDeg >= 0 ? ' toward' : ' away'));

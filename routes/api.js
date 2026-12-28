@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 const path = require('path');
 const fs   = require('fs');
 const https = require('https');
+const zlib = require('zlib');
 const { Worker } = require('worker_threads');
 
 const { addSupporter } = require('../src/data/supporters');
@@ -386,51 +387,55 @@ function validateKofiPayload(payload) {
 }
 
 // ── Solar wind upstream of Earth (for the magnetic field view) ──────────────
-// NOAA SWPC real-time solar wind (DSCOVR, ACE as backup) at L1, 5-min values.
+// NOAA SWPC real-time solar wind at L1, one row per minute and spacecraft
+// (SOLAR-1, ACE, IMAP). SWPC marks the one it trusts right now as active.
 // The magnetosphere model sizes Earth's magnetopause with the measured
-// pressure and IMF instead of the climatology. Cached for 5 minutes; any
+// pressure and IMF instead of the climatology. Cached for 2 minutes; any
 // failure answers 503 and the page keeps the climatological wind.
-const SWPC_PLASMA = 'https://services.swpc.noaa.gov/products/solar-wind/plasma-5-minute.json';
-const SWPC_MAG    = 'https://services.swpc.noaa.gov/products/solar-wind/mag-5-minute.json';
-const SW_TTL = 5 * 60 * 1000;
+const SWPC_PLASMA = 'https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json';
+const SWPC_MAG    = 'https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json';
+const SW_TTL = 2 * 60 * 1000, SW_MINUTES = 5, SW_CRAFT = { SOLAR1: 'SOLAR-1', ACE: 'ACE', IMAP: 'IMAP', DSCOVR: 'DSCOVR' };
 let _swCache = null;
 
 function getJSON(url) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { timeout: 8000, headers: { 'User-Agent': 'NEO-Radar (magnetosphere view)' } }, (res) => {
+    const req = https.get(url, { timeout: 8000, headers: { 'User-Agent': 'NEO-Radar (neoradar.space)', 'Accept-Encoding': 'gzip' } }, (res) => {
       if (res.statusCode !== 200) { res.resume(); reject(new Error('HTTP ' + res.statusCode)); return; }
-      let body = '';
-      res.setEncoding('utf8');
-      res.on('data', c => { body += c; if (body.length > 2e6) req.destroy(new Error('too large')); });
-      res.on('end', () => { try { resolve(JSON.parse(body)); } catch (e) { reject(e); } });
+      const src = res.headers['content-encoding'] === 'gzip' ? res.pipe(zlib.createGunzip()) : res, parts = []; let size = 0;
+      src.on('data', c => { parts.push(c); size += c.length; if (size > 12e6) req.destroy(new Error('too large')); });
+      src.on('end', () => { try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch (e) { reject(e); } });
+      src.on('error', reject);
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', reject);
   });
 }
 
-// Latest row whose listed columns are all numbers: { time, values... } or null
-function latestRow(table, cols) {
-  if (!Array.isArray(table) || table.length < 2) return null;
-  const head = table[0], idx = cols.map(c => head.indexOf(c));
-  if (idx.some(i => i < 0)) return null;
-  for (let r = table.length - 1; r >= 1; r--) {
-    const row = table[r], vals = idx.map(i => parseFloat(row[i]));
-    if (vals.every(Number.isFinite)) return { time: row[head.indexOf('time_tag')], vals };
-  }
-  return null;
+const swTime = (r) => Date.parse(String(r.time_tag).replace(/Z?$/, 'Z'));
+const median = (a) => { const b = a.slice().sort((x, y) => x - y), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
+
+/** Median of the last minutes of the spacecraft SWPC marks as active, or of
+ *  whichever one is freshest when the active one has been silent for 20 min. */
+function latestWind(rows, cols, ok) {
+  if (!Array.isArray(rows)) return null;
+  const good = rows.filter(r => r && !(r.overall_quality > 0) && Number.isFinite(swTime(r)) && cols.every(c => Number.isFinite(r[c])) && (!ok || ok(r)));
+  const newest = (L) => L.reduce((m, r) => Math.max(m, swTime(r)), -Infinity), act = good.filter(r => r.active);
+  let set = act.length && newest(good) - newest(act) <= 20 * 60000 ? act : good;
+  if (!set.length) return null;
+  const t = newest(set), craft = set.find(r => swTime(r) === t).source;
+  set = set.filter(r => r.source === craft && t - swTime(r) < SW_MINUTES * 60000);
+  return { time: new Date(t).toISOString(), craft: SW_CRAFT[craft] || String(craft), vals: cols.map(c => median(set.map(r => r[c]))) };
 }
 
-/** Parse SWPC plasma + mag tables into the shape the page wants (exported for tests). */
+/** SWPC wind + mag rows -> the shape the page wants (exported for tests). */
 function parseSolarWind(plasma, mag) {
-  const p = latestRow(plasma, ['density', 'speed', 'temperature']);
-  const m = latestRow(mag, ['bx_gsm', 'by_gsm', 'bz_gsm']);
-  if (!p || !(p.vals[0] > 0) || !(p.vals[1] > 100)) return null;
-  const iso = (t) => (t ? String(t).replace(' ', 'T').replace(/(\.\d+)?$/, 'Z') : null);
+  const p = latestWind(plasma, ['proton_density', 'proton_speed', 'proton_temperature'], r => r.proton_density > 0 && r.proton_speed > 100);
+  const m = latestWind(mag, ['bx_gsm', 'by_gsm', 'bz_gsm']);
+  if (!p) return null;
   return {
-    time: iso(p.time), n: p.vals[0], v: p.vals[1], T: p.vals[2],
-    Bgsm: m ? m.vals : null, magTime: m ? iso(m.time) : null,
-    source: 'NOAA SWPC real-time solar wind (DSCOVR/ACE, L1)',
+    time: p.time, n: p.vals[0], v: p.vals[1], T: p.vals[2],
+    Bgsm: m ? m.vals : null, magTime: m ? m.time : null, craft: p.craft,
+    source: 'NOAA SWPC real-time solar wind (' + p.craft + ', L1)',
   };
 }
 
@@ -441,7 +446,7 @@ router.get('/solarwind', async (req, res) => {
     const data = parseSolarWind(plasma, mag);
     if (!data) throw new Error('no valid solar wind rows');
     _swCache = { ts: Date.now(), data };
-    res.set('Cache-Control', 'public, max-age=300');
+    res.set('Cache-Control', 'public, max-age=120');
     res.json(data);
   } catch (e) {
     res.status(503).json({ error: 'solar wind unavailable', detail: e.message });
