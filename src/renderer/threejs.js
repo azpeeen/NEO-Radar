@@ -1852,6 +1852,7 @@ class ThreeJSRenderer {
     this._buildNEOs();
     this._buildCone();
     this._helio = new HelioView(this);                // src/renderer/heliosphere.js
+    this._probes = new ProbeView(this);               // src/renderer/probes.js
 
     // MPC point cloud — created lazily via setMPC() once the catalog loads
     this._mpcPoints = null;
@@ -3729,7 +3730,7 @@ class ThreeJSRenderer {
         if (!f.visible || this._clean(frame)) continue;
         var p = this.planets[i];
         var sp = this._ws(f.x, f.y, f.z || 0);
-        if (sp && frame.cam.dist > 45 && sun0 && Math.hypot(sp.x - sun0.x, sp.y - sun0.y) < 46) continue;     // from far away their names would pile up on the Sun
+        if (sp && sun0 && this._camPos.length() > 45 && Math.hypot(sp.x - sun0.x, sp.y - sun0.y) < 46) continue;     // from far away their names would pile up on the Sun
         if (sp) this._name(g, p.def.name, sp.x + p.def.r + 7, sp.y, '#E4E8F0', 14, true);
       }
       // Moon labels — while the camera is inside a parent system and each
@@ -3935,6 +3936,7 @@ class ThreeJSRenderer {
     this._drawPromotedObject(state, frame, dt);
     this._drawMagnetosphere(state, frame, dt);
     this._helio.update(frame.helio);
+    this._probes.update(!piloting && frame.helio ? frame.helio.craft : null, dt);
     this._drawSun(frame, dt);                    // last: it needs to know what covers it
 
     // Stars live at infinity: copy ONLY the rotation, never the translation
@@ -3957,6 +3959,7 @@ class ThreeJSRenderer {
 
     // Light shafts and lens glare, over everything but the ship
     this._sunView.render(this.renderer);
+    if (!piloting) this._probes.render(this.renderer);
     if (!piloting) this._satView.render(this.renderer);          // the spacecraft you ride stands in front of the light shafts
 
     // Pilot mode: the ship is a third pass on a cleared depth buffer

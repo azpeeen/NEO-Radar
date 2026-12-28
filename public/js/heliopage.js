@@ -7,14 +7,17 @@
 var _he = {
   wind: false, edge: false, sheet: true, view: null, load: 0, bins: null, base: 0, field: null, cr0: 1642, recent: {}, tried: 0,
   worker: null, table: null, tableAsk: null, curves: null, curvesAsk: null, a: { wind: 0, edge: 0, sheet: 0, probes: 0 },
-  probes: null, frame: null, dots: null, glide: null, flowT: 0, rate: 0, back: null, chart: '', hud: 0, sel: null, fail: false,
+  probes: null, frame: null, dots: null, glide: null, flowT: 0, rate: 0, wide: false, close: 0, pop: {}, back: null, chart: '', hud: 0, sel: null, fail: false,
 };
 var HE_PHONE = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600;
 var HE_NT = HE_PHONE ? 1296 : 1728, HE_NR = HE_PHONE ? 240 : 360;                 // 6 and 8 turns of the Sun, 0.05 to 165 AU
-var HE_PROBES = [
-  { id: 'v1', name: 'Voyager 1', color: '#FFFFFF', shock: Date.UTC(2004, 11, 16), out: Date.UTC(2012, 7, 25) },
-  { id: 'v2', name: 'Voyager 2', color: '#FFFFFF', shock: Date.UTC(2007, 7, 30), out: Date.UTC(2018, 10, 5) },
-  { id: 'p10', name: 'Pioneer 10', color: '#C6CEDC' }, { id: 'p11', name: 'Pioneer 11', color: '#C6CEDC' }, { id: 'nh', name: 'New Horizons', color: '#DDE7FF' },
+// r: half the width that has to fit the picture, metres. rpm: how fast it turns about its antenna (last known; the Voyagers do not spin)
+var HE_AU_M = 149597870700, HE_PROBES = [
+  { id: 'v1', name: 'Voyager 1', color: '#FFFFFF', shock: Date.UTC(2004, 11, 16), out: Date.UTC(2012, 7, 25), model: 'voyager', r: 4.3, dish: 3.7 },
+  { id: 'v2', name: 'Voyager 2', color: '#FFFFFF', shock: Date.UTC(2007, 7, 30), out: Date.UTC(2018, 10, 5), model: 'voyager', r: 4.3, dish: 3.7 },
+  { id: 'p10', name: 'Pioneer 10', color: '#C6CEDC', model: 'pioneer10', r: 2.7, dish: 2.7, rpm: 4.3, silent: [Date.UTC(2003, 0, 23), 'January 2003'] },
+  { id: 'p11', name: 'Pioneer 11', color: '#C6CEDC', model: 'pioneer10', r: 2.7, dish: 2.7, rpm: 7.1, silent: [Date.UTC(1995, 10, 24), 'November 1995'] },
+  { id: 'nh', name: 'New Horizons', color: '#DDE7FF', model: 'newhorizons', r: 1.9, dish: 2.1, rpm: 5 },
 ];
 function _heJd(t) { return _SIM_EPOCH_JD + t; }
 function _heMsOf(jd) { return (jd - 2440587.5) * 864e5; }
@@ -112,7 +115,7 @@ function _heTick(dt, t) {
   }
   var cr = Math.floor(p + 0.0), key = cr + (_he.recent[cr] ? 'r' : ''); if (_he.curvesAsk !== key) { _he.curvesAsk = key; var fd = _heField(cr); _he.fieldCr = fd && fd.cr; if (fd) _he.worker.postMessage({ type: 'sheet', id: key, c: fd.c, nr: HE_PHONE ? 90 : 170 }); else _he.curves = { id: key, n: 0 }; }
   // How fast the grains go: the clock's own pace when it runs, otherwise one screen in about 14 seconds
-  var F = _he.frame, view = Math.max(0.2, state.cam.dist), pace = Math.min(150, view * 1.1) / 0.248 / 14, sim = state.playing ? state.daysPerSec * state.speed : null;
+  var F = _he.frame, view = Math.max(_he.sel ? 46 : 0.2, state.cam.dist), pace = Math.min(150, view * 1.1) / 0.248 / 14, sim = state.playing ? state.daysPerSec * state.speed : null;
   var rate = sim == null || Math.abs(sim * 86400 - 1) < 0.5 ? pace : sim < 1e-6 ? 0 : Math.max(pace * 0.25, Math.min(pace * 3, sim)); _he.rate = rate; _he.flowT += rate / 365.25 * 3 * dt / 34;
   if (T && A.wind > 0) _heDots(jd, rate * dt, view);
   F.view = view; F.clean = !!_he.view && !state.focusTarget; F.wind = A.wind; F.edge = A.edge; F.sheet = A.sheet * Math.max(0, Math.min(1, (70 - view) / 40)); F.table = T; F.curves = _he.curves;
@@ -120,8 +123,33 @@ function _heTick(dt, t) {
   F.structure = sim ? 1 - Math.max(0, Math.min(1, (Math.log10(sim) - 1.2) / 0.7)) : 1; F.lines = F.structure; F.sheetR = Math.max(3, Math.min(13, view * 1.7)); F.lag = 2 * Math.PI / (H.SID * 420 * H.AUD); F.flowT = _he.flowT; F.flowA = 1;
   F.dots.a = 0.9 * Math.max(0.35, Math.min(1, (420 - view) / 260)); F.dots.size = HE_PHONE ? 1.7 : 2.0;
   _he.probes.forEach(function (q) { q.now = H.probe(q.nodes, jd); var i = q.at.length; if (jd < q.at[q.at.length - 1]) { var a = 0, b = q.at.length - 1; if (jd < q.at[0]) i = 0; else { while (b - a > 1) { var m = (a + b) >> 1; if (q.at[m] <= jd) a = m; else b = m; } i = a + 1; } } q.n = i; q.a = q.now ? 1 : 0; });
-  if (_he.want) { var go = _he.want; _he.want = null; _heGo(_heShot(go, t)); }
+  _heCraft(dt, t); if (_he.want) { var go = _he.want; _he.want = null; _heGo(_heShot(go, t, _he.wide)); }
   _frame.helio = F; _heHud();
+}
+
+/* ── The probes themselves ───────────────────────────────────────────────── */
+
+function _heUnit(v) { var n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n]; }
+function _heSel() { return _he.sel && _he.probes ? _he.probes.find(function (q) { return q.id === _he.sel; }) : null; }
+// Markers on the map, the real thing up close. The antenna looks at the Earth
+function _heCraft(dt, t) {
+  var c = state.cam, q0 = _heSel(), AU = HE_AU_M, L = [], e = orbitPos(PLANETS[2], t), phone = window.innerWidth < 768, now = performance.now() / 6e4;
+  // Next to a probe the camera goes along with it: 17 km every second, so also while still arriving
+  var G = _he.glide; if (q0 && q0.now && (!G || (G.b.at === q0.id && G.t >= 0.55)) && c.dist < 3 && !state.focusTarget) { c.tx = q0.now.p[0]; c.ty = q0.now.p[1]; c.tz = q0.now.p[2]; if (performance.now() - _lastInteractT > 5000 && c.dist < 1e-6) c.theta += 0.0005; }
+  var dir = [Math.cos(c.phi) * Math.sin(c.theta), Math.cos(c.phi) * Math.cos(c.theta), Math.sin(c.phi)], cam = [c.tx + c.dist * dir[0], c.ty + c.dist * dir[1], c.tz + c.dist * dir[2]];
+  _he.close = q0 ? Math.max(0, Math.min(1, (-2.5 - Math.log10(c.dist)) / 3)) : 0;
+  _he.probes.forEach(function (q) {
+    var i = q.info, on = q === q0, P = _he.pop[q.id] || (_he.pop[q.id] = { a: 0, v: 0 }), want = q.now && _he.a.edge > 0.25 ? (on ? 1.5 : 1 - _he.close) : 0, h = Math.min(dt, 0.05);
+    P.v += ((want - P.a) * 90 - P.v * 13) * h; P.a = Math.max(0, P.a + P.v * h); if (!q.now) { q.mark = null; return; }                       // a spring: they pop in as the map opens up
+    var p = q.now.p, off = on && c.tx === p[0] && c.ty === p[1] ? dir.map(function (x) { return -x * c.dist * AU; }) : p.map(function (x, k) { return (x - cam[k]) * AU; });
+    q.mark = { id: q.id, model: i.model, r: i.r, off: off, px: (phone ? 34 : 44) * P.a, up: _heUnit([e.x - p[0], e.y - p[1], (e.z || 0) - p[2]]), ref: [0, 0, 1], roll: i.rpm ? 6.2832 * ((now * i.rpm) % 1) : 0, sun: _heUnit(p.map(function (x) { return -x; })), near: on && _he.close > 0.5, drawn: 0 };
+    if (q.mark.px > 0.5 || q.mark.near) L.push(q.mark);
+  });
+  _he.frame.craft = L;
+}
+/** Wheel and pinch next to a probe: quick through the empty part between the probe and the map */
+function _heDolly(f) {
+  var q = _heSel(), c = state.cam, R = q.info.r / HE_AU_M, void_ = c.dist > 300 / HE_AU_M && c.dist < 3; _he.glide = null; c.dist = Math.max(R * 1.35, Math.min(CAM_MAX_DIST, c.dist * Math.pow(f, void_ ? 7 : 1)));
 }
 
 /* ── Names on the picture ────────────────────────────────────────────────── */
@@ -134,14 +162,14 @@ function _heWhere(q, ms) {
   return ['Where the wind still blows free', 'Past the shock, in the slowed wind', 'Out in interstellar space'][s];
 }
 /** The probe under the pointer */
-function _heHit(x, y) { if (!_he.probes || _he.a.edge < 0.5 || !_frame.helio) return null; var best = null, d = 20; _he.probes.forEach(function (q) { if (!q.now || q.sx == null) return; var D = Math.hypot(q.sx - x, q.sy - y); if (D < d) { d = D; best = q; } }); return best; }
+function _heHit(x, y) { if (!_he.probes || _he.a.edge < 0.5 || !_frame.helio || _he.close > 0.3) return null; var best = null, d = 24; _he.probes.forEach(function (q) { if (!q.now || q.sx == null) return; var D = Math.hypot(q.sx - x, q.sy - y); if (D < d) { d = D; best = q; } }); return best; }
 function _heLabels(g) {
   if (!_he.frame || _he.a.edge < 0.4 || !_frame.helio || state.showNames === false) return; var R = _renderer, H = HelioPhysics, d = state.cam.dist, C = R.camera, e = C.matrixWorld.elements, right = [e[0], e[1], e[2]], up = [e[4], e[5], e[6]];
   g.save(); g.globalAlpha = Math.min(1, (_he.a.edge - 0.4) / 0.4);
   var used = [], fits = function (x, y, w) { if (hudOver(x, y, w)) return false; var ok = !used.some(function (b) { return x < b[0] + b[2] + 6 && x + w + 6 > b[0] && Math.abs(y - b[1]) < 17; }); if (ok) used.push([x, y, w]); return ok; };
   _he.probes.forEach(function (q) {
-    if (!q.now) return; var p = q.now.p, s = ws(p[0], p[1], p[2]); if (!s) return; q.sx = s.x; q.sy = s.y; var on = _he.sel === q.id; g.beginPath(); g.arc(s.x, s.y, on ? 4.5 : 3.2, 0, 6.2832); g.fillStyle = q.color; g.fill(); if (on) { g.beginPath(); g.arc(s.x, s.y, 9, 0, 6.2832); g.lineWidth = 1.5; g.strokeStyle = '#8DB8FF'; g.stroke(); }
-    var c = ws(0, 0, 0); if (c && Math.hypot(c.x - s.x, c.y - s.y) < 26 && !on) return; var w = q.name.length * 7.6; if (fits(s.x + 12, s.y, w)) R._name(g, q.name, s.x + 12, s.y, '#F3F5F9', 14, true); else if (fits(s.x - 12 - w, s.y, w)) R._name(g, q.name, s.x - 10 - w, s.y, '#F3F5F9', 14, true);
+    if (!q.now) return; var p = q.now.p, s = ws(p[0], p[1], p[2]); if (!s) return; q.sx = s.x; q.sy = s.y; var on = _he.sel === q.id; var m = q.mark && q.mark.drawn ? q.mark.px / 2 : 0; if (!m) { g.beginPath(); g.arc(s.x, s.y, on ? 4.5 : 3.2, 0, 6.2832); g.fillStyle = q.color; g.fill(); } if (_he.close > 0.3) return; m = Math.max(6, m * 0.8);
+    var c = ws(0, 0, 0); if (c && Math.hypot(c.x - s.x, c.y - s.y) < 26 && !on) return; var w = q.name.length * 7.6; if (fits(s.x + m + 6, s.y, w)) R._name(g, q.name, s.x + m + 6, s.y, '#F3F5F9', 14, true); else if (fits(s.x - m - 6 - w, s.y, w)) R._name(g, q.name, s.x - m - 4 - w, s.y, '#F3F5F9', 14, true);
   });
   if (d > 130) {
     var put = function (txt, P, col) { var s = ws(P[0], P[1], P[2]), w = txt.length * 7.4; if (s && s.x > 4 && s.x + w < W && fits(s.x, s.y, w)) R._name(g, txt, s.x, s.y, col, 14, true); }, c = H.TS.c, k = 0.72 * H.TS.R;
@@ -156,29 +184,33 @@ function _heLabels(g) {
 /* ── Going there ─────────────────────────────────────────────────────────── */
 
 // Where to look from: the wind from above the Earth's side, the edges from the side, the tail to the right (the panel may cover it)
-function _heShot(view, t) {
+function _heShot(view, t, wide) {
   var e = HelioPhysics.earth(_heJd(t)), ph = window.innerWidth < 768, k = Math.max(1, 1.25 / Math.max(0.45, W / H));
   if (view === 'wind') return { tx: 0, ty: 0, tz: 0, dist: 4.6 * k, theta: Math.PI / 2 - e.lon + 0.5, phi: 0.58 };
   if (view === 'edge') { var a = HelioPhysics.HP.axis, off = ph ? 60 : 95; return { tx: -a[0] * off, ty: -a[1] * off, tz: -a[2] * off * 0.6, dist: 620 * k, theta: Math.atan2(-a[1], a[0]) + 0.30, phi: 0.24 }; }
   var q = _he.probes && _he.probes.find(function (x) { return x.id === view; }), p = q && q.now && q.now.p; if (!p) return null; var r = Math.hypot(p[0], p[1], p[2]);
-  return { tx: p[0], ty: p[1], tz: p[2], dist: 46 * k, theta: Math.atan2(p[0], p[1]) + 0.55, phi: Math.max(-1.2, Math.min(1.2, Math.asin(p[2] / r) + 0.35)) };
+  if (wide) return { tx: p[0], ty: p[1], tz: p[2], dist: 46 * k, theta: Math.atan2(p[0], p[1]) + 0.55, phi: Math.max(-1.2, Math.min(1.2, Math.asin(p[2] / r) + 0.35)), at: view };
+  // Up close: over its shoulder, the Sun and the heliosphere to the left
+  var A = 0.80, sx = -p[0] / r, sy = -p[1] / r, sz = -p[2] / r, vx = sx * Math.cos(A) + sy * Math.sin(A), vy = -sx * Math.sin(A) + sy * Math.cos(A), n = Math.hypot(vx, vy), el = Math.asin(sz) * 0.45 - 0.12;
+  return { tx: p[0], ty: p[1], tz: p[2], dist: q.info.r / HE_AU_M / Math.tan(FOV_RAD / 2) * 1.22 * Math.max(1, 1.05 / Math.max(0.45, W / H)), theta: Math.atan2(-vx / n, -vy / n), phi: -el, at: view };
 }
 function _heGo(to) {
   if (!to) return;
   var c = state.cam, d = to.theta - c.theta; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); _camVTheta = _camVPhi = 0;
-  _he.glide = { a: { tx: c.tx, ty: c.ty, tz: c.tz, dist: c.dist, theta: c.theta, phi: c.phi }, b: to, dth: d, t: 0, T: 1.6 + 0.35 * Math.abs(Math.log10(to.dist / c.dist)) * 2, at: _lastInteractT };
+  _he.glide = { a: { tx: c.tx, ty: c.ty, tz: c.tz, dist: c.dist, theta: c.theta, phi: c.phi }, b: to, dth: d, t: 0, T: Math.min(4.4, 1.6 + 0.7 * Math.abs(Math.log10(to.dist / c.dist))), at: _lastInteractT };
 }
 function _heGlide(dt) {
   var G = _he.glide, c = state.cam; if (_dragMode || _lastInteractT !== G.at || state.focusTarget || _pilot.active) { _he.glide = null; return; }
   G.t = Math.min(1, G.t + dt / G.T); var e = _easeInOutCubic(G.t), A = G.a, B = G.b; c.dist = Math.exp(Math.log(A.dist) + (Math.log(B.dist) - Math.log(A.dist)) * e);
-  var k = Math.abs(B.dist - A.dist) > 0.3 * A.dist ? (c.dist - A.dist) / (B.dist - A.dist) : e; c.tx = A.tx + (B.tx - A.tx) * k; c.ty = A.ty + (B.ty - A.ty) * k; c.tz = A.tz + (B.tz - A.tz) * k; c.theta = A.theta + G.dth * e; c.phi = A.phi + (B.phi - A.phi) * e; if (G.t >= 1) _he.glide = null;
+  var q = B.at && _he.probes.find(function (x) { return x.id === B.at; }); if (q && q.now) { B.tx = q.now.p[0]; B.ty = q.now.p[1]; B.tz = q.now.p[2]; }
+  var k = Math.abs(B.dist - A.dist) > 0.3 * A.dist ? (c.dist - A.dist) / (B.dist - A.dist) : e; if (B.at && B.dist < 1) { var m = Math.min(1, G.t / 0.55); k = 1 - (1 - k) * (1 - m * m * (3 - 2 * m)); } c.tx = A.tx + (B.tx - A.tx) * k; c.ty = A.ty + (B.ty - A.ty) * k; c.tz = A.tz + (B.tz - A.tz) * k; c.theta = A.theta + G.dth * e; c.phi = A.phi + (B.phi - A.phi) * e; if (G.t >= 1) _he.glide = null;
 }
-/** Opens 'wind', 'edge' or one of the probes */
-function heOpen(view) {
+/** Opens 'wind', 'edge' or one of the probes. wide: the probe on the map instead of up close */
+function heOpen(view, wide) {
   if (_pilot.active) return; if (_ev.cur) evStop(true); if (typeof closeMPCDossier === 'function') closeMPCDossier(); if (state.focusTarget) exitFocusSilent(); state.showMag = false;
   var probe = HE_PROBES.some(function (p) { return p.id === view; }); if (!_he.view) { _he.back = { tx: 0, ty: 0, tz: 0, dist: 7, theta: state.cam.theta, phi: 1.0 }; _he.backSel = state.selectedId; state.selectedId = null; renderSelected(); }
-  _he.wind = true; _he.edge = view !== 'wind'; _he.sel = probe ? view : null; _he.view = view === 'wind' ? 'wind' : 'edge'; _he.fail = false; _heSwitches(); if (!_he.load) _heLoad();
-  _he.want = probe && _he.load < 2 ? view : null; if (!_he.want) _heGo(_heShot(view, state.simTime)); _tmEl('helio').classList.remove('open'); _he.hud = 0; _heHud(true);
+  _he.wind = true; _he.edge = view !== 'wind'; _he.sel = probe ? view : null; _he.wide = !!(probe && wide); _he.view = view === 'wind' ? 'wind' : 'edge'; _he.fail = false; _heSwitches(); if (!_he.load) _heLoad();
+  _he.want = probe && _he.load < 2 ? view : null; if (!_he.want) _heGo(_heShot(view, state.simTime, wide)); _tmEl('helio').classList.remove('open'); _he.hud = 0; _heHud(true);
 }
 /** Closes the panel. keep: the drawing stays on the map */
 function heClose(keep) { if (!_he.view) return; _he.view = null; _he.sel = null; if (_he.backSel && !state.selectedId) { state.selectedId = _he.backSel; renderSelected(); } if (!keep) { _he.wind = _he.edge = _he.pinned = false; _heSwitches(); if (_he.back && !state.focusTarget) _heGo(_he.back); } _he.back = null; _heHud(true); }
@@ -209,13 +241,13 @@ function _heHud(now) {
     set('he-sub', q ? _heProbeText(q, ms) : 'The bubble the solar wind blows in the gas between the stars. The Sun moves through that gas at 25 km/s, and it stretches the bubble into a tail.');
     var box2 = _tmEl('he-probes'); if (!box2.children.length) _he.probes.forEach(function (x) { var b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<span></span><small></small><b></b>'; b.children[0].textContent = x.name; b.addEventListener('click', function () { heOpen(x.id); }); box2.appendChild(b); x.row = b; });
     _he.probes.forEach(function (x) { var s = x.now ? _heWhere(x, ms) : ms < x.at[0] ? 'Not launched yet' : _heMsOf(x.nodes[0]) > ms ? 'Not launched yet' : 'No path for this date'; x.row.children[1].textContent = s; x.row.children[2].textContent = x.now ? _heAU(Math.hypot(x.now.p[0], x.now.p[1], x.now.p[2])) : ''; x.row.classList.toggle('on', _he.sel === x.id); x.row.disabled = !x.now; });
-    _tmEl('he-all').hidden = !q;
+    _tmEl('he-all').hidden = _tmEl('he-near').hidden = !q; _tmEl('he-in').hidden = !!q; if (q) set('he-near', state.cam.dist < 1 ? 'See where it is' : 'Go up to it');
   }
 }
 function hudRound(x) { var p = Math.pow(10, Math.max(0, Math.floor(Math.log10(x)) - 1)); return (Math.round(x / p) * p).toLocaleString('en-US'); }
 function _heProbeText(q, ms) {
   if (!q.now) return ''; var p = q.now.p, r = Math.hypot(p[0], p[1], p[2]), e = orbitPos(PLANETS[2], state.simTime), d = Math.hypot(p[0] - e.x, p[1] - e.y, p[2] - (e.z || 0)), i = q.info, s = _heProbeState(q, ms), day = function (m) { var x = new Date(m); return x.getUTCDate() + ' ' + TM_FULL[x.getUTCMonth()] + ' ' + x.getUTCFullYear(); };
-  return _heAU(r) + ' from the Sun, leaving at ' + Math.hypot(q.now.v[0], q.now.v[1], q.now.v[2]).toFixed(1) + ' km/s. A radio signal from the Earth takes ' + _heLight(d) + ' to get there.' + (i.out && s === 2 ? ' It crossed the shock on ' + day(i.shock) + ' and left the heliosphere on ' + day(i.out) + '.' : i.shock && s === 1 ? ' It crossed the shock on ' + day(i.shock) + '.' : '');
+  return _heAU(r) + ' from the Sun, leaving at ' + Math.hypot(q.now.v[0], q.now.v[1], q.now.v[2]).toFixed(1) + ' km/s. A radio signal from the Earth takes ' + _heLight(d) + ' to get there.' + (i.out && s === 2 ? ' It crossed the shock on ' + day(i.shock) + ' and left the heliosphere on ' + day(i.out) + '.' : i.shock && s === 1 ? ' It crossed the shock on ' + day(i.shock) + '.' : '') + (i.silent && ms > i.silent[0] ? ' Nobody has heard from it since ' + i.silent[1] + '.' : '') + (_he.close > 0.5 ? ' The dish is ' + i.dish + ' m wide and points at the Earth.' : '');
 }
 // Speed at the Earth, three weeks back and one ahead: where the needle is, the picture is
 function _heChart(jd) {
@@ -227,7 +259,7 @@ function _heChart(jd) {
 }
 if (typeof window !== 'undefined') window.addEventListener('DOMContentLoaded', function () {
   var on = function (id, f) { var e = _tmEl(id); if (e) e.addEventListener('click', f); };
-  on('he-close', function (e) { e.stopPropagation(); heClose(); }); on('he-out', function () { heOpen('edge'); }); on('he-in', function () { heOpen('wind'); }); on('he-all', function () { heOpen('edge'); });
+  on('he-close', function (e) { e.stopPropagation(); heClose(); }); on('he-out', function () { heOpen('edge'); }); on('he-in', function () { heOpen('wind'); }); on('he-all', function () { heOpen('edge'); }); on('he-near', function () { heOpen(_he.sel, state.cam.dist < 1); });
   on('he-sheet', function () { _he.sheet = !_he.sheet; this.classList.toggle('on', _he.sheet); this.setAttribute('aria-pressed', String(_he.sheet)); });
   on('he-more', function (e) { e.stopPropagation(); var o = _tmEl('helio').classList.toggle('open'); this.setAttribute('aria-expanded', String(o)); _he.chart = ''; _heHud(true); });
   on('tg-wind', function () { _he.wind = !_he.wind; _he.pinned = _he.wind || _he.edge; _he.fail = false; if (!_he.wind && _he.view === 'wind') heClose(true); _heSwitches(); }); on('tg-helio', function () { _he.edge = !_he.edge; _he.pinned = _he.wind || _he.edge; _he.fail = false; if (!_he.edge && _he.view === 'edge') heClose(true); _heSwitches(); });

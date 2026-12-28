@@ -62,6 +62,7 @@ function _zoomAnchor(mx, my, out) {
 }
 
 function mapZoom(f, mx, my) {
+  if (_he.sel && _he.probes) { _heDolly(f); return; }                   // a probe holds the camera
   var c = state.cam, D = Math.max(0.0005, Math.min(CAM_MAX_DIST, c.dist * f));
   _areaFly = null;
   if (D === c.dist) return;

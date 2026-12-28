@@ -12,8 +12,8 @@
   // The planets and the Moon stay on the side; the dots under them open the rest
   const places = [['mercury', 'Mercury'], ['venus', 'Venus'], ['earth', 'Earth'], ['moon', 'Moon'], ['mars', 'Mars'], ['jupiter', 'Jupiter'], ['saturn', 'Saturn'], ['uranus', 'Uranus'], ['neptune', 'Neptune']];
   const more = [['sun', 'Sun'], ['wind', 'Solar wind'], ['edge', 'Heliosphere'], ['station', 'Space Station'], ['io', 'Io'], ['europa', 'Europa'], ['titan', 'Titan'], ['enceladus', 'Enceladus'],
-    ['pluto', 'Pluto'], ['ceres', 'Ceres'], ['1p-halley', 'Halley'], ['apophis', 'Apophis'], ['bennu', 'Bennu'], ['ryugu', 'Ryugu'], ['itokawa', 'Itokawa'], ['eros', 'Eros']];
-  const place = (p) => `<button type="button" data-place="${p[0]}"><img src="${asset('/assets/places/' + p[0] + '.jpg')}" alt="" width="40" height="40"><span>${p[1]}</span></button>`;
+    ['pluto', 'Pluto'], ['ceres', 'Ceres'], ['1p-halley', 'Halley'], ['apophis', 'Apophis'], ['bennu', 'Bennu'], ['ryugu', 'Ryugu'], ['itokawa', 'Itokawa'], ['eros', 'Eros'], ['v1', 'Voyager 1'], ['v2', 'Voyager 2'], ['p10', 'Pioneer 10'], ['nh', 'New Horizons']];
+  const place = (p, i) => `<button type="button" data-place="${p[0]}" style="--i:${i}"><img src="${asset('/assets/places/' + p[0] + '.jpg')}" alt="" width="40" height="40"><span>${p[1]}</span></button>`;
 %>
 <main class="canvas-area" id="stage">
   <section id="sky"><canvas id="radar-canvas"></canvas></section>
@@ -78,10 +78,10 @@
   </section>
 
   <nav id="places" aria-label="Places">
-    <% places.forEach(function (p) { %><%- place(p) %><% }) %>
+    <% places.forEach(function (p, i) { %><%- place(p, i) %><% }) %>
     <button type="button" id="places-more" aria-expanded="false" aria-controls="more"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></i><span>More</span></button>
   </nav>
-  <section id="more" class="pop" aria-label="More places" hidden><% more.forEach(function (p) { %><%- place(p) %><% }) %></section>
+  <section id="more" class="pop" aria-label="More places" hidden><% more.forEach(function (p, i) { %><%- place(p, i) %><% }) %></section>
 
   <!-- The selected asteroid: open text on the map, tied to the dot by a line -->
   <section id="card" class="ann" aria-live="polite">
@@ -124,9 +124,9 @@
       <section class="acts"><button type="button" class="solid" id="he-out">See where the wind ends</button></section>
     </section>
     <section class="c-body" id="he-edge" hidden>
+      <section class="acts"><button type="button" class="solid" id="he-near" hidden>See where it is</button><button type="button" class="ghost" id="he-in">Back to the wind</button><button type="button" class="ghost" id="he-all">See all of it</button></section>
       <section id="he-probes"></section>
-      <p class="note">Blue: where the wind slows down. Pink: where it ends. Both pass through the points where the Voyagers crossed them. Nobody has measured the tail beyond 350 AU, so it fades there.</p>
-      <section class="acts"><button type="button" class="ghost" id="he-in">Back to the wind</button><button type="button" class="ghost" id="he-all">See all of it</button></section>
+      <p class="note">Blue: where the wind slows down. Pink: where it ends. Both pass through the points where the Voyagers crossed them. Nobody has measured the tail beyond 350 AU, so it fades there. The probes are drawn far bigger than they are until you go up to them.</p>
     </section>
   </section>
 

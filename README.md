@@ -254,7 +254,8 @@ src/physics/          ← PURE module — zero DOM, zero canvas, zero fetch
 src/renderer/         ← zero physics dependencies
   canvas2d.js         heliocentric Canvas2D renderer
   rock.js             asteroids up close: measured shape, photographs, shadows
-  heliosphere.js      solar wind, current sheet, termination shock, heliopause, probes
+  heliosphere.js      solar wind, current sheet, termination shock, heliopause
+  probes.js           Voyagers, Pioneers and New Horizons in 3D
 
 src/data/
   catalog.js          47-object high-fidelity NEO catalog with full Keplerian elements
@@ -329,9 +330,10 @@ The short version for visitors is at [`/updates`](https://neoradar.space/updates
 - Heliospheric current sheet in 3D: potential field with the source surface at 2.5 solar radii from the harmonics of the Wilcox Solar Observatory (1976 to 2025) and from GONG maps after that, the last one updated every 6 hours. The side of the sheet the Earth is on agrees with the field measured here 81% of the time over 50 years
 - Heliosphere: termination shock as the sphere of McComas et al. (2019), heliopause as Parker's (1961) source in a uniform wind through the crossings of Voyager 1 (121.6 AU) and Voyager 2 (119.0 AU). 113 AU at the nose and 140 to 187 AU around it, against 110 to 120 and 160 to 180 measured by IBEX (Reisenfeld et al. 2021), which was not used. Interstellar wind at 25.4 km/s from ecliptic (255.7°, 5.1°)
 - Voyager 1 and 2, Pioneer 10 and 11, New Horizons: paths from JPL Horizons, 14 KB for all five
+- The probes in 3D (`src/renderer/probes.js`): NASA/JPL-Caltech VTAD models, in metres, antenna on the Earth, turning at their last known rate (`scripts/buildProbes.mjs`, 2 MB, loaded only out there). On the map they are markers; up close they are at their real size. Pioneer 11 uses the model of its twin, Pioneer 10. The roll of the Voyagers about the antenna is not known here, and the light is far brighter than the Sun is out there
 - The Earth's magnetosphere uses the wind measured on the date of the clock, not only the live one
 - Fixed: NOAA removed `/products/solar-wind/`, so the live wind had been silently off. Now from `/json/rtsw/` (SOLAR-1, ACE, IMAP)
-- Sidebar: the eight planets and the Moon, and a dots button with the rest. Solar wind, heliosphere and probes also in the search
+- Sidebar: the eight planets and the Moon, and a dots button from which the rest flies out. Solar wind, heliosphere and probes also in the search
 - `scripts/helio/build.js` rebuilds the data files; `tests/heliosphere.test.js`, `tests/solarwind.test.js`
 
 ### v4.4 *(2026-12-27)*: down to the stones of real asteroids

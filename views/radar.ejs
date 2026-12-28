@@ -33,6 +33,7 @@
 <script src="<%= asset('/js/moon.js') %>"></script>
 <script src="<%= asset('/js/rock.js') %>"></script>
 <script src="<%= asset('/js/helio.js') %>"></script>
+<script src="<%= asset('/js/probes.js') %>"></script>
 <script src="<%= asset('/js/renderer3d.js') %>"></script>
 <script src="<%= asset('/js/magphysics.js') %>"></script>
 <script src="<%= asset('/js/ringphysics.js') %>"></script>
@@ -2183,6 +2184,7 @@ function _applyFocusTarget(target) {
 }
 
 function enterFocus(target) {
+  if (_he.sel && state.cam.dist < 1) state.cam.dist = 30;      // from beside a probe: start the trip from the map, not from metres away
   // Piloting: every "focus this" entry point (sidebar button, search, deep
   // links) becomes a destination for the autopilot instead
   if (_pilot && _pilot.active) { _pilotSetTarget(target, true); return; }

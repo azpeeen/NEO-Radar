@@ -57,6 +57,7 @@ const ASSET_FILES = {
   '/js/rock.js': path.join(__dirname, 'src', 'renderer', 'rock.js'),
   '/js/rockphysics.js': path.join(__dirname, 'src', 'physics', 'rocks.js'),
   '/js/helio.js': path.join(__dirname, 'src', 'renderer', 'heliosphere.js'),
+  '/js/probes.js': path.join(__dirname, 'src', 'renderer', 'probes.js'),
   '/js/heliophysics.js': path.join(__dirname, 'src', 'physics', 'heliosphere.js'),
 };
 const _assetCache = new Map();
@@ -232,6 +233,9 @@ app.get('/js/rockphysics.js', (req, res) => {
 });
 app.get('/js/helio.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'renderer', 'heliosphere.js'));
+});
+app.get('/js/probes.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'probes.js'));
 });
 app.get('/js/heliophysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'heliosphere.js'));

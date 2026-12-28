@@ -189,7 +189,7 @@ function _hudCrumbs() {
   else { L.push([tg.name, function () { _rdBack(); if (_rkActive() && _rk.on) _rkBack(); }]); if (_rkActive() && _rk.on) L.push([_rk.place ? _rk.place.name : 'On the ground', null]); if (_container.classList.contains('ring-deep')) L.push(['In the rings', null]); } return L;
 }
 function _hudPlace() {
-  var t = state.focusTarget; if (_he.view && !t) return _he.view; if (!t || _exitAnim) return ''; var has = function (id, or) { return document.querySelector('[data-place="' + id + '"]') ? id : or; };
+  var t = state.focusTarget; if (_he.view && !t) return _he.sel && document.querySelector('[data-place="' + _he.sel + '"]') ? _he.sel : _he.view; if (!t || _exitAnim) return ''; var has = function (id, or) { return document.querySelector('[data-place="' + id + '"]') ? id : or; };
   if (t.type === 'planet') return PLANETS[t.idx].key; if (t.type === 'sat') return t.id === 25544 ? 'station' : 'earth'; if (t.type === 'moon') return has(t.id, MOONS_BY_ID[t.id].parent);
   return t.type === 'sun' ? 'sun' : has(String(t.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'), '');
 }
@@ -302,8 +302,14 @@ function renderAlignments() {
 /* ── Panels, and nothing at all ──────────────────────────────────────────── */
 
 var HUD_POPS = { find: null, more: 'places-more', layers: 'layers-btn', menu: 'menu-btn', 'tm-speeds': 'tm-speed', 'tm-go': 'tm-clock' };
+// The places fly out of the dots: how far each one is from them
+function _moreFrom() {
+  var box = _tmEl('more'), d = _tmEl('places-more').querySelector('i').getBoundingClientRect(), x = d.left + d.width / 2, y = d.top + d.height / 2; box.style.cssText = 'visibility:hidden;transition:none;scale:1'; box.hidden = false;
+  var a = box.getBoundingClientRect(); Array.prototype.forEach.call(box.children, function (b) { b.style.setProperty('--dx', Math.round(x - a.left - b.offsetLeft - b.offsetWidth / 2) + 'px'); b.style.setProperty('--dy', Math.round(y - a.top - b.offsetTop - 30) + 'px'); });
+  box.hidden = true; void box.offsetWidth; box.style.cssText = '--ox:' + Math.round(x - a.left) + 'px;--oy:' + Math.round(y - a.top) + 'px'; void box.offsetWidth;
+}
 function popOpen(id, on) {
-  var p = _tmEl(id), was = !p.hidden; if (on == null) on = !was; popClose(id); p.hidden = !on; if (HUD_POPS[id]) _tmEl(HUD_POPS[id]).setAttribute('aria-expanded', on); if (on && id === 'find') renderList();
+  var p = _tmEl(id), was = !p.hidden; if (on == null) on = !was; popClose(id); if (on && id === 'more') _moreFrom(); p.hidden = !on; if (HUD_POPS[id]) _tmEl(HUD_POPS[id]).setAttribute('aria-expanded', on); if (on && id === 'find') renderList();
   if (on && id === 'tm-go') { var ms = _epMs(state.simTime); _tmEl('tm-date').value = new Date(ms + _tmOff(ms)).toISOString().slice(0, 16); }
 }
 function popClose(but) { var any = false; Object.keys(HUD_POPS).forEach(function (id) { var p = _tmEl(id); if (id === but || p.hidden) return; any = true; p.hidden = true; if (HUD_POPS[id]) _tmEl(HUD_POPS[id]).setAttribute('aria-expanded', 'false'); }); if (_ev.open && but !== 'ev-panel') { _evOpen(false); any = true; } if (but !== 'find') _container.classList.remove('finding'); return any; }
@@ -348,7 +354,7 @@ document.addEventListener('DOMContentLoaded', function () {
   $('area-btn').addEventListener('click', function () { popClose(); });
   on('card-close', function () { state.selectedId = null; renderSelected(); renderList(); }); on('fh-live-more', function () { var a = $('focus-hud').classList.toggle('all'); this.textContent = a ? 'Fewer numbers' : 'More numbers'; }); on('fh-open', function () { var o = $('focus-hud').classList.toggle('open'); this.setAttribute('aria-expanded', o); });
   $('focus-hud').addEventListener('click', function (e) { if (window.innerWidth < 768 && !this.classList.contains('open') && !e.target.closest('button')) $('fh-open').click(); });
-  on('places-more', function () { popOpen('more'); }); document.querySelectorAll('[data-place]').forEach(function (b) { b.addEventListener('click', function () { popClose(); if (_ev.cur) evStop(true); if (b.dataset.place === 'station') _satFocusId(25544); else if (b.dataset.place === _hudPlace() && b.dataset.place === 'moon' && (_lu.on || _lu.orb)) _luBack(); else if (b.dataset.place === 'wind' || b.dataset.place === 'edge') heOpen(b.dataset.place); else _hudGo(b.dataset.place); }); });
+  on('places-more', function () { popOpen('more'); }); document.querySelectorAll('[data-place]').forEach(function (b) { b.addEventListener('click', function () { popClose(); if (_ev.cur) evStop(true); if (b.dataset.place === 'station') _satFocusId(25544); else if (b.dataset.place === _hudPlace() && b.dataset.place === 'moon' && (_lu.on || _lu.orb)) _luBack(); else if (/^(wind|edge|v1|v2|p10|nh)$/.test(b.dataset.place)) heOpen(b.dataset.place); else _hudGo(b.dataset.place); }); });
   // Anything outside an open panel closes it
   document.addEventListener('pointerdown', function (e) { hudPeek(); if (!e.target.closest('.pop, #search, #search-open, #layers-btn, #menu-btn, #tm-speed, #tm-clock, #ev-btn, #places-more')) popClose(); }, true); document.addEventListener('pointermove', function () { hudPeek(); }, { passive: true });
   // A button pressed with the mouse gives the keyboard back to the map
