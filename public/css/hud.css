@@ -213,7 +213,7 @@ body { background: var(--deep); color: var(--ink); font-family: var(--font); fon
 #stage #he-probes span { font-size: 16px; font-weight: 550; color: var(--ink); } #stage #he-probes b { grid-area: 1 / 2; font-size: 15px; font-weight: 500; color: var(--ink-2); } #stage #he-probes small { grid-column: 1 / -1; font-size: 14px; line-height: 19px; color: var(--ink-3); } #he-probes button:disabled { opacity: 0.5; }
 @media (max-width: 1180px) { #crumbs { margin-left: 4px; } #search { width: 210px; } .ann { width: 350px; padding-left: 24px; } #repr-notice { max-width: calc(100% - 640px); } }
 @media (max-width: 960px) and (min-width: 768px) { .brand span, #places span { display: none; } #more { left: 78px; } #repr-notice { max-width: 330px; } #stage:is(.focus-active, .ev-on):not(.hud-off) #sky { width: calc(100% - 250px); } }
-@media (max-height: 780px) and (min-width: 768px) { #stage:not(.hud-off, .pilot-active) #sky { height: calc(100% - 84px); } }
+@media (max-height: 780px) and (min-width: 768px) { #stage:not(.hud-off, .pilot-active) #sky { height: calc(100% - 84px); } #stage:not(.hud-off, .pilot-active) #time { background: linear-gradient(rgba(3, 4, 8, 0), rgba(3, 4, 8, 0.72) 32%, var(--deep) calc(100% - 84px)); } }
 
 /* ── Phone: same parts, thumb distance ── */
 @media (max-width: 767px) {

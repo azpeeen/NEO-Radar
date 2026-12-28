@@ -61,11 +61,20 @@ const RELEASES = [
         items: ['The eight planets and the Moon stay on the side. The three dots under them open 21 more places: the Sun, the Space Station, the wind, moons, dwarf planets, asteroids and probes.'],
       },
       {
+        title: 'Sky and comets',
+        items: [
+          'The background is the real sky: 61,293 stars with their real brightness and color, in front of the Milky Way mapped by the Gaia satellite. The planets stand in front of the right stars.',
+          'Comets are at their real size, from a tail of millions of kilometers down to a nucleus a few kilometers wide. Two tails, as in the sky: yellowish dust that curves, blue gas that does not.',
+          'Most of the time a comet is too far from the Sun to have a tail. The panel takes you to the date when it has one.',
+          'Small moons are at their real size too. Phobos used to be drawn 37 times too big.',
+        ],
+      },
+      {
         title: 'Fixed',
         items: [
           'The live wind around the Earth had stopped: NOAA moved its data to another address. It is back, and the panel names the spacecraft that measured it.',
           'The Earth was black on some graphics cards.',
-          'The radar opens faster: 7 MB to download instead of 82, and it no longer freezes while it gets ready.',
+          'The radar opens faster: 8 MB to download instead of 82, and it no longer freezes while it gets ready.',
           'The map runs several times smoother, with the same 41,812 asteroids.',
         ],
       },

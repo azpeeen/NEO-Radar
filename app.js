@@ -48,6 +48,7 @@ const ASSET_FILES = {
   '/js/saturnrings.js': path.join(__dirname, 'src', 'renderer', 'saturnRings.js'),
   '/js/ringphysics.js': path.join(__dirname, 'src', 'physics', 'rings.js'),
   '/js/sun.js': path.join(__dirname, 'src', 'renderer', 'sun.js'),
+  '/js/sky.js': path.join(__dirname, 'src', 'renderer', 'sky.js'),
   '/js/sunphysics.js': path.join(__dirname, 'src', 'physics', 'sun.js'),
   '/js/earth.js': path.join(__dirname, 'src', 'renderer', 'earth.js'),
   '/js/satellites.js': path.join(__dirname, 'src', 'renderer', 'satellites.js'),
@@ -197,6 +198,11 @@ app.get('/js/saturnrings.js', (req, res) => {
 });
 app.get('/js/ringphysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'rings.js'));
+});
+
+// The night sky: stars and Milky Way (renderer only)
+app.get('/js/sky.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'sky.js'));
 });
 
 // The Sun: renderer module + pure physics module (UMD)

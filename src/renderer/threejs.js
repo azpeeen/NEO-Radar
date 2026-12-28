@@ -76,16 +76,6 @@ var PROMO_MIN_PX = 60;
 // screen instead of the floor re-shrinking it to a constant 60 px.
 var FOCUS_FRAME_DIST = 6e-4;
 
-// Same idea for focused moons / dwarf planets / comets: the 'luna' focus
-// framing bottoms out at 5e-5 AU (radar.ejs _setFocusDollyTargets), and a
-// km-scale body (Phobos, 67P) at that range is a sub-pixel dot without a
-// floor. 48 px, frozen at the framing distance — big bodies (Moon, Ceres)
-// beat it at real size, tiny ones read as actual rocks.
-var FOCUS_BODY_MIN_PX = 48;
-var FOCUS_BODY_FRAME_DIST = 5e-5;
-// Worlds over 180 km in radius are always drawn at their real size (same number in radar.ejs)
-var TRUE_SIZE_R = 1.2e-6;
-
 var FOV_DEG = 45;
 
 // Sidereal rotation period in days (negative = retrograde: Venus, Uranus)
@@ -370,39 +360,38 @@ var DWARF_PLANETS = [
 // /data/ephem.json loads ───────────────────────────────────────────────────
 // The page (radar.ejs _elemsFromEpoch) propagates M from epoch_jd to the sim
 // epoch, so Halley (epoch 2061, near perihelion) correctly sits near aphelion
-// in 2026. body = manifest slug prefix; tail_color tints the dust tail (the
-// ion tail is a fixed blue-white). Physical radii are REAL (AU) — the prompt's
+// in 2026. body = manifest slug prefix; spinH = rotation, hours. Physical radii are REAL (AU) — the prompt's
 // r were the km/1e6 inflation again (Halley 5.5e-6 AU ≈ 823 km), kept fixed.
 var COMETS = [
   {
     id: 'halley', name: '1P/Halley', short: '1P/Halley', body: 'halley',
     epoch_jd: 2474040.5,                     // 4 Aug 2061, perihelion 28 Jul 2061
     a: 17.737, e: 0.96658, i: 161.96, node: 59.396, w: 112.05, M: 0.07323,
-    T: 27255.0, r: 3.68e-8, color: 0x8899aa, tail_color: 0xaabbff, minPx: 2.5, // ~5.5 km
+    T: 27255.0, r: 3.68e-8, color: 0x8899aa, minPx: 2.5, spinH: 52.8, // ~5.5 km
   },
   {
     id: 'churyumov', name: '67P/Churyumov-Gerasimenko', short: '67P/C-G',
     body: 'churyumov-gerasimenko', epoch_jd: 2451545.0,
     a: 3.463, e: 0.6411, i: 7.04, node: 50.147, w: 12.783, M: 342.0,
-    T: 2354.0, r: 1.34e-8, color: 0x777766, tail_color: 0xffeeaa, minPx: 2.5, // ~2.0 km
+    T: 2354.0, r: 1.34e-8, color: 0x777766, minPx: 2.5, spinH: 12.4, // ~2.0 km
   },
   {
     id: 'hartley2', name: '103P/Hartley 2', short: '103P/Hartley',
     body: 'hartley_2', epoch_jd: 2451545.0,
     a: 3.475, e: 0.6943, i: 13.61, node: 219.76, w: 181.0, M: 30.0,
-    T: 2365.0, r: 3.9e-9, color: 0x666655, tail_color: 0xffffcc, minPx: 2.5,  // ~0.58 km
+    T: 2365.0, r: 3.9e-9, color: 0x666655, minPx: 2.5, spinH: 18.2,  // ~0.58 km
   },
   {
     id: 'tempel1', name: '9P/Tempel 1', short: '9P/Tempel',
     body: 'tempel_1', epoch_jd: 2451545.0,
     a: 3.123, e: 0.5175, i: 10.47, node: 68.94, w: 178.9, M: 346.0,
-    T: 2016.0, r: 2.0e-8, color: 0x665544, tail_color: 0xffddaa, minPx: 2.5,  // ~3.0 km
+    T: 2016.0, r: 2.0e-8, color: 0x665544, minPx: 2.5, spinH: 40.7,  // ~3.0 km
   },
   {
     id: 'wild2', name: '81P/Wild 2', short: '81P/Wild',
     body: 'wild_2', epoch_jd: 2451545.0,
     a: 3.451, e: 0.5362, i: 3.24, node: 136.07, w: 47.0, M: 87.0,
-    T: 2348.0, r: 1.37e-8, color: 0x554433, tail_color: 0xffcc88, minPx: 2.5, // ~2.05 km
+    T: 2348.0, r: 1.37e-8, color: 0x554433, minPx: 2.5, spinH: 13.5, // ~2.05 km
   },
 ];
 
@@ -627,18 +616,6 @@ function moonOrbitRing(data, simTime, N, pts) {
     pts[k * 3] = op.x; pts[k * 3 + 1] = op.y; pts[k * 3 + 2] = op.z;
   }
   return pts;
-}
-
-// Star color from B−V: Ballesteros (2012) temperature, then a blackbody
-// RGB fit, half-mixed with white (the eye sees stars barely tinted)
-function _bvToRgb(bv) {
-  if (!isFinite(bv)) bv = 0.6;
-  var T = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62)), t = T / 100, r, g, b;
-  r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
-  g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
-  b = t >= 66 ? 255 : (t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307);
-  var c = function (v) { return 0.5 + 0.5 * Math.max(0, Math.min(255, v)) / 255; };
-  return [c(r), c(g), c(b)];
 }
 
 /* ── Seeded PRNG + string hash (deterministic asteroid shapes) ───────────── */
@@ -954,242 +931,63 @@ function generateRockTexture(seed, resolution) {
   return { albedoTexture: albedoTexture, normalTexture: normalTexture, roughnessTexture: roughnessTexture };
 }
 
-/* ── Comet tails (dust + ion), procedural on the GPU ─────────────────────── */
-// One instance per comet, two THREE.Points systems in the MAIN scene (so the
-// tail renders in focus mode too). Nothing is simulated on the CPU: every
-// particle owns four fixed random seeds and the vertex shader derives its
-// position, size and brightness from those seeds plus a handful of uniforms
-// (comet position, anti-solar axis, trailing axis, tail length, activity,
-// time). That gives:
-//  - no gaps or clumps at any time speed (a stateful emitter spaces particles
-//    by how far the comet moved per frame; this has no such dependency),
-//  - tens of thousands of particles for almost no CPU cost,
-//  - sprites sized in WORLD units and projected to pixels, so the tail keeps
-//    its shape from the wide map to a close focus (clamped to a pixel range
-//    so nothing balloons or vanishes),
-//  - round soft sprites (gaussian falloff to exactly zero at the edge), which
-//    is what removes the square, spaced-out look.
-// The scene uses logarithmicDepthBuffer, but these sprites draw with
-// depthTest off and additive blending, so no depth chunks are needed.
-//
-// Physical model, kept simple on purpose:
-//  - Dust follows a syndyne-style fan: each particle has a beta (radiation
-//    pressure over gravity). High beta leaves fast and flies nearly straight
-//    anti-solar, low beta lags and bends toward the trailing side of the orbit.
-//  - Ion is a set of thin straight rays along the anti-solar line with a small
-//    wavy kink, because plasma follows the solar wind, not the orbit.
-//  - Surface brightness falls as each particle spreads (flux conservation:
-//    alpha scales with 1/size), plus a fade with age along the tail.
-
-var COMET_N_DUST = 40000;
-var COMET_N_ION  = 6000;
-var COMET_N_COMA = 14000;
-
-// Radical inverse (Halton): low-discrepancy samples, so the particles cover the
-// tail evenly instead of clumping the way plain Math.random() does. This is what
-// removes the blotchy, mottled look of large soft sprites.
-function cometHalton(i, base) {
-  var f = 1, r = 0;
-  while (i > 0) { f /= base; r += f * (i % base); i = Math.floor(i / base); }
-  return r;
-}
-
+/* ── Comet tails ─────────────────────────────────────────────────────────── */
+// Two tails, as in the sky, painted on one strip that lies along the line from
+// the Sun and turns to face the camera:
+//  - Dust. Sunlight pushes each grain away, the small ones harder. The fine dust
+//    goes nearly straight out, the coarse falls behind along the orbit, and the
+//    tail opens as a curved fan between the two. Grains of one size make a
+//    streamer. It shows sunlight, slightly yellow.
+//  - Gas, torn apart by ultraviolet and carried by the solar wind: thin blue
+//    rays, always straight away from the Sun.
 var COMET_TAIL_VERT = [
-  'uniform vec3  uComet;',
-  'uniform vec3  uAnti;',
-  'uniform vec3  uTrail;',
-  'uniform float uLen;',
-  'uniform float uAct;',
-  'uniform float uTime;',
-  'uniform float uFlow;',
-  'uniform float uPxScale;',
-  'uniform float uMinPx;',
-  'uniform float uMaxPx;',
-  'uniform float uRefPx;',
-  'uniform float uGain;',
-  'uniform vec3  uHot;',
-  'uniform vec3  uCold;',
-  'attribute vec4 aSeed;',
-  'varying vec4 vColor;',
-  '',
+  'uniform vec3 uAnti, uWide; uniform float uLen; varying vec2 vP;',
   'void main() {',
-  '  float a = fract(aSeed.x + uTime * uFlow);',      // age along the tail, 0..1
-  '  float s = pow(a, 1.55);',                         // more particles near the head
-  '  vec3 up = abs(uAnti.z) > 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);',
-  '  vec3 p1 = normalize(cross(uAnti, up));',
-  '  vec3 p2 = cross(uAnti, p1);',
-  '  float u1 = clamp(aSeed.y, 0.001, 1.0);',
-  '  float r  = sqrt(-2.0 * log(u1));',
-  '  float g1 = r * cos(6.2831853 * aSeed.w);',
-  '  float g2 = r * sin(6.2831853 * aSeed.w);',
-  '  vec3 pos;',
-  '  float wSize;',
-  '  float tint = 0.0;',
-  '#ifdef ION',
-  '  float ray   = floor(aSeed.z * 9.0);',
-  '  float ph    = fract(sin(ray * 12.9898) * 43758.5453);',
-  '  float th    = 6.2831853 * ph;',
-  '  float rho   = (0.2 + 0.8 * fract(ph * 7.31)) * (0.003 + 0.014 * s) * uLen;',
-  '  vec3 lat    = (p1 * cos(th) + p2 * sin(th)) * rho;',
-  '  lat += (p1 * g1 + p2 * g2) * (0.0006 + 0.0022 * s) * uLen;',
-  '  float kink  = sin(s * 9.0 + th + uTime * 0.7) * 0.012 * s * uLen;',
-  '  pos = uComet + uAnti * (s * uLen) + lat + p1 * kink + uTrail * (s * s * 0.05 * uLen);',
-  '  wSize = uLen * (0.0012 + 0.028 * s);',
-  '#else',
-  '#ifdef COMA',
-  '  float k3  = sqrt(-2.0 * log(clamp(fract(aSeed.x * 57.31 + aSeed.y * 13.7), 0.001, 1.0)));',
-  '  float g3  = k3 * cos(6.2831853 * fract(aSeed.z * 91.7 + aSeed.w * 3.3));',
-  '  vec3 dir  = normalize(vec3(g1, g2, g3) + 1e-4);',
-  '  float ca  = dot(dir, uAnti);',                       // > 0 on the tail side
-  '  vec3 off;',
-  '  if (aSeed.z < 0.2) {',
-  // sunward fountain: leaves toward the Sun, then the solar wind sweeps it back
-  '    vec3 jd  = normalize(-uAnti * 0.75 + (p1 * g1 + p2 * g2) * 0.35);',
-  '    float jo = sin(3.14159265 * min(a * 1.15, 1.0));',
-  '    off = jd * (uLen * 1.15 * jo) + uAnti * (uLen * 1.7 * a * a) + uTrail * (uLen * 0.5 * a * a);',
-  '  } else {',
-  // shell: compressed on the sunward side, drawn out toward the tail
-  '    float sc = 0.7 + 1.7 * max(ca, 0.0) * a;',
-  '    off = dir * (uLen * pow(a, 2.0) * sc) + uAnti * (uLen * 0.6 * a * a);',
-  '  }',
-  '  pos = uComet + off;',
-  '  wSize = uLen * (0.10 + 0.30 * a);',
-  '  if (aSeed.z < 0.2) wSize *= 1.8;',
-  '#else',
-  '  float beta  = pow(aSeed.z, 0.55);',
-  '  float reach = s * mix(0.55, 1.0, beta);',
-  '  float bend  = s * s * (1.0 - beta) * 0.55;',
-  '  float wid   = uLen * (0.012 + 0.22 * s);',
-  '  vec3 lat    = (p1 * g1 + p2 * g2 * 0.6) * wid * 0.5;',
-  '  tint = clamp(length(vec2(g1, g2 * 0.6)) * 0.22, 0.0, 1.0);',
-  '  pos = uComet + uAnti * (reach * uLen) + uTrail * (bend * uLen) + lat;',
-  '  wSize = uLen * (0.004 + 0.075 * s);',
-  '#endif',
-  '#endif',
-  '  vec4 mv = modelViewMatrix * vec4(pos, 1.0);',
-  '  float depth = -mv.z;',
-  '  if (depth <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vColor = vec4(0.0); return; }',
-  '  float px = clamp(wSize * uPxScale / depth, uMinPx, uMaxPx);',
-  '  float fade = smoothstep(0.0, 0.05, a) * pow(max(1.0 - a, 0.0), 0.85);',
-  '  float spread = uRefPx / max(px, uRefPx);',
-  '  float alpha = min(1.0, uGain * uAct * fade * spread);',
-  '  vColor = vec4(mix(uHot, uCold, clamp(pow(s, 0.6) * 0.65 + tint, 0.0, 1.0)), alpha);',
-  '  gl_PointSize = px;',
-  '  gl_Position = projectionMatrix * mv;',
+  '  float s = position.x; vP = vec2(s, position.y * (0.03 + 0.5 * max(s, 0.0)));',       // in tail lengths
+  '  gl_Position = projectionMatrix * modelViewMatrix * vec4((uAnti * vP.x + uWide * vP.y) * uLen, 1.0);',
   '}',
 ].join('\n');
-
 var COMET_TAIL_FRAG = [
-  'varying vec4 vColor;',
+  'precision highp float; uniform float uK, uC, uTime, uSeed; varying vec2 vP;',
+  'float h1(float x) { return fract(sin(x * 91.17 + uSeed) * 4375.85); }',
+  'float n1(float x) { float i = floor(x), f = x - i; return mix(h1(i), h1(i + 1.0), f * f * (3.0 - 2.0 * f)); }',
   'void main() {',
-  '  vec2 c = gl_PointCoord - 0.5;',
-  '  float d2 = dot(c, c) * 4.0;',                    // 0 at center, 1 at the edge
-  '  if (d2 >= 1.0) discard;',
-  '  float falloff = exp(-d2 * 2.3) * (1.0 - d2);',   // soft, exactly 0 at the edge
-  '  gl_FragColor = vec4(vColor.rgb, vColor.a * falloff);',
-  '  #include <encodings_fragment>',
+  '  float s = max(vP.x, 0.0), w = vP.y, d = s / 0.75, head = smoothstep(-0.006, 0.004, vP.x);',
+  // Dust: between the straight edge (w = 0) and the one left behind along the orbit
+  '  float sg = 0.0032 + 0.026 * d, W = uC * 0.36 * d * sqrt(d), lo = min(W, 0.0), hi = max(W, 0.0), aw = hi - lo;',
+  '  float box = smoothstep(lo - 1.7 * sg, lo + 1.7 * sg, w) * (1.0 - smoothstep(hi - 1.7 * sg, hi + 1.7 * sg, w)) * (1.0 + 3.0 * exp(-aw / sg));',
+  '  float u = clamp(w * sign(W) / max(aw, 1e-4), 0.0, 1.0), open = clamp(aw / (3.0 * sg), 0.0, 1.0);',
+  '  float ray = n1(u * 9.0 + 3.0) * 0.6 + n1(u * 27.0) * 0.28 + n1(u * 71.0) * 0.12;',
+  '  float dust = box * exp(-3.4 * d) * (1.0 - smoothstep(0.6, 1.0, d)) * mix(1.0, 0.35 + 1.3 * ray, open * 0.75) * mix(1.15, 0.55, u * open) * 0.012 / (0.008 + sg * 0.55 + aw * 0.35);',
+  // Gas: rays that leave the head together, with knots running down them
+  '  float gas = 0.0, si = 0.0012 + 0.0042 * s, sway = 0.010 * s * sin(s * 11.0 - uTime * 0.5 + uSeed);',
+  '  for (int i = 0; i < 7; i++) {',
+  '    float k = float(i), o = (h1(k + 0.5) - 0.5) * 0.075 * s + sway * (0.6 + 0.8 * h1(k + 9.0)), t = (w - o) / (si * (0.6 + 1.1 * h1(k + 4.0)));',
+  '    gas += exp(-t * t) * (0.35 + 0.65 * h1(k + 2.0)) * (0.72 + 0.28 * sin(s * (26.0 + 19.0 * h1(k)) - uTime * 1.1 + k * 2.0));',
+  '  }',
+  '  float tg = w / (0.004 + 0.030 * s); gas = (gas * 0.55 + exp(-tg * tg) * 0.5) * exp(-2.1 * s) * (1.0 - smoothstep(0.55, 1.0, s)) * 0.010 / (0.008 + 0.045 * s);',
+  '  vec3 c = (vec3(1.0, 0.90, 0.74) * dust * 1.5 + vec3(0.26, 0.55, 1.0) * gas * 0.55) * uK * head;',
+  '  vec4 o4 = linearToOutputTexel(vec4(1.0 - exp(-c), 1.0));',
+  '  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;',
+  '  gl_FragColor = vec4(max(o4.rgb + n / 255.0 * step(0.002, max(o4.r, o4.b)), 0.0), 1.0);',
   '}',
 ].join('\n');
 
 class CometTail {
   /**
    * @param {THREE.Scene} scene
-   * @param {THREE.Texture} glowTex  unused (sprites are procedural), kept for API
-   * @param {*} tailColor            unused (palette is fixed below)
    * @param {Float32Array} [orbitPts] stride-3 orbit samples in order of motion;
    *        the local tangent gives the trailing direction even when paused
    */
-  constructor(scene, glowTex, tailColor, orbitPts) {
-    this._scene = scene;
+  constructor(scene, orbitPts, seed) {
     this._orbitPts = orbitPts || null;
-    // Same palette as before: white head fading through blue to a blue-violet
-    // tip (linear space). Dust and ion get their own pair.
-    this._dustHot  = new THREE.Color(0xffffff).convertSRGBToLinear();
-    this._dustCold = new THREE.Color(0x88aaff).convertSRGBToLinear();
-    this._ionHot   = new THREE.Color(0xa9cfff).convertSRGBToLinear();
-    this._ionCold  = new THREE.Color(0x7766cc).convertSRGBToLinear();
-    this._comaHot  = new THREE.Color(0xeaf2ff).convertSRGBToLinear();
-    this._comaCold = new THREE.Color(0x88aaff).convertSRGBToLinear();
-    this._smoothActivity = 0;
-    this._time = 0;
-    this._anti  = new THREE.Vector3();
-    this._trail = new THREE.Vector3(0, 1, 0);
-    this._sz    = new THREE.Vector2();
-    this._maxPointPx = 0;
-    // Live multipliers (handy for tuning from the console: comet.tail.tune.dust = 2)
-    this.tune = { dust: 1.0, ion: 1.0, coma: 1.0 };
-    var m = (typeof window !== 'undefined' && window.innerWidth < 768) ? 0.5 : 1;   // fill-rate on phones
-    this.dust = this._makeSystem(Math.round(COMET_N_DUST * m), 'dust');
-    this.ion  = this._makeSystem(Math.round(COMET_N_ION  * m), 'ion');
-    this.coma = this._makeSystem(Math.round(COMET_N_COMA * m), 'coma');
-    scene.add(this.dust.points);
-    scene.add(this.ion.points);
-    scene.add(this.coma.points);
-  }
-
-  _makeSystem(n, kind) {
-    var isIon = kind === 'ion', isComa = kind === 'coma';
-    var seeds = new Float32Array(n * 4);
-    var bases = [2, 3, 5, 7], off = [Math.random(), Math.random(), Math.random(), Math.random()];
-    for (var i = 0; i < n; i++) {
-      for (var k = 0; k < 4; k++) {
-        var h = cometHalton(i + 1, bases[k]) + off[k];     // random per-system shift
-        seeds[i * 4 + k] = h - Math.floor(h);
-      }
-    }
-    var geo = new THREE.BufferGeometry();
-    // 'position' is never read by the shader but three.js sizes the draw call
-    // from it
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
-    var self = this;
-    var mat = new THREE.ShaderMaterial({
-      defines: isIon ? { ION: 1 } : (isComa ? { COMA: 1 } : {}),
-      uniforms: {
-        uComet:   { value: new THREE.Vector3() },
-        uAnti:    { value: new THREE.Vector3(1, 0, 0) },
-        uTrail:   { value: new THREE.Vector3(0, 1, 0) },
-        uLen:     { value: 0.0 },
-        uAct:     { value: 0.0 },
-        uTime:    { value: 0.0 },
-        uFlow:    { value: isIon ? 0.16 : (isComa ? 0.12 : 0.065) },
-        uPxScale: { value: 800.0 },
-        uMinPx:   { value: 1.5 },
-        uMaxPx:   { value: 96.0 },
-        uRefPx:   { value: 6.0 },
-        uGain:    { value: isIon ? 0.12 : (isComa ? 0.17 : 0.105) },
-        uHot:     { value: (isIon ? this._ionHot  : (isComa ? this._comaHot  : this._dustHot)).clone() },
-        uCold:    { value: (isIon ? this._ionCold : (isComa ? this._comaCold : this._dustCold)).clone() },
-      },
-      vertexShader: COMET_TAIL_VERT,
-      fragmentShader: COMET_TAIL_FRAG,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      depthTest: false,
-    });
-    var points = new THREE.Points(geo, mat);
-    points.frustumCulled = false;
-    points.renderOrder = 2;               // after the opaque nucleus/scene
-    points.visible = false;
-    // Pixel scale depends on the live camera + drawing buffer, so refresh it
-    // right before the draw
-    points.onBeforeRender = function (renderer, scene, camera) {
-      renderer.getDrawingBufferSize(self._sz);
-      var pr = renderer.getPixelRatio();
-      if (!self._maxPointPx) {
-        var gl = renderer.getContext();
-        var rng = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
-        self._maxPointPx = rng ? rng[1] : 64;
-      }
-      var u = mat.uniforms;
-      u.uPxScale.value = 0.5 * self._sz.y * camera.projectionMatrix.elements[5];
-      u.uMinPx.value   = 1.5 * pr;
-      u.uMaxPx.value   = Math.min(72 * pr, self._maxPointPx);
-      u.uRefPx.value   = 6.0 * pr;
-      mat.uniformsNeedUpdate = true;
-    };
-    return { geo: geo, mat: mat, points: points, n: n };
+    this._smoothActivity = 0; this._time = 0; this.coma = 0;
+    this._anti = new THREE.Vector3(1, 0, 0); this._trail = new THREE.Vector3(0, 1, 0); this._v = new THREE.Vector3();
+    var geo = new THREE.PlaneGeometry(1.02, 2, 40, 2); geo.translate(0.49, 0, 0);
+    this.U = { uAnti: { value: this._anti }, uWide: { value: new THREE.Vector3(0, 1, 0) }, uLen: { value: 0 }, uK: { value: 0 }, uC: { value: 1 }, uTime: { value: 0 }, uSeed: { value: seed || 0 } };
+    this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.U, vertexShader: COMET_TAIL_VERT, fragmentShader: COMET_TAIL_FRAG, side: THREE.DoubleSide,
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; this.mesh.visible = false; scene.add(this.mesh);
   }
 
   activity() { return this._smoothActivity; }
@@ -1214,7 +1012,7 @@ class CometTail {
     this._trail.normalize();
   }
 
-  update(cometPos, sunPos, distSol, simDt, focusBoost) {
+  update(cometPos, sunPos, distSol, simDt, camPos) {
     var dt = simDt || 1.0;
     this._anti.copy(cometPos).sub(sunPos);
     var d = this._anti.length() || 1e-9;
@@ -1232,36 +1030,78 @@ class CometTail {
     this._updateTrail(cometPos);
     this._time += dt / 60;                      // dt is a ~1-at-60fps pace factor
 
-    var boost = focusBoost ? 1.25 : 1.0;
-    // Lengths in AU from the water production: dust tail, ion tail, coma radius
+    // Lengths in AU from the water production: dust tail, ion tail, radius of the coma
     var sq = Math.sqrt((this.Q1 || 1e28) * g / 5e29);
-    var sys = [this.dust, this.ion, this.coma];
-    var lens = [0.35 * sq, 0.5 * sq, 2.5e5 / 1.496e8 * sq];
-    var tn = [this.tune.dust, this.tune.ion, this.tune.coma];
-    for (var i = 0; i < 3; i++) {
-      var u = sys[i].mat.uniforms;
-      u.uComet.value.copy(cometPos);
-      u.uAnti.value.copy(this._anti);
-      u.uTrail.value.copy(this._trail);
-      u.uLen.value  = lens[i];
-      u.uAct.value  = Math.min(1, 0.35 + act) * boost * tn[i];
-      u.uTime.value = this._time;
-      sys[i].points.visible = true;
+    this.coma = 2.5e5 / 1.496e8 * sq;
+    var U = this.U, len = 0.5 * sq, v = this._v.copy(cometPos).sub(camPos);
+    // The nearer the camera, the brighter what it frames and the shorter its
+    // exposure: the tail thins out, and beside the nucleus it is not seen at all
+    var k = Math.min(1, v.length() / (0.45 * len)); k = k * Math.sqrt(k);
+    this.mesh.visible = k > 0.002; this.mesh.position.copy(cometPos);
+    U.uLen.value = len; U.uK.value = Math.min(1, 0.35 + act) * k; U.uTime.value = this._time;
+    v.addScaledVector(this._anti, len * 0.3); U.uWide.value.crossVectors(this._anti, v);
+    if (U.uWide.value.lengthSq() < 1e-20) U.uWide.value.copy(this._trail); U.uWide.value.normalize(); U.uC.value = this._trail.dot(U.uWide.value);
+  }
+
+  hide() { this.mesh.visible = false; }
+}
+
+/* ── Comet head: the coma and the jets, from a million km to the ground ──── */
+// Dust leaves the nucleus at a steady speed, so the light of the coma falls as
+// 1 / distance from it, at every scale. A camera set for what it frames sees the
+// same glow whether it stands a million km away or ten: the picture is drawn in
+// units of the camera's distance and never changes in one jump. Up close the
+// glow is gathered in jets, over the side in sunlight, turning with the ground.
+var COMET_JETS = 7;
+var COMET_HEAD_VS = 'uniform float uHalf; varying vec2 vP; void main() { vP = position.xy * uHalf; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+var COMET_HEAD_FS = [
+  'precision highp float; uniform float uR, uL, uA, uJ, uHalf; uniform vec2 uAnti; uniform vec3 uJet[' + COMET_JETS + ']; varying vec2 vP;',
+  'void main() {',
+  '  float q = max(length(vP), 1e-7), al = dot(vP, uAnti) / q;',
+  // Sunlight pushes the dust back: short on the side of the Sun, drawn out behind
+  '  float e = exp(-q * (1.0 - 0.45 * al) / uL), g = 1.0 / sqrt(q * q + uR * uR);',
+  '  g *= mix(1.0, mix(0.3, 1.0, smoothstep(0.2, 1.7, q / uR)), uJ);',      // over the ground only the dust in front counts
+  '  float j = 0.0;',
+  '  for (int i = 0; i < ' + COMET_JETS + '; i++) {',
+  '    float l = max(length(uJet[i].xy), 1e-4); vec2 d = uJet[i].xy / l; float x = dot(vP, d), y = vP.x * d.y - vP.y * d.x;',
+  '    float w = 0.10 * uR + (0.07 + 0.16 * (1.0 - l)) * max(x, 0.0), t = y / w;',
+  '    j += uJet[i].z * smoothstep(0.3 * l * uR, 1.5 * uR, x) * exp(-t * t) / max(x, uR);',
+  '  }',
+  '  float c = uA * (g * mix(1.0, 0.35, uJ) + j * uJ * 1.6) * e * (1.0 - smoothstep(0.72, 1.0, length(vP) / uHalf));',
+  '  vec3 col = mix(vec3(0.62, 0.86, 1.0), vec3(1.0, 0.93, 0.84), clamp(0.35 + 0.65 * uJ, 0.0, 1.0));',      // gas from afar, dust up close
+  '  vec4 o = linearToOutputTexel(vec4(1.0 - exp(-col * c), 1.0));',
+  '  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;',
+  '  gl_FragColor = vec4(max(o.rgb + n / 255.0 * step(0.002, o.r), 0.0), 1.0);',
+  '}',
+].join('\n');
+
+class CometHead {
+  constructor(scene, seed) {
+    var J = []; for (var i = 0; i < COMET_JETS; i++) J.push(new THREE.Vector3());
+    this.U = { uHalf: { value: 1 }, uR: { value: 0.01 }, uL: { value: 1 }, uA: { value: 0 }, uJ: { value: 0 }, uAnti: { value: new THREE.Vector2() }, uJet: { value: J } };
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: this.U, vertexShader: COMET_HEAD_VS, fragmentShader: COMET_HEAD_FS,
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.visible = false; scene.add(this.mesh);
+    // Where the jets leave the ground, fixed on it
+    this.src = J.map(function (v, k) { var z = Math.sin(seed * 7.1 + k * 2.4) * 0.8, a = seed * 3.3 + k * 2.399963, r = Math.sqrt(Math.max(0, 1 - z * z)); return new THREE.Vector3(r * Math.cos(a), r * Math.sin(a), z); });
+    this._v = new THREE.Vector3(); this._q = new THREE.Quaternion();
+  }
+
+  /** pos: comet; r: drawn radius; dist: from the camera; coma: its size (all AU);
+   *  anti: away from the Sun; spin: angle of the ground; px: size of a pixel there */
+  update(pos, r, dist, coma, act, anti, spin, px, camera) {
+    this.mesh.visible = act > 0.01; if (!this.mesh.visible) return;
+    var U = this.U, L = Math.max(coma, 2.2 * px) / dist, R = r / dist, half = Math.max(8 * px / dist, Math.min(1.35, 9 * L)), v = this._v, q = this._q.copy(camera.quaternion).conjugate();
+    var near = 1 - Math.min(1, Math.max(0, (Math.log(dist / r) - 2.2) / 4));             // 1 beside the ground, 0 from 500 radii on
+    U.uHalf.value = half; U.uR.value = R; U.uL.value = L; U.uJ.value = near;
+    U.uA.value = Math.min(1, 0.3 + act) * (0.0125 + 0.002 * near) * (near > 0 ? Math.min(1, 0.35 + 0.65 * Math.min(1, dist / (r * 9))) : 1);
+    v.copy(anti).applyQuaternion(q); U.uAnti.value.set(v.x, v.y);
+    var c = Math.cos(spin), s = Math.sin(spin);
+    for (var i = 0; i < COMET_JETS; i++) {
+      var p = this.src[i], lit; v.set(p.x * c - p.y * s, p.x * s + p.y * c, p.z); lit = Math.max(0, 0.25 - v.dot(anti)) / 1.25; v.applyQuaternion(q);
+      U.uJet.value[i].set(v.x, v.y, lit * (0.55 + 0.45 * Math.sin(i * 5.1 + 1)));
     }
-  }
-
-  hide() {
-    this.dust.points.visible = false;
-    this.ion.points.visible = false;
-    this.coma.points.visible = false;
-  }
-
-  dispose() {
-    [this.dust, this.ion, this.coma].forEach(function (s) {
-      if (s.points.parent) s.points.parent.remove(s.points);
-      s.geo.dispose();
-      s.mat.dispose();
-    });
+    this.mesh.position.copy(pos); this.mesh.quaternion.copy(camera.quaternion); this.mesh.scale.setScalar(half * dist);
   }
 }
 
@@ -1954,45 +1794,14 @@ class ThreeJSRenderer {
   }
 
   _buildStars() {
-    // Background starfield — own scene + camera; render() copies only the main
-    // camera's rotation onto it, so the stars sit at infinity and never translate
-    this.starScene = new THREE.Scene();
-    this.starCamera = new THREE.PerspectiveCamera(60, this.W / Math.max(1, this.H), 1, 2000);
+    // Own scene + camera; render() copies only the main camera's rotation onto it,
+    // so the sky sits at infinity and never translates. Same lens as the main
+    // camera: the planets stand in front of the right stars. See sky.js
+    this._skyView = new SkyView(this);
+    this.starScene = this._skyView.scene;
+    this.starCamera = new THREE.PerspectiveCamera(FOV_DEG, this.W / Math.max(1, this.H), 1, 2000);
     this.starCamera.up.set(0, -1, 0);
     this.starCamera.lookAt(0, 0, 1);
-
-    // The real sky: the 5,044 Hipparcos stars brighter than V = 6 (naked-eye
-    // limit), at their true directions in ecliptic J2000, colored by B−V.
-    // Three size classes by magnitude (one PointsMaterial each).
-    var self = this, R = 500;
-    this._starMaterials = [];
-    fetch('/data/stars.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (!d) return;
-      var s = d.s, n = s.length / 5, bins = [[], [], []];
-      for (var i = 0; i < n; i++) {
-        var m = s[i * 5 + 3];
-        bins[m < 1.5 ? 0 : m < 3.5 ? 1 : 2].push(i);
-      }
-      var sizes = [3.4, 2.2, 1.35];
-      bins.forEach(function (idx, b) {
-        var pos = new Float32Array(idx.length * 3), col = new Float32Array(idx.length * 3);
-        idx.forEach(function (i, k) {
-          pos[k * 3] = R * s[i * 5]; pos[k * 3 + 1] = R * s[i * 5 + 1]; pos[k * 3 + 2] = R * s[i * 5 + 2];
-          var c = _bvToRgb(s[i * 5 + 4]), lum = Math.max(0.28, Math.min(1, 0.3 + (6.2 - s[i * 5 + 3]) / 6.5));
-          col[k * 3] = c[0] * lum; col[k * 3 + 1] = c[1] * lum; col[k * 3 + 2] = c[2] * lum;
-        });
-        var geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        var mat = new THREE.PointsMaterial({ size: sizes[b] * self.DPR, sizeAttenuation: false, vertexColors: true,
-          transparent: true, opacity: 0.95, depthWrite: false });
-        if (b === 0) self._starMaterial = mat;
-        self._starMaterials.push(mat);
-        var pts = new THREE.Points(geo, mat);
-        pts.frustumCulled = false;
-        self.starScene.add(pts);
-      });
-    }).catch(function () {});
   }
 
   // Photosphere, corona, glare and light shafts: src/renderer/sun.js
@@ -2199,13 +2008,12 @@ class ThreeJSRenderer {
     });
   }
 
-  // Comets (Parte 5): GLB/sphere nucleus + dashed orbit + coma sprite +
-  // PointLight + a particle CometTail (dust + ion). Coma and tails are
-  // scene-level (world units — a child of the min-px group would inherit its
-  // scale).
+  // Comets: nucleus (shape model, real size), dashed orbit, CometHead (coma and
+  // jets) and CometTail (dust and ion). Head and tails are scene-level: a child
+  // of the min-px group would inherit its scale.
   _buildComets() {
     var self = this;
-    this._comets = (this.opts.comets || []).map(function (cd) {
+    this._comets = (this.opts.comets || []).map(function (cd, ci) {
       var def = cd.def;
       var group = new THREE.Group();
       group.visible = false;
@@ -2217,25 +2025,6 @@ class ThreeJSRenderer {
       }));
       mesh.rotation.x = Math.PI / 2;
       group.add(mesh);
-
-      // Coma: additive radial-gradient sprite, scene-level so its size stays
-      // in world units. Bright blue-white head to match the reference photo;
-      // scale/opacity/pulse are driven per frame in _drawComets.
-      var comaCol = self._col(0xdfeaff);
-      var coma = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: self._glowTexture,
-        color: comaCol,
-        blending: THREE.AdditiveBlending,
-        transparent: true,
-        opacity: 0.0,
-        depthWrite: false,
-      }));
-      coma.visible = false;
-      self.scene.add(coma);
-      // Weak blue-white point light near perihelion. Intensity toggles, never
-      // the light COUNT — a changing count recompiles every material's shader.
-      var light = new THREE.PointLight(0xaaccee, 0.0, 0.6);
-      group.add(light);
 
       // Dashed dark-cyan orbit (world-unit dashes; needs line distances)
       var ogeo = new THREE.BufferGeometry();
@@ -2250,12 +2039,12 @@ class ThreeJSRenderer {
       self.scene.add(orbit);
 
       // Particle tails (dust + ion) — pooled Points added to the main scene
-      var tail = new CometTail(self.scene, self._glowTexture, def.tail_color, cd.orbitPts);
+      var tail = new CometTail(self.scene, cd.orbitPts, ci * 3.7 + 1);
       tail.Q1 = COMET_Q1[def.id] || 1e28;
 
       return {
         def: def, group: group, mesh: mesh, model: null,
-        coma: coma, light: light, orbit: orbit, tail: tail, screen: null,
+        head: new CometHead(self.scene, ci + 1), orbit: orbit, tail: tail, screen: null,
       };
     });
   }
@@ -2408,8 +2197,7 @@ class ThreeJSRenderer {
       this._ship.cam.updateProjectionMatrix();
     }
 
-    var dpr = this.DPR, sz = [3.4, 2.2, 1.35];
-    (this._starMaterials || []).forEach(function (m, k) { m.size = sz[k] * dpr; });
+    this._skyView.resize();
     if (this._mpcPoints) this._mpcPoints.material.size = 1.0 * this.DPR;
   }
 
@@ -2844,11 +2632,11 @@ class ThreeJSRenderer {
 
   /** A shape model (2 to 3 MB, 200,000 triangles) is only fetched and drawn once the
    *  body is more than a dot. px: its radius on the screen */
-  _shape(o, px) {
+  _shape(o, px, coming) {
     var near = px > 6;
-    if (near && o.fetch) { var f = o.fetch; o.fetch = null; f(); }
+    if ((near || coming) && o.fetch) { o.wait = performance.now() + 3000; var f = o.fetch; o.fetch = null; f(); }
     if (o.model) o.model.visible = near;
-    o.mesh.visible = !(o.model && near);
+    o.mesh.visible = !near || !(o.model || (o.wait && performance.now() < o.wait));      // its real shape is on the way: no ball for the first 3 s
     if (o.round) o.mesh.geometry = near ? o.round : this._moonGeoShared;
   }
 
@@ -2880,7 +2668,7 @@ class ThreeJSRenderer {
       d.fetch = function () { self._loadModel(entry.slug, function (inst) {
         if (!inst || d.model) return;
         self._ensureSphericalUVs(inst);
-        self._applyManifestMaterial(inst, texPath, fallbackColor);
+        self._applyManifestMaterial(inst, texPath, fallbackColor, d.head ? 0.55 : 0);      // comets are darker than coal
         d.model = inst; inst.scale.multiplyScalar(1 / inst.userData.mean);
         d.group.add(inst);
       }); };
@@ -2968,7 +2756,7 @@ class ThreeJSRenderer {
     var piloting = !!(ship && ship.active);
     // Pilot mode flies within metres of km-sized bodies, so it brings its own
     // near plane; the map/focus camera keeps the 1e-6 AU default.
-    var near = piloting ? ship.near : (cam.near || 1e-6);
+    var near = piloting ? ship.near : (cam.near || Math.min(1e-6, cam.dist * 0.02));      // a comet is looked at from 10 km away
     if (this.camera.near !== near) {
       this.camera.near = near;
       this.camera.updateProjectionMatrix();
@@ -3048,7 +2836,7 @@ class ThreeJSRenderer {
   // lines, names, asteroid dots) would only cover what the camera came to see
   // The solar wind wants the planets and their orbits, but not 41,000 asteroids on top
   _bare(frame) { return this._clean(frame) || !!(frame.helio && frame.helio.clean); }
-  _clean(frame) { return !!((frame.ring && frame.ring.close) || (frame.earth && frame.earth.near) || (frame.moonb && frame.moonb.near) || (this._rockView.on && this._rockView.px > 30)); }
+  _clean(frame) { return !!((frame.ring && frame.ring.close) || (frame.earth && frame.earth.near) || (frame.moonb && frame.moonb.near) || (this._rockView.on && this._rockView.px > 30) || this._smallNear); }
 
   _drawPlanets(state, frame, dt) {
     var showOrbits = state.showPlanets && state.showOrbits && !this._clean(frame);
@@ -3108,15 +2896,11 @@ class ThreeJSRenderer {
       var dist = this._camDist(mx, my, mz);
       var wpp = this._wpp1 * dist;
       var r = Math.max(m.data.r, 1.5 * wpp);
-      // Focused moon: promo-style floor frozen at the luna framing distance —
-      // Phobos/Deimos read as real rocks instead of 2 px dots, and dollying
-      // in past the frame distance grows them instead of re-shrinking
       if (state.focusTarget && state.focusTarget.type === 'moon' &&
           state.focusTarget.id === id) {
-        if (m.data.r < TRUE_SIZE_R) r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
         if (MOON_MAP[id] && !m.sharp) this._sharpMoon(id, m);
       }
-      m.group.scale.setScalar(r); this._shape(m, r / wpp);
+      m.group.scale.setScalar(r); this._shape(m, r / wpp, !!state.focusTarget && state.focusTarget.type === 'moon' && state.focusTarget.id === id);
       if (m.haze) { m.haze.visible = dist < r * 60; m.haze.material.uniforms.uSun.value.set(-mx, -my, -mz).normalize(); }
 
       // Tidally locked: longitude 0 (the middle of the map, local +X) keeps
@@ -3195,10 +2979,6 @@ class ThreeJSRenderer {
       var dist = this._camDist(f.x, f.y, f.z);
       var wpp = this._wpp1 * dist;
       var r = Math.max(d.def.r, (d.def.minPx || 3) * wpp);
-      if (state.focusTarget && state.focusTarget.type === 'dwarf' &&
-          state.focusTarget.idx === i) {
-        if (d.def.r < TRUE_SIZE_R) r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
-      }
       d.group.scale.setScalar(r); this._shape(d, r / wpp);
       // Slow spin — sphere about its baked pole, GLB about native +Z
       var spin = state.simTime * 0.7;
@@ -3209,7 +2989,7 @@ class ThreeJSRenderer {
     }
   }
 
-  // Parte 5 — comets: nucleus + coma + particle CometTail (dust + ion)
+  // Comets: nucleus, head and tails
   _drawComets(state, frame, dt) {
     if (!this._comets || !frame.comets) return;
     var simDt = frame.simDt || 1.0;
@@ -3220,7 +3000,7 @@ class ThreeJSRenderer {
       c.group.visible = visible;
       c.orbit.visible = visible && !!state.showOrbits && !this._clean(frame);
       if (!visible) {
-        c.screen = null; c.coma.visible = false; c.light.intensity = 0;
+        c.screen = null; c.head.mesh.visible = false;
         if (c.tail) c.tail.hide();
         continue;
       }
@@ -3228,37 +3008,16 @@ class ThreeJSRenderer {
       var dist = this._camDist(f.x, f.y, f.z);
       var wpp = this._wpp1 * dist;
       var r = Math.max(c.def.r, (c.def.minPx || 2.5) * wpp);
-      if (state.focusTarget && state.focusTarget.type === 'comet' &&
-          state.focusTarget.idx === i) {
-        r = Math.max(r, FOCUS_BODY_MIN_PX * this._wpp1 * Math.max(dist, FOCUS_BODY_FRAME_DIST));
-      }
-      c.group.scale.setScalar(r); this._shape(c, r / wpp);
-      var spin = state.simTime * 1.3;
+      var tgC = state.focusTarget; c.group.scale.setScalar(r); this._shape(c, r / wpp, !!tgC && tgC.type === 'comet' && tgC.idx === i);
+      var spin = state.simTime * 2 * Math.PI / (c.def.spinH / 24);
       c.mesh.rotation.y = spin;
       if (c.model) c.model.rotation.z = spin;
 
-      // Particle tails — CometTail owns the smoothed activation (crossing
-      // 2.5 AU ramps up/down over seconds). Emission boosts while focused.
+      // CometTail owns the smoothed activity: it ramps up and down over seconds
       var sunDist = f.sunDist || Math.hypot(f.x, f.y, f.z) || 1e-6;
-      var focusBoost = !!(state.focusTarget && state.focusTarget.type === 'comet' &&
-                          state.focusTarget.idx === i);
-      if (c.tail) {
-        this._cometPos.set(f.x, f.y, f.z);
-        c.tail.update(this._cometPos, this._sunOrigin, sunDist, simDt, focusBoost);
-      }
-      var act = c.tail ? c.tail.activity() : Math.min(1, cometG(sunDist));
-      c.light.intensity = act > 0.02 ? 0.4 * Math.min(1, act * 2) : 0;
-
-      // Coma sprite (scene-level, world units with a px floor so it also reads
-      // on the wide map). Focused comet gets a big bright blue-white bloom head
-      // (50–140 px), like the reference photo; on the map it's a small halo.
-      var comaWorld = c.def.r * 300 * act * (focusBoost ? 3 : 1) + c.def.r * 2;
-      var comaPx = (focusBoost ? (50 + act * 90) : (14 * act + 3)) * wpp;
-      var pulse = 1 + 0.05 * Math.sin(performance.now() * 0.002);
-      c.coma.position.set(f.x, f.y, f.z);
-      c.coma.scale.setScalar(Math.max(comaWorld, comaPx) * pulse);
-      c.coma.material.opacity = focusBoost ? Math.min(0.9, act * 0.6 + 0.3) : act * 0.55;
-      c.coma.visible = act > 0.01;
+      this._cometPos.set(f.x, f.y, f.z);
+      c.tail.update(this._cometPos, this._sunOrigin, sunDist, simDt, this.camera.position);
+      c.head.update(this._cometPos, r, dist, c.tail.coma || 0, c.tail.activity(), c.tail._anti, spin, wpp, this.camera);
 
       var s = this._ws(f.x, f.y, f.z);
       c.screen = s ? { x: s.x, y: s.y, r: Math.max(4, r / wpp) } : null;
@@ -4001,6 +3760,8 @@ class ThreeJSRenderer {
     this._lastNow = now;
 
     var piloting = !!(frame.ship && frame.ship.active);
+    var tgN = state.focusTarget, mN = tgN && tgN.type === 'moon' ? this._moons[tgN.id] : null;                     // beside something small: only it and the sky
+    this._smallNear = !!tgN && (tgN.type === 'comet' ? frame.cam.dist < 4e-6 : !!mN && mN.data.r < 1.2e-6 && frame.cam.dist < mN.data.r * 30);
     this._updateCamera(frame.cam, frame.ship);
     this._drawPlanets(state, frame, dt);
     this._drawMoons(state, frame);
@@ -4019,8 +3780,8 @@ class ThreeJSRenderer {
 
     // Stars live at infinity: copy ONLY the rotation, never the translation
     this.starCamera.quaternion.copy(this.camera.quaternion);
-    var sf = frame.helio && frame.helio.pov ? FOV_DEG : 60;      // from a probe the planets must fall on the right stars
-    if (this.starCamera.fov !== sf) { this.starCamera.fov = sf; this.starCamera.updateProjectionMatrix(); }
+    // With the Sun filling the picture the camera is stopped down, and most stars go
+    this._skyView.update(dt, 1 - 0.75 * (1 - this._sunView.U.uFar.value), this.starCamera.zoom);
 
     if (this.hold) return;                       // the effects are still being prepared (see prepare)
 

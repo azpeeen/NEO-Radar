@@ -183,6 +183,15 @@
         <section class="chips" aria-label="Names on the ground"><button type="button" id="fh-rock-names" class="on" aria-pressed="true">Names</button></section>
         <p class="fh-note"><span class="mouse">Double-click the ground to go down there, as close as you like.</span><span class="touch">Double-tap the ground to go down there, as close as you like.</span></p>
       </section>
+      <!-- A comet (public/js/cometpage.js) -->
+      <section class="fh-part" id="fh-comet" hidden>
+        <section class="kvs">
+          <section class="fh-kv"><span class="k">Nucleus</span><span class="v" id="fh-cm-size"></span></section>
+          <section class="fh-kv"><span class="k">Tail</span><span class="v" id="fh-cm-tail"></span></section>
+        </section>
+        <section class="chips" id="fh-cm-chips" aria-label="How close to look"><button type="button" id="fh-cm-far" aria-pressed="false">Whole tail</button><button type="button" id="fh-cm-near" aria-pressed="false">Nucleus</button></section>
+        <button type="button" class="solid wide" id="fh-cm-go" hidden></button>
+      </section>
       <!-- Saturn's rings (public/js/ringdive.js) -->
       <section class="fh-part" id="fh-ring" hidden>
         <button class="solid wide" id="fh-ring-btn" type="button"><span id="fh-ring-sw">Fly into the rings</span></button>

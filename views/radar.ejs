@@ -28,6 +28,7 @@
 <script src="<%= asset('/js/trajectory.js') %>"></script>
 <script src="<%= asset('/js/saturnrings.js') %>"></script>
 <script src="<%= asset('/js/sun.js') %>"></script>
+<script src="<%= asset('/js/sky.js') %>"></script>
 <script src="<%= asset('/js/earth.js') %>"></script>
 <script src="<%= asset('/js/satellites.js') %>"></script>
 <script src="<%= asset('/js/moon.js') %>"></script>
@@ -53,6 +54,7 @@
 <script src="<%= asset('/js/earthpage.js') %>"></script>
 <script src="<%= asset('/js/moonpage.js') %>"></script>
 <script src="<%= asset('/js/rockpage.js') %>"></script>
+<script src="<%= asset('/js/cometpage.js') %>"></script>
 <script>window.HELIO = { worker: '<%= asset('/js/helioworker.js') %>', sun: '<%= asset('/js/sunphysics.js') %>', phys: '<%= asset('/js/heliophysics.js') %>', wind: '<%= asset('/assets/helio/wind.bin') %>', field: '<%= asset('/assets/helio/field.bin') %>', probes: '<%= asset('/assets/helio/probes.json') %>' };</script>
 <script src="<%= asset('/js/heliopage.js') %>"></script>
 <script src="<%= asset('/js/eventspage.js') %>"></script>
@@ -1185,9 +1187,8 @@ const _frame = {
   neos:    NEOS.map(() => ({ x:0, y:0, z:0 })),
   dwarfPlanets: DWARF_PLANETS.map(() => ({ x:0, y:0, z:0, visible:true })),
   comets:       COMETS.map(() => ({ x:0, y:0, z:0, visible:true, sunDist:99 })),
-  // Comet particle sim pace (see CometTail in renderer3d.js): a FRAME factor
-  // (~1 at 60 fps), NOT sim-days — the pool + per-frame velocities are frame-
-  // tuned, so this stays independent of the simulation clock speed.
+  // Pace of the gas in the comet tails: a FRAME factor (~1 at 60 fps), not
+  // sim-days, so it does not follow the speed of the clock.
   simDt: 1.0,
   selIdx: -1, hovIdx: -1, focusNeoIdx: null, focusMode: false, focusPos: null,
   cone: { active:false, risky:false, count:_CONE_N, upper:_coneUpper, lower:_coneLower },
@@ -1371,7 +1372,7 @@ function tick(now) {
         state.cam.theta = S.theta + om.dTheta * eF;
         state.cam.phi = S.phi + (om.phi - S.phi) * eF;
       } else if (state._focusOrientTarget) {
-        const o = state._focusOrientTarget === 'earth' ? _evOrient(t, 'earth') || _earthOrient(t) : state._focusOrientTarget === 'moon' ? _evOrient(t, 'moon') || _moonOrient(t) : state._focusOrientTarget === 'rock' ? _rkOrient(t) : _cometViewOrient(tp);
+        const o = state._focusOrientTarget === 'earth' ? _evOrient(t, 'earth') || _earthOrient(t) : state._focusOrientTarget === 'moon' ? _evOrient(t, 'moon') || _moonOrient(t) : state._focusOrientTarget === 'rock' ? _rkOrient(t) : state._focusOrientTarget === 'nucleus' ? _cmSunny(tp) : _cometViewOrient(tp);
         let dTheta = o.theta - S.theta;
         while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
         while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
@@ -1397,6 +1398,7 @@ function tick(now) {
         }
         if (_magDolly.t >= 1) _magDolly = null;
       }
+      _cmTick(dt);
       if (!_rd.on && !_luActive() && !_rkActive()) state.cam.dist = Math.max(_focusMinDist, state.cam.dist);
       // Auto-rotate (Eyes signature): slow orbit after 5 s without input
       if (now - _lastInteractT > 5000) state.cam.theta += 0.0006;
@@ -2072,16 +2074,16 @@ function _setFocusDollyTargets(radiusAU, kind) {
   var rEff = Math.max(radiusAU, minWorldR);
   if (kind === 'earth')     _focusDistTarget = radiusAU * (W < H ? 7.6 : 4.4);
   else if (kind === 'sat')  _focusDistTarget = radiusAU * (W < H ? 6.6 : 3.9);
-  // Moons: the 0.00005 AU (~7,500 km) absolute floor keeps tiny moons
-  // (Phobos/Deimos) at a sane framing — their r×8 would be sub-near-plane
-  else if (kind === 'luna') _focusDistTarget = radiusAU > 1.2e-6 ? radiusAU * (W < H ? 7.6 : 4.4) : Math.max(radiusAU * 8, 0.00005);      // 1.2e-6: TRUE_SIZE_R in the renderer
+  // Real size always, Phobos and the comets included. Under 180 km they are not
+  // round: r is the mean, so the framing leaves room for the long side
+  else if (kind === 'luna') _focusDistTarget = radiusAU * (radiusAU > 1.2e-6 ? 1 : 1.35) * (W < H ? 7.6 : 4.4);
   else if (kind === 'gas')  _focusDistTarget = radiusAU * 5;
   else if (kind === 'sun')  _focusDistTarget = radiusAU * (W < H ? 7.6 : 4.4);
   else                      _focusDistTarget = 0.0006;   // asteroids + rocky planets
   // Dolly floor: moons and asteroids may scroll in VERY close; the big
   // bodies keep the tighter surface-hugging floor.
   if (kind === 'luna') {
-    _focusMinDist = radiusAU > 1.2e-6 ? radiusAU * 1.2 : Math.max(radiusAU * 1.2, 8e-6);
+    _focusMinDist = radiusAU * (radiusAU > 1.2e-6 ? 1.2 : 2);
   } else if (kind === 'sun') {
     _focusMinDist = radiusAU * SUN_FLOOR;
   } else if (kind === 'earth') {
@@ -2113,28 +2115,12 @@ function _beginFocusGlide() {
   _lastInteractT = performance.now();
 }
 
-// Camera azimuth/elevation for a cinematic view of a comet. The camera sits
-// ABOVE the orbital plane (mostly along the ecliptic normal), tilted a little
-// to the side and to the solar side. From there the anti-solar ion tail AND the
-// dust tail's bend toward the trailing side both lie across the frame; a pure
-// edge-on side view looks straight down the trailing axis and flattens the
-// curve. Convention matches renderer3d _updateCamera:
-// offset = (cosφ·sinθ, cosφ·cosθ, sinφ).
+// Camera angles that lay a comet's tail across the picture: up and to the left
+// (the panel is on the right), or straight up on a phone. Seen from the side of
+// the Sun and above the orbit, the curve of the dust shows.
 function _cometViewOrient(pos) {
-  var L = Math.hypot(pos.x, pos.y, pos.z || 0) || 1e-9;
-  var ax = pos.x / L, ay = pos.y / L, az = (pos.z || 0) / L;   // anti-solar unit
-  // In-plane perpendicular to the tail (anti × up)
-  var ux = 0, uy = 0, uz = 1;
-  if (Math.abs(az) > 0.9) { uy = 1; uz = 0; }
-  var px = ay*uz - az*uy, py = az*ux - ax*uz, pz = ax*uy - ay*ux;
-  var pl = Math.hypot(px, py, pz) || 1e-9; px/=pl; py/=pl; pz/=pl;
-  // offset dir: 80% up the ecliptic normal, 38% sideways, 28% toward the Sun
-  var dx = px*0.38 - ax*0.28, dy = py*0.38 - ay*0.28, dz = 0.80 + pz*0.38 - az*0.28;
-  var dl = Math.hypot(dx, dy, dz) || 1e-9; dx/=dl; dy/=dl; dz/=dl;
-  return {
-    theta: Math.atan2(dx, dy),
-    phi: Math.max(-1.48, Math.min(1.48, Math.atan2(dz, Math.hypot(dx, dy)))),
-  };
+  var tall = W < H * 1.05;
+  return { theta: Math.PI / 2 - (Math.atan2(pos.y, pos.x) + (tall ? 2.88 : 2.13)), phi: tall ? 0.75 : 0.85 };
 }
 
 // Shared focus-target setup: fills target.a/name/desig, derives the physical
@@ -2191,20 +2177,9 @@ function _applyFocusTarget(target) {
 
   _setFocusDollyTargets(radiusAU, focusKind);
 
-  // Comet focus: pull the camera BACK to frame the whole head + tail (the
-  // default r×8 luna framing dives onto the nucleus, so only a slice of the
-  // tail is ever on screen), and orient to a cinematic side view. Distance
-  // scales with the tail length (∝ activity). Null orient for every other body.
+  // Comet: the whole tail if it has one, the nucleus if it does not
   state._focusOrientTarget = null;
-  if (target.type === 'comet') {
-    var cp = _focusTargetPos(state.simTime);
-    var ds = Math.hypot(cp.x, cp.y, cp.z || 0);
-    var gE = cometG(ds), cid = COMETS[target.idx] && COMETS[target.idx].id;
-    var tailLen = gE < 0.01 ? 0 : 0.5 * Math.sqrt((COMET_Q1[cid] || 1e28) * gE / 5e29);   // ion tail (AU), as drawn
-    _focusDistTarget = Math.max(0.05, tailLen * 0.9); // frame head + full tail
-    _focusMinDist = 0.004;                            // still allow a closer look
-    state._focusOrientTarget = _cometViewOrient(cp);
-  }
+  if (target.type === 'comet') _cmFocus(target);
 
   if (target.type === 'planet' && PLANETS[target.idx].key === 'earth' && !(was && was.type === 'sat')) state._focusOrientTarget = 'earth';
 
@@ -3199,12 +3174,13 @@ cv.addEventListener('wheel',e=>{
       else if (_epActive()) _epDolly(factor);
       else if (_luActive() && _focusFollow) _luDolly(factor);
       else if (_rkActive() && _focusFollow) _rkDolly(factor);
+      else if (_cmOn() && _focusFollow) _cmDolly(factor);
       else state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * factor));
     } else mapZoom(factor, _mouseX, _mouseY);      // whatever is under the cursor stays there
-    // Zooming far out of a focused object (4× the dolly target) leaves focus
+    // Zooming far out of a focused object leaves focus
     // silently — no return glide, the camera keeps this exact distance
     if (state.focusMode && _focusFollow && !_exitAnim && !_epSat() &&
-        !_lu.on && state.cam.dist > (_rkActive() ? 0.02 : _focusDistTarget * (_epEarth() || _luActive() ? 14 : 4))) {
+        !_lu.on && state.cam.dist > _focusFar()) {
       exitFocusSilent();
     }
   }
@@ -3416,6 +3392,7 @@ function _mobileTap(x, y) {
             else if (_epActive()) _epDolly(ratio);
             else if (_luActive() && _focusFollow) _luDolly(ratio);
             else if (_rkActive() && _focusFollow) _rkDolly(ratio);
+            else if (_cmOn() && _focusFollow) _cmDolly(ratio);
             else state.cam.dist = Math.max(minD, Math.min(CAM_MAX_DIST, state.cam.dist * ratio));
           } else mapZoom(ratio, pmx, pmy);
         }
