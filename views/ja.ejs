@@ -1,0 +1,351 @@
+<%# 日本語ページ。英語のページとは独立していて、partials/head は使いません
+    (あちらは lang="en" 固定のため)。将来ここが日本語版のトップになります。 %>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+
+<title>NEO Radar｜地球に近づく小惑星を追う軌道計算エンジン</title>
+<meta name="description" content="NEO Radar は、地球に近づく小惑星 41,812 個をブラウザで追う軌道計算エンジンです。はやぶさが測ったイトカワの形も、そのまま見られます。">
+<meta name="robots" content="index,follow">
+
+<link rel="canonical" href="https://neoradar.space/ja">
+<link rel="alternate" hreflang="ja" href="https://neoradar.space/ja" />
+<link rel="alternate" hreflang="en" href="https://neoradar.space/" />
+
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="NEO Radar｜地球に近づく小惑星を追う軌道計算エンジン">
+<meta property="og:description" content="小惑星 41,812 個をブラウザで追う軌道計算エンジン。はやぶさが測ったイトカワの形も見られます。">
+<meta property="og:image" content="https://neoradar.space/assets/og-live.jpg">
+<meta property="og:url" content="https://neoradar.space/ja">
+
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="<%= asset('/css/styles.css') %>">
+
+<style>
+  /* 日本語は端末が持っている書体で読ませる。ウェブフォントは読み込みません */
+  :root {
+    --jp: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+          "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", "Meiryo", sans-serif;
+  }
+  html, body { background: var(--bg); }
+  body, .ja h1, .ja h2, .ja h3, .ja p, .ja li, .ja a, .ja dt, .ja dd {
+    font-family: var(--jp);
+    font-feature-settings: "palt" 1;
+  }
+  .ja {
+    position: relative;
+    z-index: 1;
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 24px 96px;
+    color: var(--ink-2);
+    line-height: 1.9;
+    text-wrap: pretty;
+  }
+  .ja-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 20px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ja-top .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .ja-top .ver {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--ink-4);
+  }
+  .ja-hero { padding: 72px 0 8px; }
+  .ja h1 {
+    color: var(--ink);
+    font-size: clamp(32px, 5.2vw, 52px);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    margin: 0 0 20px;
+  }
+  .ja h2 {
+    color: var(--ink);
+    font-size: clamp(21px, 3vw, 27px);
+    font-weight: 600;
+    line-height: 1.5;
+    margin: 0 0 18px;
+  }
+  .ja h3 {
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 6px;
+  }
+  .ja section { padding: 48px 0; border-top: 1px solid var(--line); }
+  .ja-hero, .ja section:first-of-type { border-top: 0; }
+  .ja p { margin: 0 0 16px; font-size: 16px; }
+  .ja p:last-child { margin-bottom: 0; }
+  .ja .lede { font-size: 17.5px; color: var(--ink-2); }
+  .ja .note { font-size: 14px; color: var(--ink-3); }
+  .ja a { color: var(--cobalt-soft); }
+
+  .ja-label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    margin-bottom: 14px;
+  }
+
+  .ja-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .ja-list li { font-size: 15.5px; color: var(--ink-3); }
+  .ja-list h3 + p { margin: 0; }
+
+  .ja-figure { margin: 24px 0 0; }
+  .ja-figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md, 12px);
+    background: var(--bg-1);
+  }
+  .ja-figure figcaption {
+    font-size: 13px;
+    color: var(--ink-4);
+    margin-top: 10px;
+  }
+  .ja-shots { display: grid; gap: 32px; }
+
+  .ja-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0 16px;
+    padding: 13px 22px;
+    border-radius: 999px;
+    background: var(--cobalt);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .ja-warn {
+    padding: 14px 18px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md, 12px);
+    font-size: 14.5px;
+    color: var(--ink-2);
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .ja-facts { margin: 0; display: grid; gap: 10px; }
+  .ja-facts div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
+  }
+  .ja-facts dt { color: var(--ink-3); }
+  .ja-facts dd { margin: 0; color: var(--ink); font-family: var(--font-mono); font-size: 14px; }
+
+  .ja-foot {
+    padding: 32px 0 0;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--ink-4);
+  }
+  @media (max-width: 560px) {
+    .ja { padding: 0 18px 72px; }
+    .ja-facts div { flex-direction: column; gap: 2px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="space-bg" aria-hidden="true"></div>
+
+<main class="ja">
+
+  <section class="ja-top">
+    <a class="brand" href="/ja">
+      <img src="/assets/logo.svg" width="34" height="24" alt="">
+      NEO Radar
+    </a>
+    <span class="ver">v <%= siteVersion %>・日本語</span>
+  </section>
+
+  <section class="ja-hero">
+    <span class="ja-label">NEO Radar とは</span>
+    <h1>地球に近づく小惑星を、<br>本物の軌道計算で追う。</h1>
+    <p class="lede">
+      NEO Radar はブラウザで動く軌道計算エンジンです。小惑星センター (MPC) のカタログにある
+      41,812 個の地球近傍小惑星を地図に出し、そのうち 47 個と彗星 5 個については、太陽・8 惑星・月・冥王星の重力を入れた
+      N 体数値積分で軌道を解いています。惑星の位置は NASA/JPL の DE421 暦です。
+    </p>
+    <p>
+      見ているのは絵ではなく計算結果です。時計を進めれば、その時刻に天体が実際にいる場所が出ます。
+      無料で、ソースは MIT ライセンスで公開しています。
+    </p>
+  </section>
+
+  <section>
+    <span class="ja-label">できること</span>
+    <h2>開いてできること</h2>
+    <ul class="ja-list">
+      <li>
+        <h3>太陽系を時間ごと動かす</h3>
+        <p>太陽を中心に、8 惑星と 37 個の衛星、準惑星 2 個 (ケレスと冥王星)、彗星 5 個が今いる場所に並びます。時計は進めることも戻すこともできます。</p>
+      </li>
+      <li>
+        <h3>小惑星を 1 個ずつ調べる</h3>
+        <p>どの点をクリックしても、軌道要素、地球との最小交差距離 (MOID)、ティスラン・パラメータ、推定直径、衝突エネルギーの見積もりが出ます。</p>
+      </li>
+      <li>
+        <h3>探査機が測った地面まで降りる</h3>
+        <p>ベンヌ、リュウグウ、イトカワ、エロスは、探査機が実測した形状モデルで表示され、石の大きさまで降りていけます。</p>
+      </li>
+      <li>
+        <h3>今の地球を見る</h3>
+        <p>気象衛星の雲、雷、オーロラ、地震、そして約 17,000 個の人工衛星と国際宇宙ステーションが現在の位置で出ます。</p>
+      </li>
+      <li>
+        <h3>月面に降りる</h3>
+        <p>月は地表の高さまで拡大でき、アポロ 6 か所の着陸地点には降下段の模型が実際の位置に置かれています。</p>
+      </li>
+      <li>
+        <h3>太陽風と探査機を追う</h3>
+        <p>1963 年以降の太陽風を日付で選べます。ボイジャー 1・2 号、パイオニア 10・11 号、ニューホライズンズの 5 機は 3 次元で、今いる場所に出ます。</p>
+      </li>
+      <li>
+        <h3>アポフィスの 2029 年を見る</h3>
+        <p>2029 年 4 月 13 日の地球接近を、小惑星の側から見ることができます。</p>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <span class="ja-label">イトカワ</span>
+    <h2>小惑星イトカワは、はやぶさが測った形そのままです</h2>
+    <p>
+      NEO Radar のイトカワ (25143 Itokawa) は、はやぶさの AMICA が撮った画像から作られた形状モデル
+      (Gaskell 版、1 辺 512 節点、NASA PDS 公開) を使っています。約 2 メートルの凹凸まで再現されます。
+      自転は探査機の公開ファイル itokawa_gaskell_n3.tpc の自転極と自転速度をそのまま使っています。
+    </p>
+    <p>
+      地名は国際天文学連合 (IAU) の地名表によるもので、ミューゼスの海 (MUSES-C Regio)、内之浦 (Uchinoura Regio)、
+      駒場 (Komaba)、相模原 (Sagamihara) が画面に出ます。地面はダブルクリックで好きなだけ近づけます。
+    </p>
+    <figure class="ja-figure">
+      <img src="<%= asset('/assets/ja/itokawa.jpg') %>" width="1440" height="900"
+           alt="NEO Radar の画面。小惑星イトカワが画面中央にあり、ミューゼスの海と駒場の地名が表示されている" loading="lazy">
+      <figcaption>イトカワ。右の欄に大きさ 535 × 294 × 209 m、自転周期 12 時間 08 分、脱出速度 17 cm/s と出ています。</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <span class="ja-label">画面</span>
+    <h2>画面</h2>
+    <div class="ja-shots">
+      <figure class="ja-figure">
+        <img src="<%= asset('/assets/ja/solar-system.jpg') %>" width="1440" height="900"
+             alt="NEO Radar のレーダー画面。太陽を中心に惑星の軌道と多数の小惑星が表示されている" loading="lazy">
+        <figcaption>レーダー画面。右の欄はアポフィスで、2029 年 4 月 13 日に地球中心から 37,922 km を通ると出ています。</figcaption>
+      </figure>
+      <figure class="ja-figure">
+        <img src="<%= asset('/assets/ja/earth.jpg') %>" width="1440" height="900"
+             alt="NEO Radar の画面。地球と、その周りを回る人工衛星や国際宇宙ステーションが表示されている" loading="lazy">
+        <figcaption>地球。雲、雷、地震、稼働中の人工衛星の数が今の値で出ます。</figcaption>
+      </figure>
+      <figure class="ja-figure">
+        <img src="<%= asset('/assets/ja/home.jpg') %>" width="1440" height="900"
+             alt="NEO Radar の英語トップページ" loading="lazy">
+        <figcaption>英語のトップページ。今月地球の近くを通る小惑星の数が出ます。</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <span class="ja-label">精度</span>
+    <h2>どこまで合っているか</h2>
+    <p>
+      NEO Radar が出す地球接近は、JPL の接近データベースと突き合わせて確認しています。
+      2011 年から 2037 年までの 10 回の接近で、最接近距離の差が最も大きかったもので 993 km でした。
+    </p>
+    <p>
+      アポフィスの 2029 年 4 月 13 日は、JPL が地球中心から 38,011 km、NEO Radar が 37,922 km です。
+      恒星は ESA のヒッパルコス星表から 61,293 個を使っています。
+    </p>
+    <dl class="ja-facts">
+      <div><dt>カタログの小惑星</dt><dd>41,812</dd></div>
+      <div><dt>N 体積分で追う天体</dt><dd>小惑星 47 ・彗星 5</dd></div>
+      <div><dt>惑星の暦</dt><dd>JPL DE421</dd></div>
+      <div><dt>軌道のもと</dt><dd>小惑星センター (MPC)</dd></div>
+      <div><dt>大きさ・自転・衝突監視</dt><dd>JPL SBDB ・ Sentry</dd></div>
+      <div><dt>3 次元形状モデル</dt><dd>1,585</dd></div>
+      <div><dt>ライセンス</dt><dd>MIT</dd></div>
+    </dl>
+    <p class="note" style="margin-top:18px">
+      計算の中身と、わかっていない点は <a href="/methodology">Methodology のページ</a>に書いてあります (英語)。
+    </p>
+  </section>
+
+  <section>
+    <span class="ja-label">レーダー</span>
+    <h2>レーダーを開く</h2>
+    <p class="ja-warn">
+      レーダー本体と、ほかのページは英語です。日本語の画面はまだこのページだけです。
+    </p>
+    <p style="margin-top:20px">
+      <a class="ja-cta" href="/radar">レーダーを開く (英語)</a>
+    </p>
+    <p class="note">
+      WebGL が動くブラウザが必要です。読み込みには少し時間がかかります。
+    </p>
+  </section>
+
+  <section>
+    <span class="ja-label">作者</span>
+    <h2>作った人</h2>
+    <p>
+      ブラジル、バルエリ在住のダヴィ・マルチンス (Davi Martins) が 1 人で作っています。
+      物理計算から画面まで、このサイトのコードはすべて
+      <a href="https://github.com/azpeeen/NEO-Radar" rel="noreferrer">GitHub で公開</a>しています。
+    </p>
+  </section>
+
+  <section>
+    <span class="ja-label">連絡先</span>
+    <h2>連絡先</h2>
+    <p>
+      内容の誤り、日本語の直し、要望などがあれば連絡してください。日本語で書いていただいて構いません。
+    </p>
+    <p>
+      メール: <a href="mailto:davimartins.2611@gmail.com">davimartins.2611@gmail.com</a><br>
+      GitHub: <a href="https://github.com/azpeeen/NEO-Radar/issues" rel="noreferrer">github.com/azpeeen/NEO-Radar/issues</a>
+    </p>
+  </section>
+
+  <section class="ja-foot">
+    軌道: 小惑星センター ・ 惑星: JPL DE421 ・ 接近情報: NASA NeoWs<br>
+    © 2026 NEO Radar
+  </section>
+
+</main>
+
+</body>
+</html>

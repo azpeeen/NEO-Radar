@@ -263,6 +263,7 @@ app.use('/radar',       require('./routes/radar'));
 app.use('/asteroid',    require('./routes/asteroid'));
 app.use('/methodology', require('./routes/methodology'));
 app.use('/about',       require('./routes/about'));
+app.use('/ja',          require('./routes/ja'));
 app.use('/updates',     require('./routes/updates'));
 app.use('/api/updates', require('./routes/updates').api);
 app.use('/api/earth',   require('./routes/earth'));
