@@ -70,12 +70,11 @@ var EARTH_FS = [
   '  float q = (1.0 + h) / 1.0035, oz = 0.00235 / sqrt(max(1.0 - q * q * (1.0 - mu * mu), 0.0025)) * (h > 0.0035 && mu > 0.0 ? 0.0 : 1.0);',
   '  return exp(-min(BR * a + BM * 1.11 * m + BO * oz, 60.0));',
   '}',
-  // Share of the Sun the Moon leaves uncovered at point p (Earth radii)
+  // Share of the sunlight the Moon lets through to point p (Earth radii)
+  ECLIPSE_GLSL,
   'float eclipse(vec3 p) {',
-  '  vec3 m = uMoon - p; float d = length(m), rm = 0.2725 / d, rs = 0.0046542, s = length(cross(m / d, uSun));',
-  '  if (dot(m, uSun) < 0.0 || s > rs + rm) return 1.0;',
-  '  float k = min(1.0, rm * rm / (rs * rs));',
-  '  return 1.0 - k * (1.0 - smoothstep(abs(rs - rm) * 0.9, rs + rm, s));',
+  '  vec3 m = uMoon - p; float d = length(m); if (dot(m, uSun) < 0.0) return 1.0;',
+  '  return 1.0 - cover(length(cross(m / d, uSun)), 0.0046542, 0.2725 / d);',
   '}',
 
   // ── Noise ── (tileable texture: r soft, g billows, b fine) on three planes, so it has no poles

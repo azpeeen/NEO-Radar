@@ -1693,6 +1693,7 @@ class ThreeJSRenderer {
     this._buildCone();
     this._helio = new HelioView(this);                // src/renderer/heliosphere.js
     this._probes = new ProbeView(this);               // src/renderer/probes.js
+    this._shadows = new ShadowView(this);             // src/renderer/shadows.js
 
     // MPC point cloud — created lazily via setMPC() once the catalog loads
     this._mpcPoints = null;
@@ -1841,6 +1842,7 @@ class ThreeJSRenderer {
     // pole points at ecliptic north (+Z) and the sidereal spin is rotation.z.
     this._sphereGeoHi = new THREE.SphereGeometry(1, 32, 16);
     this._sphereGeoHi.rotateX(Math.PI / 2);
+    this._sphereGeoFine = new THREE.SphereGeometry(1, 144, 72).rotateX(Math.PI / 2);      // up close
     this.planets = (this.opts.planets || []).map(function (def, i) {
       var group = new THREE.Group();
       group.visible = false;
@@ -1895,7 +1897,7 @@ class ThreeJSRenderer {
         // radii (C ring to F ring), shadows both ways, and the boulders up
         // close. The globe gets a finer mesh because from the rings its limb
         // fills the sky, and 32 segments read as a polygon.
-        sphere.geometry = new THREE.SphereGeometry(1, 144, 72).rotateX(Math.PI / 2);
+        sphere.geometry = self._sphereGeoFine;
         self._rings = new SaturnRings(self, group, mat);
         ring = self._rings.disc;
       }
@@ -2131,9 +2133,9 @@ class ThreeJSRenderer {
   _titanHaze() {
     // The disc is worked out per pixel, so the edge is a true circle however few triangles draw it
     // (and drawn without the depth test, which cannot tell 150 km apart; only shown from near Titan)
-    var mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uSun: { value: new THREE.Vector3(1, 0, 0) } },
+    var mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { uSun: { value: new THREE.Vector3(1, 0, 0) }, uLit: { value: 1 } },
       vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 vW, vO, vS; varying float vR; uniform vec3 uSun; void main() { vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); vW = mvPosition.xyz; vO = modelViewMatrix[3].xyz; vR = length(modelViewMatrix[0].xyz) * 1.045; vS = mat3(viewMatrix) * uSun; gl_Position = projectionMatrix * mvPosition;\n#include <logdepthbuf_vertex>\n}',
-      fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec3 vW, vO, vS; varying float vR; void main() {\n#include <logdepthbuf_fragment>\nvec3 d = normalize(vW), o = vO / vR; float b = dot(o, d); vec3 q = o - d * b; float c = sqrt(max(0.0, 1.0 - dot(q, q))); vec3 n = normalize(d * (b - c) - o); float day = smoothstep(-0.30, 0.42, dot(n, normalize(vS))), rim = 1.0 - c, edge = smoothstep(0.0, 0.26, c), body = 0.52 + 0.42 * pow(rim, 2.0); vec3 k = mix(vec3(0.62, 0.33, 0.085), vec3(0.30, 0.30, 0.56), smoothstep(0.72, 0.96, rim)); gl_FragColor = linearToOutputTexel(vec4(k * day, body * edge * mix(0.30, 1.0, day))); }' });
+      fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform float uLit; varying vec3 vW, vO, vS; varying float vR; void main() {\n#include <logdepthbuf_fragment>\nvec3 d = normalize(vW), o = vO / vR; float b = dot(o, d); vec3 q = o - d * b; float c = sqrt(max(0.0, 1.0 - dot(q, q))); vec3 n = normalize(d * (b - c) - o); float day = smoothstep(-0.30, 0.42, dot(n, normalize(vS))), rim = 1.0 - c, edge = smoothstep(0.0, 0.26, c), body = 0.52 + 0.42 * pow(rim, 2.0); vec3 k = mix(vec3(0.62, 0.33, 0.085), vec3(0.30, 0.30, 0.56), smoothstep(0.72, 0.96, rim)); gl_FragColor = linearToOutputTexel(vec4(k * day * uLit, body * edge * mix(0.30, 1.0, day))); }' });
     var m = new THREE.Mesh(new THREE.SphereGeometry(1.06, 96, 48), mat); m.renderOrder = 3; return m;
   }
 
@@ -2862,6 +2864,7 @@ class ThreeJSRenderer {
       var angleRad = iauSpin(p.def.key, SIM_EPOCH_D_TT + state.simTime);
       if (frame.mag && frame.mag.key === p.def.key && frame.mag.W != null) angleRad = frame.mag.W;
       p.sphere.rotation.z = angleRad;
+      if (!p.def.ring) p.sphere.geometry = r > 40 * wpp ? this._sphereGeoFine : this._sphereGeoHi;
       if (p.def.ring && this._rings) this._rings.update(f, r, angleRad, frame.ring || null);
       if (i === this._earthIdx) { this._earthView.update(frame.earth, r, angleRad, dt); p.sphere.visible = !this._earthView.on; this._satView.update(frame.sats || null, p.group, dt); }
       var conj = !!f.conj;
@@ -3769,6 +3772,7 @@ class ThreeJSRenderer {
     this._rockView.update(piloting ? null : frame.rock, dt);
     this._drawDwarfPlanets(state, frame, dt);
     this._drawComets(state, frame, dt);
+    this._shadows.update();
     this._drawNEOs(state, frame);
     this._drawConeMesh(state, frame);
     this._drawMPCAsteroids(state, frame);

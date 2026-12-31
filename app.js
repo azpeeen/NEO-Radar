@@ -49,6 +49,8 @@ const ASSET_FILES = {
   '/js/ringphysics.js': path.join(__dirname, 'src', 'physics', 'rings.js'),
   '/js/sun.js': path.join(__dirname, 'src', 'renderer', 'sun.js'),
   '/js/sky.js': path.join(__dirname, 'src', 'renderer', 'sky.js'),
+  '/js/shadows.js': path.join(__dirname, 'src', 'renderer', 'shadows.js'),
+  '/js/shadowphysics.js': path.join(__dirname, 'src', 'physics', 'shadows.js'),
   '/js/sunphysics.js': path.join(__dirname, 'src', 'physics', 'sun.js'),
   '/js/earth.js': path.join(__dirname, 'src', 'renderer', 'earth.js'),
   '/js/satellites.js': path.join(__dirname, 'src', 'renderer', 'satellites.js'),
@@ -198,6 +200,14 @@ app.get('/js/saturnrings.js', (req, res) => {
 });
 app.get('/js/ringphysics.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'physics', 'rings.js'));
+});
+
+// Eclipses: renderer module + pure physics module (UMD)
+app.get('/js/shadows.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'renderer', 'shadows.js'));
+});
+app.get('/js/shadowphysics.js', (req, res) => {
+  res.sendFile(path.join(__dirname, 'src', 'physics', 'shadows.js'));
 });
 
 // The night sky: stars and Milky Way (renderer only)

@@ -29,6 +29,7 @@
 <script src="<%= asset('/js/saturnrings.js') %>"></script>
 <script src="<%= asset('/js/sun.js') %>"></script>
 <script src="<%= asset('/js/sky.js') %>"></script>
+<script src="<%= asset('/js/shadows.js') %>"></script>
 <script src="<%= asset('/js/earth.js') %>"></script>
 <script src="<%= asset('/js/satellites.js') %>"></script>
 <script src="<%= asset('/js/moon.js') %>"></script>
@@ -38,6 +39,7 @@
 <script src="<%= asset('/js/renderer3d.js') %>"></script>
 <script src="<%= asset('/js/magphysics.js') %>"></script>
 <script src="<%= asset('/js/ringphysics.js') %>"></script>
+<script src="<%= asset('/js/shadowphysics.js') %>"></script>
 <script src="<%= asset('/js/sunphysics.js') %>"></script>
 <script src="<%= asset('/js/earthphysics.js') %>"></script>
 <script src="<%= asset('/js/moonphysics.js') %>"></script>
@@ -55,6 +57,7 @@
 <script src="<%= asset('/js/moonpage.js') %>"></script>
 <script src="<%= asset('/js/rockpage.js') %>"></script>
 <script src="<%= asset('/js/cometpage.js') %>"></script>
+<script src="<%= asset('/js/shadowpage.js') %>"></script>
 <script>window.HELIO = { worker: '<%= asset('/js/helioworker.js') %>', sun: '<%= asset('/js/sunphysics.js') %>', phys: '<%= asset('/js/heliophysics.js') %>', wind: '<%= asset('/assets/helio/wind.bin') %>', field: '<%= asset('/assets/helio/field.bin') %>', probes: '<%= asset('/assets/helio/probes.json') %>' };</script>
 <script src="<%= asset('/js/heliopage.js') %>"></script>
 <script src="<%= asset('/js/eventspage.js') %>"></script>
@@ -1398,7 +1401,7 @@ function tick(now) {
         }
         if (_magDolly.t >= 1) _magDolly = null;
       }
-      _cmTick(dt);
+      _cmTick(dt); _swTick(dt);
       if (!_rd.on && !_luActive() && !_rkActive()) state.cam.dist = Math.max(_focusMinDist, state.cam.dist);
       // Auto-rotate (Eyes signature): slow orbit after 5 s without input
       if (now - _lastInteractT > 5000) state.cam.theta += 0.0006;
@@ -1442,6 +1445,7 @@ function tick(now) {
 
   _renderer.render(state, _frame);
   if (!state.hudOff) { areaLabels(_renderer.octx); _earthLabels(_renderer.octx); _moonLabels(_renderer.octx); _rkLabels(_renderer.octx); _heLabels(_renderer.octx); hudLine(_renderer.octx); }
+  if (!state.hudOff) _swLabels(_renderer.octx);
   _evLabels(_renderer.octx);
   _rdHud(now);
   _epHud(); _luHud(); _rkHud();

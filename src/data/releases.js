@@ -70,6 +70,14 @@ const RELEASES = [
         ],
       },
       {
+        title: 'Eclipses, here and out there',
+        items: [
+          "A solar eclipse now shows the outline of the Moon's shadow on the globe, and the Sun as it looks from the middle of it. Move the mouse over the Earth to see how much light each place loses.",
+          'The moons cast their shadows on Jupiter, Saturn and Mars, and go dark when they cross the shadow of their planet. The panel tells you when the next one is and takes you there.',
+          "Jupiter's clouds no longer burn to white.",
+        ],
+      },
+      {
         title: 'Fixed',
         items: [
           'The live wind around the Earth had stopped: NOAA moved its data to another address. It is back, and the panel names the spacecraft that measured it.',
