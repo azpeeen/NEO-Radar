@@ -61,6 +61,7 @@
 <script>window.HELIO = { worker: '<%= asset('/js/helioworker.js') %>', sun: '<%= asset('/js/sunphysics.js') %>', phys: '<%= asset('/js/heliophysics.js') %>', wind: '<%= asset('/assets/helio/wind.bin') %>', field: '<%= asset('/assets/helio/field.bin') %>', probes: '<%= asset('/assets/helio/probes.json') %>' };</script>
 <script src="<%= asset('/js/heliopage.js') %>"></script>
 <script src="<%= asset('/js/eventspage.js') %>"></script>
+<script src="<%= asset('/js/alertspage.js') %>"></script>
 <script src="<%= asset('/js/areapick.js') %>"></script>
 <script src="<%= asset('/js/hudpage.js') %>"></script>
 
@@ -1444,9 +1445,11 @@ function tick(now) {
   _heTick(dt, t);
 
   _renderer.render(state, _frame);
+  _epTags.length = 0;
   if (!state.hudOff) { areaLabels(_renderer.octx); _earthLabels(_renderer.octx); _moonLabels(_renderer.octx); _rkLabels(_renderer.octx); _heLabels(_renderer.octx); hudLine(_renderer.octx); }
   if (!state.hudOff) _swLabels(_renderer.octx);
   _evLabels(_renderer.octx);
+  if (!state.hudOff) _swText(_renderer.octx);
   _rdHud(now);
   _epHud(); _luHud(); _rkHud();
   hudTick(dt, now);

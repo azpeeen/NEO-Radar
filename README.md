@@ -504,11 +504,9 @@ The comets land on their real perihelia: Halley 2061-07-28, 67P 2021-11-02 and 2
 
 <div align="center">
 
-**Davi Martins** — [@azpeeen](https://github.com/azpeeen)
+**Davi Martins** — [@azpeeen](https://github.com/azpeeen) · [contact@neoradar.space](mailto:contact@neoradar.space)
 
 Full-stack developer and co-founder of [Inova](https://inova-rouge.vercel.app).  
 Building systems of complexity disproportionate to age and context.
-
-*MIT Early Action · November 2026*
 
 </div>

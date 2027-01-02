@@ -27,15 +27,15 @@ function _swSun(g, x, y, r, o) {
   if (o.k > 0.9995) { var C = g.createRadialGradient(x, y, r * 0.98, x, y, r * 1.6); C.addColorStop(0, 'rgba(235,240,255,0.85)'); C.addColorStop(1, 'rgba(235,240,255,0)'); g.fillStyle = C; g.fillRect(x - r * 2, y - r * 2, r * 4, r * 4); }      // the corona, only when nothing else is left
   g.fillStyle = '#070a12'; g.beginPath(); g.arc(x + o.x * r, y - o.y * r, r * o.a, 0, 6.2832); g.fill(); g.restore();
 }
-// A ring around the axis of the shadow, brought down to the ground
+// A ring around the axis of the shadow, brought down to the ground; gives its highest and lowest points
 function _swRing(g, E, r, col, dash) {
-  var pts = [], pen = false, low = null, q = new THREE.Vector3(); g.strokeStyle = col; g.lineWidth = 1.2; g.setLineDash(dash || []); g.beginPath();
+  var pen = false, top = null, low = null, q = new THREE.Vector3(); g.strokeStyle = col; g.lineWidth = 1.2; g.setLineDash(dash || []); g.beginPath();
   for (var i = 0; i <= 180; i++) {
     var f = i / 180 * 2 * Math.PI; q.copy(E.ax).addScaledVector(E.u, Math.cos(f) * r).addScaledVector(E.v, Math.sin(f) * r); var h = 1 - q.lengthSq(), s = null;
     if (h > 0.0004) { q.addScaledVector(E.S, Math.sqrt(h)); s = _epScreen([q.x, q.y, q.z]); }
-    if (!s) { pen = false; continue; } if (pen) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); pen = true; if (!low || s.y < low.y) low = s;
+    if (!s) { pen = false; continue; } if (pen) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); pen = true; if (!top || s.y < top.y) top = s; if (!low || s.y > low.y) low = s;
   }
-  g.stroke(); g.setLineDash([]); return low;
+  g.stroke(); g.setLineDash([]); return top && [top, low];
 }
 // The name of each shadow, and a ring around the ones too small to find
 function _swNames(g) {
@@ -46,28 +46,53 @@ function _swNames(g) {
   });
   g.restore();
 }
+function _swClose() { var d = state.cam.dist * EP_AU; return _ep.layer || d > 9e4 || d < 9e3 ? null : _swEarth(); }
 function _swLabels(g) {
-  _swNames(g);
-  var E = _swEarth(); if (!E || _ep.layer || state.cam.dist * EP_AU > 9e4 || state.cam.dist * EP_AU < 9e3) return; g.save();
+  _swNames(g); _sw.rings = [];
+  var E = _swClose(); if (!E) return; g.save();
   if (_sw.half !== E.D.toFixed(1)) { _sw.half = E.D.toFixed(1); var a = 0, b = 2.2 * SW_RS, rm = SW_RM / (E.D - 0.8); for (var i = 0; i < 24; i++) { var m = (a + b) / 2; if (ShadowPhysics.cover(m, SW_RS, rm, 60) > 0.5) a = m; else b = m; } _sw.hr = a * E.D; }
   var t = _swRing(g, E, E.pen, 'rgba(255,255,255,0.62)', [4, 5]), h = _swRing(g, E, _sw.hr, 'rgba(255,214,140,0.75)');
-  if (t && W >= 700) _epTag(g, t.x + 8, t.y - 8, "Edge of the Moon's shadow", 'rgba(230,236,250,0.92)'); if (h && W >= 700 && (!t || Math.hypot(h.x - t.x, h.y - t.y) > 26)) _epTag(g, h.x + 8, h.y - 8, 'Half of the Sun covered', 'rgba(255,222,160,0.95)');
+  _sw.rings = W < 700 ? [] : [[t, "Edge of the Moon's shadow", 'rgba(230,236,250,0.92)'], [h, 'Half of the Sun covered', 'rgba(255,222,160,0.95)']].filter(function (x) { return x[0]; });
   // The Sun from the middle of the shadow (beside the globe, so it does not sit on the dark part), from where you are, and from under the mouse
-  var r = W < 700 ? 15 : 18, put = function (p, dx, dy) { var s = _epScreen([p.x, p.y, p.z]); if (!s) return null; var o = _swLook(E, p); _swSun(g, s.x + dx, s.y + dy, r, o); return o; };
+  var r = W < 700 ? 15 : 18, put = function (p, dx, dy) { var s = _epScreen([p.x, p.y, p.z]); if (!s) return null; var o = _swLook(E, p), x = s.x + dx, y = s.y + dy, e = r * 1.62; _swSun(g, x, y, r, o); _epTags.push([x - e, y - e, x + e, y + e]); };
   if (E.miss < 0.995) {
     var c = E.ax.clone().addScaledVector(E.S, Math.sqrt(1 - E.miss * E.miss)), q = _epScreen([c.x, c.y, c.z]), G = _renderer._earthView.group, gc = ws(G.position.x, G.position.y, G.position.z);
     if (q && gc) {
       var gr = G.scale.x / (_renderer._wpp1 * _renderer._camDist(G.position.x, G.position.y, G.position.z)), tall = W < 700, big = tall ? 24 : 34, e = big * 1.62, ix = tall ? e + 16 : Math.max(210 + e, gc.x - gr - e - 34), iy = tall ? 92 + e : Math.min(gc.y, H * 0.42), o1 = _swLook(E, c), dx = q.x - ix, dy = q.y - iy, dl = Math.hypot(dx, dy) || 1;
       g.strokeStyle = 'rgba(255,226,173,0.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ix + dx / dl * e, iy + dy / dl * e); g.lineTo(q.x - dx / dl * 7, q.y - dy / dl * 7); g.stroke();
       if (!(_ev.cur && _ev.cur.k === 'solar' && _ev.cur.line)) { g.lineWidth = 1.6; g.beginPath(); g.arc(q.x, q.y, 6, 0, 6.2832); g.stroke(); }
-      _swSun(g, ix, iy, big, o1); var tx = tall ? ix + e + 10 : ix, ty = tall ? iy - 22 : iy + e + 18; g.textAlign = tall ? 'left' : 'center'; g.font = '550 13px "Archivo", sans-serif'; g.fillStyle = '#ffe2ad'; g.fillText('The Sun from there', tx, ty); g.font = '12px "Archivo", sans-serif'; g.fillStyle = 'rgba(230,236,250,0.8)'; g.fillText(o1.k > 0.9995 ? 'all of it covered' : Math.floor(o1.k * 100) + '% of its light gone', tx, ty + 17); g.textAlign = 'left';
+      _swSun(g, ix, iy, big, o1); var tx = tall ? ix + e + 10 : ix, ty = tall ? iy - 22 : iy + e + 18; g.textAlign = tall ? 'left' : 'center'; g.font = '550 13px "Archivo", sans-serif'; g.fillStyle = '#ffe2ad'; g.fillText('The Sun from there', tx, ty); g.font = '12px "Archivo", sans-serif'; g.fillStyle = 'rgba(230,236,250,0.8)'; g.fillText(o1.k > 0.9995 ? 'all of it covered' : Math.floor(o1.k * 100) + '% of its light gone', tx, ty + 17); g.textAlign = 'left'; _epTags.push([ix - e, iy - e, ix + e, iy + e], tall ? [tx, ty - 12, tx + 130, ty + 22] : [ix - 65, ty - 12, ix + 65, ty + 22]);
     }
   }
   if (_ev.me) { var D2 = Math.PI / 180, cl = Math.cos(_ev.me.lat * D2), y = new THREE.Vector3(cl * Math.cos(_ev.me.lon * D2), cl * Math.sin(_ev.me.lon * D2), Math.sin(_ev.me.lat * D2)); if (y.dot(E.S) > 0) put(y, 0, -r * 1.62 - 12); }
-  if (performance.now() - _sw.seen < 6000 && _sw.mx >= 0) {
-    var k = _epPick(_sw.mx, _sw.my); if (k) { var D3 = Math.PI / 180, cc = Math.cos(k.lat * D3), z = new THREE.Vector3(cc * Math.cos(k.lon * D3), cc * Math.sin(k.lon * D3), Math.sin(k.lat * D3)), o = _swLook(E, z); if (o.day && o.k > 0.002) { _swSun(g, _sw.mx + 40, _sw.my - 34, r, o); _epTag(g, _sw.mx + 48 + r * 1.62, _sw.my - 30, Math.round(o.k * 100) + '% less light here', '#ffe2ad', true); } }
-  }
   g.restore();
+}
+
+// Text goes last, where nothing else is written. Of the places [x0, y0, x1, y1], the one that covers the least; the
+// place it has now wins a tie, so it does not jump about. A soft one can be left out if it must
+function _swFree(tags, at, was, pad) {
+  var best = 0, low = 1e9; at.forEach(function (p, i) {
+    var cost = (i === was ? 0 : 0.1 + i * 0.01) + (p[0] < 0 || p[2] > W || p[1] < 0 || p[3] > H || hudOver(p[0], (p[1] + p[3]) / 2, p[2] - p[0]) ? 10 : 0); tags.forEach(function (b) { if (_swHit(p, b, pad)) cost += b.soft ? 0.6 : 1 + Math.max(0, Math.min(p[2], b[2]) - Math.max(p[0], b[0])) * Math.max(0, Math.min(p[3], b[3]) - Math.max(p[1], b[1])) / 200; }); if (cost < low) { low = cost; best = i; }
+  });
+  return best;
+}
+function _swHit(p, b, pad) { return p[0] < b[2] + pad && p[2] > b[0] - pad && p[1] < b[3] + pad && p[3] > b[1] - pad; }
+// Around the mouse: right or left of it, from near to far
+var SW_SPOTS = [[40, -34], [40, 34], [76, 0], [40, -66], [40, 66], [76, -40], [76, 40], [40, -98], [40, 98], [110, 0], [110, -66], [110, 66]];
+function _swSpots(mx, my, e, w) { var L = []; SW_SPOTS.forEach(function (o) { [1, -1].forEach(function (d) { var x = mx + o[0] * d, y = my + o[1], far = x + (e + 11 + w) * d; L.push([Math.min(x - e, far), y - e, Math.max(x + e, far), y + e, x, y, d]); }); }); return L; }
+/** The names of the two rings, and the Sun from under the mouse */
+function _swText(g) {
+  var R = _sw.rings || [], put = [], look = null; g.save(); g.font = '12px "Archivo", sans-serif'; if (!_sw.was) _sw.was = {};
+  R.forEach(function (r) {
+    var w = g.measureText(r[1]).width, at = []; r[0].forEach(function (q, k) { var y = q.y + (k ? 14 : -8); [q.x + 8, q.x - 8 - w].forEach(function (x) { at.push([x - 3, y - 9, x + w + 3, y + 4, x, y]); }); });
+    var i = _sw.was[r[1]] = _swFree(_epTags, at, _sw.was[r[1]], 3); at[i].soft = true; put.push({ r: r, p: at[i] }); _epTags.push(at[i]);
+  });
+  var E = performance.now() - _sw.seen < 6000 && _sw.mx >= 0 && _swClose(), k = E && _epPick(_sw.mx, _sw.my);
+  if (k) {
+    var rad = Math.PI / 180, c = Math.cos(k.lat * rad), o = _swLook(E, new THREE.Vector3(c * Math.cos(k.lon * rad), c * Math.sin(k.lon * rad), Math.sin(k.lat * rad)));
+    if (o.day && o.k > 0.002) { g.font = '550 13px "Archivo", sans-serif'; var r = W < 700 ? 15 : 18, e = r * 1.62, txt = Math.round(o.k * 100) + '% less light here', S = _swSpots(_sw.mx, _sw.my, e, g.measureText('100% less light here').width); look = S[_sw.was.mouse = _swFree(_epTags, S, _sw.was.mouse, 6)]; _swSun(g, look[4], look[5], r, o); _epTag(g, look[6] > 0 ? look[4] + e + 8 : look[4] - e - 8 - g.measureText(txt).width, look[5] + 4, txt, '#ffe2ad', true); }
+  }
+  put.forEach(function (x) { if (!look || !_swHit(look, x.p, 2)) _epTag(g, x.p[4], x.p[5], x.r[1], x.r[2]); }); g.restore();
 }
 
 /* ── Planets with moons ──────────────────────────────────────────────────── */

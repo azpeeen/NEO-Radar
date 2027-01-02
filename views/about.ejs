@@ -48,6 +48,7 @@
     max-width: 680px;
     margin: 0 0 16px;
   }
+  .about-section p a { color: var(--cobalt-soft); text-underline-offset: 4px; }
 
   .press-list {
     display: flex;
@@ -247,6 +248,28 @@
   </div>
 </section>
 
+<!-- ============ CONTACT ============ -->
+<section class="about-section" id="contact" data-screen-label="About — Contact">
+  <h2>Contact</h2>
+  <p>
+    Press, teachers, researchers, or anyone who found a mistake: write to
+    <a href="mailto:contact@neoradar.space">contact@neoradar.space</a>.
+    English and Portuguese are both fine.
+  </p>
+</section>
+
+<% if (alerts) { %>
+<!-- ============ EVENT ALERTS ============ -->
+<section class="about-section" id="alerts" data-screen-label="About — Event alerts">
+  <h2>Event alerts</h2>
+  <p>
+    If you leave your email in the radar, it goes to a list on Hostinger Reach, the service that sends the messages.
+    I use it only to tell you about events in the sky. Every email has an unsubscribe link, and if you want your
+    address deleted, write to <a href="mailto:contact@neoradar.space">contact@neoradar.space</a>.
+  </p>
+</section>
+<% } %>
+
 <!-- ============ SUPPORTERS ============ -->
 <section class="about-section" data-screen-label="About — Supporters">
   <h2>Supporters</h2>
@@ -329,6 +352,7 @@
   </div>
   <div style="display:flex; align-items:center; gap:12px; font-family:var(--font-mono); font-size:10.5px; letter-spacing:0.12em; text-transform:uppercase; color:var(--ink-3);">
     <span>Developed by Davi Martins</span>
+    <a href="mailto:contact@neoradar.space" style="text-transform:none; letter-spacing:0.04em;">contact@neoradar.space</a>
     <a href="https://github.com/azpeeen" target="_blank" rel="noreferrer" aria-label="GitHub" style="display:inline-flex; align-items:center; color:var(--ink-3); text-decoration:none; transition:color 160ms;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/>
@@ -343,7 +367,7 @@
       </svg>
     </a>
   </div>
-  <span class="credit">© 2026 NEO Radar</span>
+  <span class="credit">© <%= new Date().getFullYear() %> NEO Radar</span>
 </footer>
 
 <script>

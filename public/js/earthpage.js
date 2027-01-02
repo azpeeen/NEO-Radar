@@ -314,8 +314,9 @@ function _epHit(mx, my, dbl) {
   var n = _satPick(mx, my, 10); return n >= 0 && (!tg || tg.idx !== n) ? _satTarget(n) : null;
 }
 
+var _epTags = [];                                            // the boxes of this frame's tags: x0, y0, x1, y1
 function _epTag(g, x, y, txt, col, strong) {
-  g.font = (strong ? '550 13px' : '12px') + ' "Archivo", sans-serif'; var w = g.measureText(txt).width;
+  g.font = (strong ? '550 13px' : '12px') + ' "Archivo", sans-serif'; var w = g.measureText(txt).width; _epTags.push([x - 3, y - 9, x + w + 3, y + 4]);
   g.fillStyle = 'rgba(4,7,14,0.62)'; g.fillRect(x - 3, y - 9, w + 6, 13); g.fillStyle = col; g.fillText(txt, x, y + 1);
 }
 function _earthLabels(g) {

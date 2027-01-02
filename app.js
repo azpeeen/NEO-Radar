@@ -33,6 +33,7 @@ app.use(helmet({
   }
 }));
 
+app.locals.alerts = require('./routes/alerts').enabled();          // the email form shows only when there is a list behind it
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
@@ -130,7 +131,7 @@ app.get('/llms.txt', (req, res) => {
 `# NEO Radar
 
 > Real orbital mechanics engine for Near-Earth Objects.
-> Built by Davi Martins, 17, from Barueri, Brazil.
+> Built by Davi Martins, from Barueri, Brazil.
 
 ## What is NEO Radar
 
@@ -165,7 +166,7 @@ close approaches.
 
 Davi Martins — full-stack developer, co-founder of Inova,
 olympiad medalist (6 medals including international).
-Contact: davimartins.2611@gmail.com`
+Contact: contact@neoradar.space`
   );
 });
 
@@ -267,6 +268,7 @@ app.use('/api/updates', require('./routes/updates').api);
 app.use('/api/earth',   require('./routes/earth'));
 app.use('/api/moon',    require('./routes/moon'));
 app.use('/api/events',  require('./routes/events'));
+app.use('/api/alerts',  require('./routes/alerts'));
 app.use('/api',         require('./routes/api'));
 
 app.use((req, res) => {

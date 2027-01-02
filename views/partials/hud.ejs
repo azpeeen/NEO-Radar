@@ -9,6 +9,13 @@
     eye: '<path d="M2.5 12S6 5.5 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/><path d="m4 20 16-16"/>', area: '<path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.500"/>', keys: '<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6 10h.01M9.500 10h.01M13 10h.01M16.500 10h.01M6 14h.01M18 14h.01M9 14h6"/>', cal: '<path d="M4 6h16v14H4ZM4 10h16M8 3v4M16 3v4"/>',
   };
   const sw = (id, name, note, on) => `<button type="button" class="sw${on ? ' on' : ''}" id="${id}" role="switch" aria-checked="${!!on}"><span>${name}${note ? `<small>${note}</small>` : ''}</span><i aria-hidden="true"></i></button>`;
+  // The address goes to the mailing list (routes/alerts.js); "website" is a trap for robots
+  const mailme = (id, hide) => !alerts ? '' : `<form class="mailme" novalidate${hide ? ' hidden' : ''}>
+      <label for="${id}">An email before big events</label>
+      <section><input type="email" id="${id}" name="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required><button type="submit" class="solid">Email me</button></section>
+      <input type="text" name="website" class="mm-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="fh-note" role="status">Eclipses, close asteroids, meteor showers. <a href="/about#alerts">How your email is used</a></p>
+    </form>`;
   // The planets and the Moon stay on the side; the dots under them open the rest
   const places = [['mercury', 'Mercury'], ['venus', 'Venus'], ['earth', 'Earth'], ['moon', 'Moon'], ['mars', 'Mars'], ['jupiter', 'Jupiter'], ['saturn', 'Saturn'], ['uranus', 'Uranus'], ['neptune', 'Neptune']];
   const more = [['sun', 'Sun'], ['wind', 'Solar wind'], ['edge', 'Heliosphere'], ['station', 'Space Station'], ['io', 'Io'], ['europa', 'Europa'], ['titan', 'Titan'], ['enceladus', 'Enceladus'],
@@ -232,7 +239,8 @@
       <p class="say" id="ev-bar-l"></p>
       <section class="acts"><button type="button" class="solid" id="ev-peak">Go to the peak</button><button type="button" class="ghost" id="ev-link">Copy link</button></section>
       <button type="button" class="ghost wide" id="ev-ride" hidden>See it from outside</button>
-      <button type="button" class="ghost wide" id="ev-me">What will I see from here?</button>
+      <section class="acts" id="ev-more"><button type="button" class="ghost" id="ev-me">What will I see from here?</button><% if (alerts) { %><button type="button" class="ghost" id="ev-mail">Email alerts</button><% } %></section>
+      <%- mailme('mm-bar', true) %>
     </section>
   </section>
 
@@ -240,6 +248,7 @@
     <header><h2>Live events</h2><button type="button" class="ib" id="ev-close" aria-label="Close"><%- icon(I.close) %></button></header>
     <section class="chips" id="ev-chips" aria-label="Show"></section>
     <section id="ev-list"></section>
+    <% if (alerts) { %><details id="ev-mailbox"><summary>Email me before big events</summary><%- mailme('mm-list') %></details><% } %>
     <details id="ev-align"><summary>Planets lined up around the Sun</summary><section id="alignments-list"></section></details>
   </aside>
 
